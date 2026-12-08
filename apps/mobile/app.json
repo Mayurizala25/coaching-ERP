@@ -1,0 +1,26 @@
+{
+  "expo": {
+    "name": "Coaching Institute ERP",
+    "slug": "coaching-institute-erp-mobile",
+    "scheme": "coachingerp",
+    "platforms": [
+      "ios",
+      "android"
+    ],
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Coaching Institute ERP to select profile photos."
+        }
+      ],
+      "expo-secure-store",
+      "@react-native-community/datetimepicker"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

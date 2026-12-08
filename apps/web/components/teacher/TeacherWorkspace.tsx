@@ -1,0 +1,2834 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+
+import {
+  buildTeacherDashboardSummary,
+  createTeacherLiveClass,
+  filterTeacherAssignments,
+  filterTeacherAttendanceSessions,
+  filterTeacherMyBatches,
+  filterTeacherExams,
+  filterTeacherLiveClasses,
+  filterTeacherCourseContentLessons,
+  filterTeacherCourseContentModules,
+  filterTeacherCourseContentResources,
+  filterTeacherMyCourses,
+  filterTeacherProjects,
+  filterTeacherStudyMaterials,
+  filterTeacherTimetableSessions,
+  filterTeacherMyStudents,
+  getTeacherTimetableDateKey,
+  getTeacherTimetableDates,
+  loadTeacherProfileName,
+  loadTeacherDemoWorkspace,
+  saveTeacherAttendance,
+  shiftTeacherTimetableDate,
+  updateTeacherLiveClass,
+  type TeacherDemoWorkspace,
+  type TeacherLiveClass,
+  type TeacherLiveClassInput,
+  type TeacherMyBatchFilters,
+  type TeacherStudyMaterialFilters,
+  type TeacherTimetableView,
+} from "../../lib/teacher-data";
+import type { TeacherModule } from "../../lib/teacher-modules";
+import { useActiveTeacherIdentity } from "./TeacherIdentityContext";
+import TeacherModuleIcon from "./TeacherModuleIcon";
+import styles from "./teacher.module.css";
+
+interface TeacherWorkspaceProps {
+  module: TeacherModule;
+}
+
+function messageFromError(error: unknown) {
+  return error instanceof Error ? error.message : "The local Teacher demo is unavailable.";
+}
+
+function formatDate(value: string) {
+  if (!value) return "Not set";
+  const date = new Date(`${value}T00:00:00`);
+  return Number.isNaN(date.getTime())
+    ? value
+    : new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric" }).format(date);
+}
+
+function formatAttendanceMonth(value: string) {
+  const date = new Date(`${value}-01T00:00:00`);
+  return Number.isNaN(date.getTime())
+    ? value
+    : new Intl.DateTimeFormat("en", { month: "long", year: "numeric" }).format(date);
+}
+
+function formatTime(value: string) {
+  if (!value) return "Not set";
+  const [hours, minutes] = value.split(":").map(Number);
+  if (!Number.isFinite(hours) || !Number.isFinite(minutes)) return value;
+  return new Intl.DateTimeFormat("en", {
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(new Date(2026, 0, 1, hours, minutes));
+}
+
+function getTodayKey() {
+  return getTeacherTimetableDateKey(new Date());
+}
+
+function formatTimetableDay(value: string) {
+  const date = new Date(`${value}T00:00:00`);
+  return new Intl.DateTimeFormat("en", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  }).format(date);
+}
+
+export default function TeacherWorkspace({ module }: TeacherWorkspaceProps) {
+  const { id: teacherId } = useActiveTeacherIdentity();
+  const [workspace, setWorkspace] = useState<TeacherDemoWorkspace | null>(null);
+  const [profileName, setProfileName] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [loading, setLoading] = useState(module.access !== "blocked");
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  useEffect(() => {
+    if (module.access === "blocked" || module.slug === "notifications") {
+      setWorkspace(null);
+      setLoadError("");
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    try {
+      if (module.slug === "my-profile") {
+        setProfileName(loadTeacherProfileName(teacherId));
+        setWorkspace(null);
+      } else {
+        setWorkspace(loadTeacherDemoWorkspace(teacherId));
+      }
+      setLoadError("");
+    } catch (error) {
+      setWorkspace(null);
+      setLoadError(messageFromError(error));
+    } finally {
+      setLoading(false);
+    }
+  }, [module.access, module.slug, refreshKey, teacherId]);
+
+  return (
+    <div className={styles.page}>
+      <header className={styles.pageHeader}>
+        <div>
+          <div className={styles.breadcrumb}>
+            <span>Teacher</span>
+            <ChevronIcon />
+            <span>{module.label}</span>
+          </div>
+          <h1>{module.label}</h1>
+          <p>{module.description}</p>
+        </div>
+        {module.slug === "live-classes" && workspace?.batches.length ? (
+          <LiveClassLauncher
+            batches={workspace.batches}
+            onSaved={() => setRefreshKey((key) => key + 1)}
+          />
+        ) : module.slug === "attendance" && workspace?.sessions.length ? (
+          <a className={styles.primaryButton} href="#attendance-marking">
+            <PlusIcon />
+            Mark attendance
+          </a>
+        ) : null}
+      </header>
+
+      <div className={styles.demoNotice}>
+        <InfoIcon />
+        <span>Local demo records · access is limited to your assigned batches.</span>
+      </div>
+
+      {module.access === "limited" && (
+        <div className={styles.scopeNotice} role="note">
+          <LockIcon />
+          <span>{module.accessNote}</span>
+        </div>
+      )}
+
+      {module.access === "blocked" ? (
+        <AccessGate module={module} />
+      ) : module.slug === "notifications" ? (
+        <NotificationsPage />
+      ) : module.slug === "my-profile" ? (
+        loading ? (
+          <div className={styles.panel} role="status">Loading your demo profile…</div>
+        ) : loadError ? (
+          <div className={styles.errorPanel} role="alert">{loadError}</div>
+        ) : (
+          <ProfilePage name={profileName} />
+        )
+      ) : loading ? (
+        <div className={styles.panel} role="status">Loading assigned demo data…</div>
+      ) : loadError ? (
+        <div className={styles.errorPanel} role="alert">{loadError}</div>
+      ) : !workspace ? (
+        <div className={styles.errorPanel} role="alert">Teacher demo data could not be loaded.</div>
+      ) : (
+        <ModuleContent
+          key={module.slug}
+          module={module}
+          workspace={workspace}
+          onDataChanged={() => setRefreshKey((key) => key + 1)}
+        />
+      )}
+    </div>
+  );
+}
+
+function ModuleContent({
+  module,
+  workspace,
+  onDataChanged,
+}: {
+  module: TeacherModule;
+  workspace: TeacherDemoWorkspace;
+  onDataChanged: () => void;
+}) {
+  switch (module.slug) {
+    case "dashboard":
+      return <Dashboard workspace={workspace} />;
+    case "my-batches":
+      return <BatchesPage workspace={workspace} />;
+    case "my-students":
+      return <StudentsPage workspace={workspace} />;
+    case "my-timetable":
+      return <TimetablePage workspace={workspace} />;
+    case "my-courses":
+      return <CoursesPage workspace={workspace} />;
+    case "course-content":
+      return <CourseContentPage workspace={workspace} />;
+    case "attendance":
+      return <AttendancePage workspace={workspace} onDataChanged={onDataChanged} />;
+    case "study-materials":
+      return <StudyMaterialsPage workspace={workspace} />;
+    case "live-classes":
+      return <LiveClassesPage workspace={workspace} onDataChanged={onDataChanged} />;
+    case "assignments":
+      return <AssignmentsPage workspace={workspace} />;
+    case "project-evaluation":
+      return <ProjectEvaluationPage workspace={workspace} />;
+    case "tests-exams":
+      return <ExamsPage workspace={workspace} />;
+    default:
+      return <AccessGate module={module} />;
+  }
+}
+
+function Dashboard({ workspace }: { workspace: TeacherDemoWorkspace }) {
+  const summary = buildTeacherDashboardSummary(workspace);
+  const kpis = [
+    {
+      icon: "course" as const,
+      label: "Assigned courses",
+      value: workspace.courses.length,
+      detail: "Linked to your assigned batches",
+      href: "/teacher/my-courses",
+    },
+    {
+      icon: "students" as const,
+      label: "Assigned learners",
+      value: workspace.roster.length,
+      detail: "Anonymized roster count",
+      href: "/teacher/my-students",
+    },
+    {
+      icon: "calendar" as const,
+      label: "Today's classes",
+      value: summary.todaySessions.length,
+      detail: summary.todaySessions[0]
+        ? `Next at ${formatTime(summary.todaySessions[0].startTime)}`
+        : "No sessions scheduled",
+      href: "/teacher/my-timetable",
+    },
+    {
+      icon: "attendance" as const,
+      label: "Pending attendance",
+      value: summary.pendingAttendance.length,
+      detail: "Existing sessions only",
+      href: "/teacher/attendance",
+    },
+  ];
+
+  return (
+    <div className={styles.dashboard}>
+      <div className={styles.kpiGrid}>
+        {kpis.map((kpi) => (
+          <Link
+            aria-label={`${kpi.label}: ${kpi.value}. Open ${kpi.label.toLocaleLowerCase()}.`}
+            className={styles.kpiLink}
+            href={kpi.href}
+            key={kpi.label}
+          >
+            <KpiCard
+              icon={kpi.icon}
+              label={kpi.label}
+              value={kpi.value}
+              detail={kpi.detail}
+            />
+          </Link>
+        ))}
+      </div>
+
+      <div className={styles.dashboardGrid}>
+        <section className={styles.panel}>
+          <PanelHeader title="Attendance overview" subtitle="Assigned-batch marks only" />
+          <div className={styles.dashboardAttendance}>
+            <div className={styles.attendancePercent}>
+              <strong>{summary.attendance.markedCount ? `${summary.attendance.presentPercentage}%` : "—"}</strong>
+              <span>present among {summary.attendance.markedCount} recorded marks</span>
+            </div>
+            <div
+              aria-label={`${summary.attendance.presentPercentage}% present among recorded attendance marks`}
+              aria-valuemax={100}
+              aria-valuemin={0}
+              aria-valuenow={summary.attendance.presentPercentage}
+              className={styles.attendanceBar}
+              role="meter"
+            >
+              <span style={{ width: `${summary.attendance.presentPercentage}%` }} />
+            </div>
+            <div className={styles.attendanceLegend}>
+              <span><i data-status="present" />{summary.attendance.presentCount} present</span>
+              <span><i data-status="absent" />{summary.attendance.absentCount} absent</span>
+            </div>
+            <p className={styles.dashboardFootnote}>Aggregate attendance only; no individual status or performance details are shown.</p>
+          </div>
+        </section>
+
+        <section className={styles.panel}>
+          <PanelHeader title="Today's schedule" subtitle={new Intl.DateTimeFormat("en", { dateStyle: "full" }).format(new Date())} />
+          {summary.todaySessions.length ? (
+            <div className={styles.scheduleList}>
+              {summary.todaySessions.map((session) => (
+                <ScheduleItem key={session.id} session={session} />
+              ))}
+            </div>
+          ) : (
+            <EmptyState title="No classes scheduled today" detail="Only sessions linked to your assigned batches appear here." />
+          )}
+        </section>
+
+        <section className={styles.panel}>
+          <PanelHeader title="Pending tasks" subtitle="Attendance for existing sessions" />
+          {summary.pendingAttendance.length ? (
+            <div className={styles.activityList}>
+              {summary.pendingAttendance.slice(0, 4).map((item) => (
+                <Link href="/teacher/attendance" key={item.session.id}>
+                  <span className={styles.activityDot} />
+                  <span>
+                    <strong>{item.session.topic || "Complete attendance"}</strong>
+                    <small>{item.markedCount} of {item.rosterCount} assigned learners marked · {formatDate(item.session.date)}</small>
+                  </span>
+                  <ChevronIcon />
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <EmptyState title="No pending attendance" detail="No current or past assigned session needs additional marks." />
+          )}
+        </section>
+
+        <section className={styles.panel}>
+          <PanelHeader title="Notifications" subtitle="Read-only reminders from your assigned schedule" />
+          {summary.notices.length ? (
+            <div className={styles.activityList}>
+              {summary.notices.map((notice) => (
+                <Link href={`/teacher/${notice.moduleSlug}`} key={notice.id}>
+                  <span className={styles.activityDot} />
+                  <span><strong>{notice.title}</strong><small>{notice.detail}</small></span>
+                  <ChevronIcon />
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <EmptyState title="You're up to date" detail="No schedule or attendance reminders are available." />
+          )}
+        </section>
+      </div>
+
+      <div className={styles.dashboardGrid}>
+        <section className={styles.panel}>
+          <PanelHeader title="AI insights" subtitle="Local summaries from assigned schedule and attendance totals" />
+          <div className={styles.insightList}>
+            {summary.insights.map((insight) => (
+              <article className={styles.insightCard} key={insight.title}>
+                <span className={styles.insightMark}>AI</span>
+                <span><strong>{insight.title}</strong><small>{insight.detail}</small></span>
+              </article>
+            ))}
+          </div>
+          <p className={styles.dashboardFootnote}>Generated locally from permitted aggregates; no external AI service is used.</p>
+        </section>
+
+        <section className={styles.panel}>
+          <PanelHeader title="Upcoming sessions" subtitle="Schedule metadata for assigned batches" />
+          {summary.upcomingSessions.length ? (
+          <div className={styles.scheduleList}>
+            {summary.upcomingSessions.map((session) => (
+              <ScheduleItem key={session.id} session={session} />
+            ))}
+          </div>
+        ) : (
+          <EmptyState title="No session details available" detail="Sessions from assigned batches will appear here." />
+        )}
+        </section>
+      </div>
+
+      <section className={styles.panel}>
+        <PanelHeader title="Quick actions" subtitle="Open permitted Teacher workflows" />
+        <div className={styles.academicShortcuts}>
+          {[
+            {
+              label: "My Batches",
+              detail: `${workspace.batches.length} assigned batch${workspace.batches.length === 1 ? "" : "es"}`,
+              href: "/teacher/my-batches",
+              iconSlug: "my-batches",
+            },
+            {
+              label: "Mark attendance",
+              detail: `${summary.pendingAttendance.length} existing session${summary.pendingAttendance.length === 1 ? "" : "s"} need marks`,
+              href: "/teacher/attendance",
+              iconSlug: "attendance",
+            },
+            {
+              label: "My Timetable",
+              detail: `${workspace.sessions.length} existing sessions`,
+              href: "/teacher/my-timetable",
+              iconSlug: "my-timetable",
+            },
+            {
+              label: "Live Classes",
+              detail: "Manage assigned-batch session details",
+              href: "/teacher/live-classes",
+              iconSlug: "live-classes",
+            },
+          ].map((item) => (
+            <Link className={styles.academicShortcut} href={item.href} key={item.href}>
+              <span className={styles.academicShortcutIcon}>
+                <TeacherModuleIcon slug={item.iconSlug} />
+              </span>
+              <strong>{item.label}</strong>
+              <span>{item.detail}</span>
+            </Link>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function BatchesPage({ workspace }: { workspace: TeacherDemoWorkspace }) {
+  const [search, setSearch] = useState("");
+  const [courseFilter, setCourseFilter] = useState("");
+  const [selectedBatchId, setSelectedBatchId] = useState("");
+  const [scheduleFilter, setScheduleFilter] =
+    useState<TeacherMyBatchFilters["schedule"]>("");
+  const [startDateFilter, setStartDateFilter] = useState("");
+  const [endDateFilter, setEndDateFilter] = useState("");
+  const [filtersExpanded, setFiltersExpanded] = useState(false);
+  const [view, setView] = useState<"table" | "grid">("table");
+  const filtered = filterTeacherMyBatches(workspace, {
+    search,
+    courseId: courseFilter,
+    schedule: scheduleFilter,
+    startsOnOrAfter: startDateFilter,
+    endsOnOrBefore: endDateFilter,
+  });
+  const selectedBatch = filtered.find((batch) => batch.id === selectedBatchId);
+  const selectedSessions = selectedBatch
+    ? workspace.sessions
+        .filter((session) => session.batchId === selectedBatch.id)
+        .sort((left, right) =>
+          `${left.date} ${left.startTime}`.localeCompare(
+            `${right.date} ${right.startTime}`,
+          ),
+        )
+    : [];
+  const selectedLearners = selectedBatch
+    ? workspace.roster.filter(
+        (student) =>
+          student.batchId === selectedBatch.id &&
+          student.isDashboardDemoStudent,
+      )
+    : [];
+
+  function clearFilters() {
+    setSearch("");
+    setCourseFilter("");
+    setScheduleFilter("");
+    setStartDateFilter("");
+    setEndDateFilter("");
+  }
+
+  return (
+    <div className={styles.stack}>
+      <div className={styles.kpiGrid}>
+        <KpiCard icon="calendar" label="Assigned batches" value={workspace.batches.length} detail="Current teaching scope" />
+        <KpiCard icon="course" label="Linked courses" value={workspace.courses.length} detail="From assigned batches" />
+        <KpiCard icon="students" label="Enrolled learners" value={workspace.roster.length} detail="Anonymized assigned roster" />
+        <KpiCard icon="attendance" label="Scheduled sessions" value={workspace.sessions.length} detail="Existing assigned-batch sessions" />
+      </div>
+      <section className={styles.panel}>
+        <PanelHeader title="My Batches" subtitle={`${filtered.length} of ${workspace.batches.length} assigned batches`} />
+        <div className={styles.filterBar}>
+          <SearchField label="Search assigned batches" value={search} onChange={setSearch} placeholder="Search batch or course..." />
+          <label className={styles.selectLabel}>
+            <span className={styles.srOnly}>Filter batches by course</span>
+            <select onChange={(event) => setCourseFilter(event.currentTarget.value)} value={courseFilter}>
+              <option value="">All assigned courses</option>
+              {workspace.courses.map((course) => <option key={course.id} value={course.id}>{course.name}</option>)}
+            </select>
+          </label>
+          <span className={styles.scopePill}><LockIcon /> Assigned scope</span>
+          <button
+            aria-expanded={filtersExpanded}
+            className={styles.secondaryButton}
+            onClick={() => setFiltersExpanded((expanded) => !expanded)}
+            type="button"
+          >
+            {filtersExpanded ? "Hide filters" : "More filters"}
+          </button>
+          <button className={styles.textButton} onClick={clearFilters} type="button">
+            Clear filters
+          </button>
+        </div>
+        {filtersExpanded && (
+          <div className={styles.filterBar} aria-label="Batch filters">
+            <label className={styles.selectLabel}>
+              <span className={styles.srOnly}>Filter by existing schedule</span>
+              <select
+                aria-label="Filter by existing schedule"
+                onChange={(event) => {
+                  const value = event.currentTarget.value;
+                  if (
+                    value === "" ||
+                    value === "scheduled" ||
+                    value === "unscheduled"
+                  ) {
+                    setScheduleFilter(value);
+                  }
+                }}
+                value={scheduleFilter}
+              >
+                <option value="">Any schedule</option>
+                <option value="scheduled">Has scheduled sessions</option>
+                <option value="unscheduled">No scheduled sessions</option>
+              </select>
+            </label>
+            <label className={styles.dateFilter}>
+              <span>Starts on or after</span>
+              <input
+                aria-label="Filter batches starting on or after"
+                onChange={(event) => setStartDateFilter(event.currentTarget.value)}
+                type="date"
+                value={startDateFilter}
+              />
+            </label>
+            <label className={styles.dateFilter}>
+              <span>Ends on or before</span>
+              <input
+                aria-label="Filter batches ending on or before"
+                onChange={(event) => setEndDateFilter(event.currentTarget.value)}
+                type="date"
+                value={endDateFilter}
+              />
+            </label>
+          </div>
+        )}
+        <div className={styles.recordsToolbar}>
+          <span>{filtered.length} assigned {filtered.length === 1 ? "batch" : "batches"}</span>
+          <div className={styles.viewControls} aria-label="Batch record layout">
+            <button
+              aria-pressed={view === "table"}
+              className={view === "table" ? styles.viewButtonActive : styles.viewButton}
+              onClick={() => setView("table")}
+              type="button"
+            >
+              Table view
+            </button>
+            <button
+              aria-pressed={view === "grid"}
+              className={view === "grid" ? styles.viewButtonActive : styles.viewButton}
+              onClick={() => setView("grid")}
+              type="button"
+            >
+              Grid view
+            </button>
+          </div>
+        </div>
+        {filtered.length ? view === "table" ? (
+          <DataTable
+            columns={["Batch", "Course", "Schedule", "Learners"]}
+            emptyTitle="No batches match these filters"
+            emptyDetail="Only batches assigned to this Teacher demo account are shown."
+            rows={filtered.map((batch) => {
+              const sessions = workspace.sessions
+                .filter((session) => session.batchId === batch.id)
+                .sort((left, right) =>
+                  `${left.date} ${left.startTime}`.localeCompare(
+                    `${right.date} ${right.startTime}`,
+                  ),
+                );
+              const nextSession = sessions.find(
+                (session) => session.date >= getTodayKey(),
+              );
+              return [
+                <button
+                  aria-label={`View details for ${batch.name}`}
+                  aria-pressed={selectedBatchId === batch.id}
+                  className={styles.tableRowButton}
+                  key="batch"
+                  onClick={() => setSelectedBatchId(batch.id)}
+                  type="button"
+                >
+                  <strong>{batch.name}</strong>
+                  {batch.code && <small className={styles.cellSub}>{batch.code}</small>}
+                </button>,
+                batch.courseName,
+                nextSession
+                  ? `${formatDate(nextSession.date)} · ${formatTime(nextSession.startTime)}`
+                  : `${sessions.length} existing session${sessions.length === 1 ? "" : "s"}`,
+                batch.studentCount,
+              ];
+            })}
+          />
+        ) : (
+          <div className={styles.batchGrid}>
+            {filtered.map((batch) => {
+              const sessions = workspace.sessions.filter(
+                (session) => session.batchId === batch.id,
+              );
+              const nextSession = [...sessions]
+                .sort((left, right) =>
+                  `${left.date} ${left.startTime}`.localeCompare(
+                    `${right.date} ${right.startTime}`,
+                  ),
+                )
+                .find((session) => session.date >= getTodayKey());
+              return (
+                <article className={styles.batchTile} key={batch.id}>
+                  <button
+                    aria-label={`View details for ${batch.name}`}
+                    aria-pressed={selectedBatchId === batch.id}
+                    className={selectedBatchId === batch.id ? styles.batchTileSelected : styles.batchTileButton}
+                    onClick={() => setSelectedBatchId(batch.id)}
+                    type="button"
+                  >
+                    <span className={styles.batchTileHeading}>
+                      <strong>{batch.name}</strong>
+                      <small>{batch.code || "Assigned batch"}</small>
+                    </span>
+                    <span>{batch.courseName}</span>
+                    {batch.startDate || batch.endDate ? (
+                      <span>{formatDate(batch.startDate)} – {formatDate(batch.endDate)}</span>
+                    ) : null}
+                    <span>{nextSession ? `Next: ${formatDate(nextSession.date)} · ${formatTime(nextSession.startTime)}` : `${sessions.length} existing sessions`}</span>
+                    <span>{batch.studentCount} enrolled learners</span>
+                  </button>
+                </article>
+              );
+            })}
+          </div>
+        ) : (
+          <EmptyState
+            title={workspace.batches.length ? "No batches match these filters" : "No batches assigned"}
+            detail="Only batches assigned to this Teacher demo account are shown."
+          />
+        )}
+        {selectedBatch && (
+          <section aria-label="Selected batch details" className={styles.selectedDetail}>
+            <PanelHeader title={selectedBatch.name} subtitle="Assigned batch details · read only" />
+            <div className={styles.detailGrid}>
+              <DetailItem label="Course" value={selectedBatch.courseName} />
+              <DetailItem label="Enrolled learners" value={String(selectedBatch.studentCount)} />
+              {selectedBatch.code ? <DetailItem label="Batch code" value={selectedBatch.code} /> : null}
+              {selectedBatch.startDate || selectedBatch.endDate ? (
+                <DetailItem
+                  label="Batch date range"
+                  value={`${formatDate(selectedBatch.startDate)} – ${formatDate(selectedBatch.endDate)}`}
+                />
+              ) : null}
+            </div>
+            <div className={styles.batchDetailSection}>
+              <h3>Schedule</h3>
+              {selectedSessions.length ? (
+                <div className={styles.sessionDetailList}>
+                  {selectedSessions.map((session) => (
+                    <div className={styles.sessionDetailRow} key={session.id}>
+                      <strong>{session.topic || session.courseName}</strong>
+                      <span>{formatDate(session.date)} · {formatTime(session.startTime)}–{formatTime(session.endTime)}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className={styles.panelFootnote}>No existing schedule sessions are linked to this batch.</p>
+              )}
+              <p className={styles.panelFootnote}>Schedule details come from existing assigned-batch sessions; no recurring schedule is inferred.</p>
+            </div>
+            <div className={styles.batchDetailSection}>
+              <h3>Assigned learners</h3>
+              {selectedLearners.length ? (
+                <>
+                  <div className={styles.learnerChips}>
+                    {selectedLearners.map((learner) => (
+                      <span className={styles.learnerChip} key={learner.studentId}>{learner.label}</span>
+                    ))}
+                  </div>
+                  <p className={styles.panelFootnote}>
+                    Five fictional demo learners shown from this assigned batch. One pre-existing demo enrollment is preserved in the total of {selectedBatch.studentCount}; student IDs, names, contact, fee, and account details are hidden.
+                  </p>
+                </>
+              ) : (
+                <p className={styles.panelFootnote}>No enrolled learners are linked to this assigned batch.</p>
+              )}
+            </div>
+            <div className={styles.detailActions}>
+              <Link className={styles.secondaryButton} href="/teacher/my-timetable">View timetable</Link>
+              <Link className={styles.secondaryButton} href="/teacher/attendance">Open attendance</Link>
+            </div>
+          </section>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function StudentsPage({ workspace }: { workspace: TeacherDemoWorkspace }) {
+  const [search, setSearch] = useState("");
+  const [batchFilter, setBatchFilter] = useState("");
+  const [courseFilter, setCourseFilter] = useState("");
+  const [selectedStudentId, setSelectedStudentId] = useState("");
+  const [view, setView] = useState<"table" | "grid">("table");
+  const roster = filterTeacherMyStudents(workspace);
+  const filtered = filterTeacherMyStudents(workspace, {
+    search,
+    batchId: batchFilter,
+    courseId: courseFilter,
+  });
+  const selectedStudent = filtered.find((student) => student.studentId === selectedStudentId);
+  const clearFilters = () => {
+    setSearch("");
+    setBatchFilter("");
+    setCourseFilter("");
+    setSelectedStudentId("");
+  };
+
+  return (
+    <div className={styles.page}>
+      <div className={styles.studentSummary}>
+        <KpiCard icon="students" label="Assigned learners" value={roster.length} detail="Anonymized roster only" />
+        <KpiCard icon="course" label="Linked courses" value={workspace.courses.length} detail="From assigned batches" />
+        <KpiCard icon="calendar" label="Assigned batches" value={workspace.batches.length} detail="Current teaching scope" />
+        <KpiCard icon="attendance" label="Profile access" value="Safe" detail="Sensitive student details hidden" />
+      </div>
+      <section className={styles.panel}>
+      <PanelHeader title="My Students" subtitle={`${filtered.length} of ${roster.length} anonymized assigned learners`} />
+      <div className={styles.filterBar}>
+        <SearchField label="Search anonymized roster" value={search} onChange={setSearch} placeholder="Search learner, course, or batch..." />
+        <label className={styles.selectLabel}>
+          <span className={styles.srOnly}>Filter by assigned batch</span>
+          <select onChange={(event) => setBatchFilter(event.currentTarget.value)} value={batchFilter}>
+            <option value="">All assigned batches</option>
+            {workspace.batches.map((batch) => <option key={batch.id} value={batch.id}>{batch.name}</option>)}
+          </select>
+        </label>
+        <label className={styles.selectLabel}>
+          <span className={styles.srOnly}>Filter students by course</span>
+          <select onChange={(event) => setCourseFilter(event.currentTarget.value)} value={courseFilter}>
+            <option value="">All assigned courses</option>
+            {workspace.courses.map((course) => <option key={course.id} value={course.id}>{course.name}</option>)}
+          </select>
+        </label>
+        <button className={styles.secondaryButton} onClick={clearFilters} type="button">
+          Clear filters
+        </button>
+      </div>
+      <div className={styles.recordsToolbar}>
+        <span>{filtered.length} assigned learner{filtered.length === 1 ? "" : "s"}</span>
+        <div aria-label="Student record layout" className={styles.viewControls}>
+          <button
+            aria-pressed={view === "table"}
+            className={view === "table" ? styles.viewButtonActive : styles.viewButton}
+            onClick={() => setView("table")}
+            type="button"
+          >
+            Table view
+          </button>
+          <button
+            aria-pressed={view === "grid"}
+            className={view === "grid" ? styles.viewButtonActive : styles.viewButton}
+            onClick={() => setView("grid")}
+            type="button"
+          >
+            Grid view
+          </button>
+        </div>
+      </div>
+      {filtered.length ? (
+        view === "table" ? (
+          <DataTable
+            columns={["Learner", "Course", "Batch"]}
+            emptyTitle="No learners in this scope"
+            emptyDetail="Only anonymized roster entries from assigned batches are displayed."
+            rows={filtered.map((student) => [
+              <button
+                aria-label={`View safe profile for ${student.label}`}
+                aria-pressed={selectedStudentId === student.studentId}
+                className={styles.tableRowButton}
+                key="learner"
+                onClick={() => setSelectedStudentId(student.studentId)}
+                type="button"
+              >
+                <strong>{student.label}</strong>
+              </button>,
+              student.courseName,
+              student.batchName,
+            ])}
+          />
+        ) : (
+          <div className={styles.studentGrid}>
+            {filtered.map((student) => (
+              <article className={styles.studentCard} key={student.studentId}>
+                <button
+                  aria-label={`View safe profile for ${student.label}`}
+                  aria-pressed={selectedStudentId === student.studentId}
+                  className={selectedStudentId === student.studentId ? styles.studentCardSelected : styles.studentCardButton}
+                  onClick={() => setSelectedStudentId(student.studentId)}
+                  type="button"
+                >
+                  <span className={styles.studentCardTitle}>{student.label}</span>
+                  <span>{student.courseName}</span>
+                  <small>{student.batchName}</small>
+                  <span className={styles.studentCardAction}>View safe profile</span>
+                </button>
+              </article>
+            ))}
+          </div>
+        )
+      ) : (
+        <EmptyState
+          title={roster.length ? "No learners match these filters" : "No learners in this scope"}
+          detail="Only anonymized roster entries from assigned batches are displayed."
+        />
+      )}
+      {selectedStudent && (
+        <section aria-label="Selected safe student profile" className={styles.selectedDetail}>
+          <PanelHeader title={selectedStudent.label} subtitle="Anonymized assigned-roster entry" />
+          <div className={styles.detailGrid}>
+            <DetailItem label="Course" value={selectedStudent.courseName} />
+            <DetailItem label="Assigned batch" value={selectedStudent.batchName} />
+          </div>
+          <p className={styles.panelFootnote}>
+            This safe profile includes assigned course and batch only. Student IDs, names, contact details, attendance status, fees, and account information are hidden.
+          </p>
+          <div className={styles.detailActions}>
+            <Link className={styles.secondaryButton} href="/teacher/my-batches">View assigned batches</Link>
+            <button className={styles.secondaryButton} onClick={() => setSelectedStudentId("")} type="button">
+              Close profile
+            </button>
+          </div>
+        </section>
+      )}
+      </section>
+    </div>
+  );
+}
+
+function TimetablePage({ workspace }: { workspace: TeacherDemoWorkspace }) {
+  const [batchFilter, setBatchFilter] = useState("");
+  const [courseFilter, setCourseFilter] = useState("");
+  const [search, setSearch] = useState("");
+  const [date, setDate] = useState(getTodayKey);
+  const [view, setView] = useState<TeacherTimetableView>("week");
+  const [selectedSessionId, setSelectedSessionId] = useState("");
+  const dates = getTeacherTimetableDates(date, view);
+  const sessions = filterTeacherTimetableSessions(workspace, {
+    date,
+    view,
+    batchId: batchFilter,
+    courseId: courseFilter,
+    search,
+  });
+  const selectedSession = sessions.find(
+    (session) => session.id === selectedSessionId,
+  );
+  const rangeLabel =
+    view === "day"
+      ? formatDate(date)
+      : `${formatTimetableDay(dates[0])} – ${formatTimetableDay(dates[dates.length - 1])}`;
+  const days = dates.map((day) => ({
+    date: day,
+    sessions: sessions.filter((session) => session.date === day),
+  }));
+  const changeDate = (direction: -1 | 1) =>
+    setDate(shiftTeacherTimetableDate(date, direction * (view === "week" ? 7 : 1)));
+  const renderSession = (session: TeacherDemoWorkspace["sessions"][number]) => (
+    <button
+      aria-pressed={selectedSessionId === session.id}
+      className={`${styles.timetableSession}${selectedSessionId === session.id ? ` ${styles.timetableSessionSelected}` : ""}`}
+      key={session.id}
+      onClick={() => setSelectedSessionId(session.id)}
+      type="button"
+    >
+      <span className={styles.timetableSessionTime}>
+        {formatTime(session.startTime)}–{formatTime(session.endTime)}
+      </span>
+      <strong>{session.topic || "Class session"}</strong>
+      <span>{session.courseName} · {session.batchName}</span>
+    </button>
+  );
+
+  return (
+    <section className={styles.panel}>
+      <PanelHeader title="My Timetable" subtitle={`${sessions.length} existing assigned session${sessions.length === 1 ? "" : "s"} · read only`} />
+      <div className={styles.timetableToolbar}>
+        <div aria-label="Timetable view" className={styles.timetableViewToggle} role="group">
+          {(["day", "week"] as const).map((option) => (
+            <button
+              aria-pressed={view === option}
+              className={view === option ? styles.timetableViewActive : ""}
+              key={option}
+              onClick={() => setView(option)}
+              type="button"
+            >
+              {option === "day" ? "Day" : "Week"}
+            </button>
+          ))}
+        </div>
+        <div aria-label="Timetable date navigation" className={styles.timetableDateNavigation}>
+          <button
+            aria-label={`Previous ${view}`}
+            onClick={() => changeDate(-1)}
+            type="button"
+          >
+            ‹
+          </button>
+          <button onClick={() => setDate(getTodayKey())} type="button">Today</button>
+          <button
+            aria-label={`Next ${view}`}
+            onClick={() => changeDate(1)}
+            type="button"
+          >
+            ›
+          </button>
+          <strong aria-live="polite">{rangeLabel}</strong>
+          <label className={styles.timetableDateInput}>
+            <span className={styles.srOnly}>Choose timetable date</span>
+            <input
+              onChange={(event) => {
+                if (event.currentTarget.value) setDate(event.currentTarget.value);
+              }}
+              type="date"
+              value={date}
+            />
+          </label>
+        </div>
+      </div>
+      <div className={styles.filterBar}>
+        <SearchField label="Search assigned sessions" value={search} onChange={setSearch} placeholder="Search topic, batch, or course..." />
+        <label className={styles.selectLabel}>
+          <span className={styles.srOnly}>Filter timetable by batch</span>
+          <select onChange={(event) => setBatchFilter(event.currentTarget.value)} value={batchFilter}>
+            <option value="">All assigned batches</option>
+            {workspace.batches.map((batch) => <option key={batch.id} value={batch.id}>{batch.name}</option>)}
+          </select>
+        </label>
+        <label className={styles.selectLabel}>
+          <span className={styles.srOnly}>Filter timetable by course</span>
+          <select onChange={(event) => setCourseFilter(event.currentTarget.value)} value={courseFilter}>
+            <option value="">All assigned courses</option>
+            {workspace.courses.map((course) => <option key={course.id} value={course.id}>{course.name}</option>)}
+          </select>
+        </label>
+        <span className={styles.scopePill}><LockIcon /> {workspace.teacherName} · assigned scope</span>
+      </div>
+      {sessions.length ? (
+        <div
+          aria-label={view === "week" ? "Weekly timetable" : "Daily timetable"}
+          className={view === "week" ? styles.timetableWeek : styles.timetableDay}
+        >
+          {days.map((day) => (
+            <section aria-label={`${formatTimetableDay(day.date)} sessions`} className={styles.timetableDayColumn} key={day.date}>
+              <button
+                className={styles.timetableDayHeading}
+                onClick={() => {
+                  setDate(day.date);
+                  setView("day");
+                }}
+                type="button"
+              >
+                <strong>{formatTimetableDay(day.date)}</strong>
+                <span>{day.sessions.length} session{day.sessions.length === 1 ? "" : "s"}</span>
+              </button>
+              {day.sessions.length ? (
+                day.sessions.map(renderSession)
+              ) : (
+                <p className={styles.timetableEmptyDay}>No sessions</p>
+              )}
+            </section>
+          ))}
+        </div>
+      ) : (
+        <EmptyState
+          title="No sessions for this date range"
+          detail="Try another date or clear a search, batch, or course filter."
+        />
+      )}
+      {selectedSession && (
+        <section aria-label="Selected session details" className={styles.selectedDetail}>
+          <PanelHeader title={selectedSession.topic || "Class session"} subtitle="Existing assigned session · read only" />
+          <div className={styles.detailGrid}>
+            <DetailItem label="Date" value={formatDate(selectedSession.date)} />
+            <DetailItem label="Time" value={`${formatTime(selectedSession.startTime)}–${formatTime(selectedSession.endTime)}`} />
+            <DetailItem label="Course" value={selectedSession.courseName} />
+            <DetailItem label="Batch" value={selectedSession.batchName} />
+          </div>
+        </section>
+      )}
+      <p className={styles.panelFootnote}>Only existing session dates and times are shown. No sessions can be created or edited here.</p>
+    </section>
+  );
+}
+
+function CoursesPage({ workspace }: { workspace: TeacherDemoWorkspace }) {
+  const [search, setSearch] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("");
+  const [batchFilter, setBatchFilter] = useState("");
+  const [selectedCourseId, setSelectedCourseId] = useState("");
+  const filtered = filterTeacherMyCourses(workspace, {
+    search,
+    category: categoryFilter,
+    batchId: batchFilter,
+  });
+  const selectedCourse = filtered.find((course) => course.id === selectedCourseId);
+  const categories = [...new Set(workspace.courses.map((course) => course.category).filter(Boolean))].sort();
+  return (
+    <div className={styles.stack}>
+      {filtered[0] && (
+        <section className={`${styles.panel} ${styles.courseHero}`}>
+          <span className={styles.heroBook}><BookIcon /></span>
+          <div>
+            <span className={styles.tag}>Assigned course</span>
+            <h2>{filtered[0].name}</h2>
+            <p>{filtered[0].category || "Course"}{filtered[0].duration ? ` · ${filtered[0].duration}` : ""}</p>
+          </div>
+        </section>
+      )}
+      <section className={styles.panel}>
+        <PanelHeader title="My Courses" subtitle={`${filtered.length} of ${workspace.courses.length} courses linked to assigned batches`} />
+        <div className={styles.filterBar}>
+          <SearchField label="Search assigned courses" value={search} onChange={setSearch} placeholder="Search course, code, or category..." />
+          <label className={styles.selectLabel}>
+            <span className={styles.srOnly}>Filter courses by category</span>
+            <select onChange={(event) => setCategoryFilter(event.currentTarget.value)} value={categoryFilter}>
+              <option value="">All categories</option>
+              {categories.map((category) => <option key={category} value={category}>{category}</option>)}
+            </select>
+          </label>
+          <label className={styles.selectLabel}>
+            <span className={styles.srOnly}>Filter courses by assigned batch</span>
+            <select onChange={(event) => setBatchFilter(event.currentTarget.value)} value={batchFilter}>
+              <option value="">All assigned batches</option>
+              {workspace.batches.map((batch) => <option key={batch.id} value={batch.id}>{batch.name}</option>)}
+            </select>
+          </label>
+        </div>
+        {filtered.length ? (
+          <div aria-label="Assigned courses" className={styles.courseCards} role="group">
+            {filtered.map((course) => {
+              const assignedBatches = workspace.batches.filter(
+                (batch) => batch.courseId === course.id,
+              );
+              return (
+                <button
+                  aria-label={`View details for ${course.name}`}
+                  aria-pressed={selectedCourseId === course.id}
+                  className={`${styles.courseCard}${selectedCourseId === course.id ? ` ${styles.courseCardSelected}` : ""}`}
+                  key={course.id}
+                  onClick={() => setSelectedCourseId(course.id)}
+                  type="button"
+                >
+                  <span className={styles.courseCardIcon}><BookIcon /></span>
+                  <span className={styles.courseCardCopy}>
+                    <span className={styles.tag}>{course.category || "Course"}</span>
+                    <strong>{course.name}</strong>
+                    <span>{course.code || "Code not set"} · {course.duration || "Duration not set"}</span>
+                    <small>{assignedBatches.length} assigned batch{assignedBatches.length === 1 ? "" : "es"}</small>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <EmptyState
+            title={workspace.courses.length ? "No courses match these filters" : "No assigned courses"}
+            detail="Courses linked to your assigned batches will appear here."
+          />
+        )}
+        {selectedCourse && (
+          <section aria-label="Selected course details" className={styles.selectedDetail}>
+            <PanelHeader title={selectedCourse.name} subtitle="Assigned course metadata" />
+            <div className={styles.detailGrid}>
+              <DetailItem label="Course code" value={selectedCourse.code || "Not set"} />
+              <DetailItem label="Category" value={selectedCourse.category || "Not set"} />
+              <DetailItem label="Duration" value={selectedCourse.duration || "Not set"} />
+              <DetailItem label="Assigned batches" value={String(workspace.batches.filter((batch) => batch.courseId === selectedCourse.id).length)} />
+            </div>
+            <div className={styles.sessionDetailList}>
+              {workspace.batches.filter((batch) => batch.courseId === selectedCourse.id).map((batch) => (
+                <div className={styles.sessionDetailRow} key={batch.id}>
+                  <strong>{batch.name}</strong>
+                  <span>Assigned batch</span>
+                </div>
+              ))}
+              {!workspace.batches.some((batch) => batch.courseId === selectedCourse.id) && (
+                <p className={styles.panelFootnote}>No assigned batches currently reference this course.</p>
+              )}
+            </div>
+            <p className={styles.panelFootnote}>Read-only course metadata only. Curriculum and lesson content are not shown here.</p>
+            <div className={styles.detailActions}>
+              <Link className={styles.secondaryButton} href="/teacher/my-batches">View assigned batches</Link>
+            </div>
+          </section>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function DetailItem({ label, value }: { label: string; value: string }) {
+  return (
+    <div className={styles.detailItem}>
+      <span>{label}</span>
+      <strong>{value}</strong>
+    </div>
+  );
+}
+
+function CourseContentPage({ workspace }: { workspace: TeacherDemoWorkspace }) {
+  const [selectedCourseId, setSelectedCourseId] = useState(workspace.courses[0]?.id ?? "");
+  const [selectedBatchId, setSelectedBatchId] = useState("");
+  const [selectedModuleId, setSelectedModuleId] = useState("");
+  const [selectedLessonId, setSelectedLessonId] = useState("");
+  const [activeTab, setActiveTab] = useState<"lessons" | "resources">("lessons");
+  const [topicSearch, setTopicSearch] = useState("");
+  const [search, setSearch] = useState("");
+  const selectedCourse = workspace.courses.find((course) => course.id === selectedCourseId) ?? workspace.courses[0];
+  const assignedBatches = workspace.batches.filter((batch) => batch.courseId === selectedCourse?.id);
+  const selectedBatch = assignedBatches.find((batch) => batch.id === selectedBatchId) ?? assignedBatches[0];
+  const moduleFilters = {
+    courseId: selectedCourse?.id,
+    batchId: selectedBatch?.id,
+  };
+  const assignedModules = filterTeacherCourseContentModules(workspace, moduleFilters);
+  const modules = filterTeacherCourseContentModules(workspace, {
+    ...moduleFilters,
+    search: topicSearch,
+  });
+  const selectedModule = modules.find((item) => item.id === selectedModuleId) ?? modules[0];
+  const lessons = filterTeacherCourseContentLessons(selectedModule, search);
+  const selectedLesson = lessons.find((lesson) => lesson.id === selectedLessonId) ?? lessons[0];
+  const resources = filterTeacherCourseContentResources(workspace, selectedModule?.id, search);
+
+  return (
+    <div className={styles.contentLayout}>
+      <section className={styles.panel}>
+        <PanelHeader title="Assigned courses" subtitle="Published metadata for assigned batches" />
+        <div className={styles.courseList}>
+          {workspace.courses.map((course) => (
+            <button
+              aria-pressed={course.id === selectedCourseId}
+              className={styles.courseSelect}
+              key={course.id}
+              onClick={() => {
+                setSelectedCourseId(course.id);
+                setSelectedBatchId("");
+                setSelectedModuleId("");
+                setSelectedLessonId("");
+                setActiveTab("lessons");
+                setTopicSearch("");
+                setSearch("");
+              }}
+              type="button"
+            >
+              <BookIcon />
+              <span>{course.name}</span>
+              <ChevronIcon />
+            </button>
+          ))}
+          {!workspace.courses.length && <EmptyState title="No assigned courses" detail="Course content is limited to assigned batches." />}
+        </div>
+        {assignedBatches.length > 0 && (
+          <>
+            <label className={styles.formField}>
+              <span>Assigned batch</span>
+              <select
+                onChange={(event) => {
+                  setSelectedBatchId(event.currentTarget.value);
+                  setSelectedModuleId("");
+                  setSelectedLessonId("");
+                  setTopicSearch("");
+                  setSearch("");
+                }}
+                value={selectedBatch?.id ?? ""}
+              >
+                {assignedBatches.map((batch) => (
+                  <option key={batch.id} value={batch.id}>
+                    {batch.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {assignedModules.length > 0 && (
+              <>
+                <SearchField
+                  label="Search topics or modules"
+                  onChange={setTopicSearch}
+                  placeholder="Search topics..."
+                  value={topicSearch}
+                />
+                <div
+                  aria-label="Published course modules"
+                  className={styles.courseList}
+                  role="group"
+                >
+                  {modules.map((module) => (
+                    <button
+                      aria-pressed={module.id === selectedModule?.id}
+                      className={styles.courseSelect}
+                      key={module.id}
+                      onClick={() => {
+                        setSelectedModuleId(module.id);
+                        setSelectedLessonId(module.lessons[0]?.id ?? "");
+                      }}
+                      type="button"
+                    >
+                      <BookIcon />
+                      <span>
+                        {module.title}
+                        <small>
+                          {filterTeacherCourseContentLessons(module).length}{" "}
+                          lessons · {module.resourceCount} resources
+                        </small>
+                      </span>
+                      <ChevronIcon />
+                    </button>
+                  ))}
+                  {!modules.length && (
+                    <EmptyState
+                      title="No matching modules"
+                      detail="Try another module search."
+                    />
+                  )}
+                </div>
+              </>
+            )}
+          </>
+        )}
+        {assignedBatches.length === 0 && (
+          <EmptyState title="No assigned batches" detail="Published course content is limited to assigned batches." />
+        )}
+      </section>
+      <section className={styles.panel}>
+        <PanelHeader
+          title={selectedCourse?.name ?? "Course outline"}
+          subtitle={selectedBatch ? `${selectedBatch.name} · Published demo metadata only` : "Assigned-batch content"}
+        />
+        {selectedModule && (
+          <div className={styles.detailGrid}>
+            <DetailItem label="Module" value={selectedModule.title} />
+            <DetailItem label="Lessons" value={String(filterTeacherCourseContentLessons(selectedModule).length)} />
+            <DetailItem label="Resources" value={String(selectedModule.resourceCount)} />
+            <DetailItem label="Status" value="Published" />
+          </div>
+        )}
+        <div className={styles.contentTabs} aria-label="Course content areas">
+          {(["lessons", "resources"] as const).map((tab) => (
+            <button
+              aria-pressed={activeTab === tab}
+              key={tab}
+              onClick={() => {
+                setActiveTab(tab);
+                setSearch("");
+              }}
+              type="button"
+            >
+              {tab[0].toLocaleUpperCase() + tab.slice(1)}
+            </button>
+          ))}
+          <button className={styles.tabRestricted} disabled type="button">Assignments</button>
+          <button className={styles.tabRestricted} disabled type="button">Activity</button>
+        </div>
+        <SearchField
+          label={`Search ${activeTab} metadata`}
+          onChange={setSearch}
+          placeholder={`Search ${activeTab}...`}
+          value={search}
+        />
+        {!selectedModule ? (
+          <EmptyState
+            title={assignedModules.length ? "No matching modules" : "No published content metadata"}
+            detail={assignedModules.length ? "Try another module search." : "No published demo metadata is available for this assigned batch."}
+          />
+        ) : activeTab === "lessons" ? (
+          <>
+            <div
+              aria-label="Published lessons"
+              className={styles.courseList}
+              role="group"
+            >
+              {lessons.map((lesson) => (
+                <button
+                  aria-pressed={lesson.id === selectedLesson?.id}
+                  className={styles.courseSelect}
+                  key={lesson.id}
+                  onClick={() => setSelectedLessonId(lesson.id)}
+                  type="button"
+                >
+                  <BookIcon />
+                  <span>
+                    {lesson.title}
+                    <small>
+                      {lesson.durationMinutes} min · {lesson.resourceCount}{" "}
+                      {lesson.resourceCount === 1 ? "resource" : "resources"} ·{" "}
+                      {lesson.publicationState}
+                    </small>
+                  </span>
+                  <ChevronIcon />
+                </button>
+              ))}
+            </div>
+            {!lessons.length ? (
+              <EmptyState title="No matching lessons" detail="Published lesson metadata will appear here." />
+            ) : (
+              <div aria-label="Selected lesson metadata" className={styles.detailGrid} role="group">
+                <DetailItem label="Lesson" value={selectedLesson.title} />
+                <DetailItem label="Duration" value={`${selectedLesson.durationMinutes} min`} />
+                <DetailItem label="Resources" value={String(selectedLesson.resourceCount)} />
+                <DetailItem label="Status" value={selectedLesson.publicationState} />
+              </div>
+            )}
+          </>
+        ) : (
+          <DataTable
+            columns={["Resource", "Type", "Access"]}
+            emptyTitle="No matching resources"
+            emptyDetail="Resource metadata for this published module will appear here."
+            rows={resources.map((resource) => [
+              <strong key="name">{resource.name}</strong>,
+              resource.type,
+              <span className={styles.lockedValue} key="access"><LockIcon /> File access unavailable</span>,
+            ])}
+          />
+        )}
+        <p className={styles.panelFootnote}>Fictional local-demo metadata only. Unpublished content and lesson text are withheld; file access and content authoring are disabled.</p>
+      </section>
+    </div>
+  );
+}
+
+function AttendancePage({
+  workspace,
+  onDataChanged,
+}: {
+  workspace: TeacherDemoWorkspace;
+  onDataChanged: () => void;
+}) {
+  const { id: teacherId } = useActiveTeacherIdentity();
+  const [sessionId, setSessionId] = useState(workspace.sessions[0]?.id ?? "");
+  const [courseFilter, setCourseFilter] = useState("");
+  const [batchFilter, setBatchFilter] = useState("");
+  const [monthFilter, setMonthFilter] = useState("");
+  const [sessionSearch, setSessionSearch] = useState("");
+  const [draft, setDraft] = useState<Record<string, "present" | "absent" | "">>({});
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+  useEffect(() => {
+    setCourseFilter("");
+    setBatchFilter("");
+    setMonthFilter("");
+    setSessionSearch("");
+    setDraft({});
+    setError("");
+    setSaved(false);
+  }, [teacherId]);
+  const sessions = useMemo(
+    () =>
+      filterTeacherAttendanceSessions(workspace, {
+        courseId: courseFilter,
+        batchId: batchFilter,
+        month: monthFilter,
+        search: sessionSearch,
+      }),
+    [batchFilter, courseFilter, monthFilter, sessionSearch, workspace],
+  );
+  const session = sessions.find((item) => item.id === sessionId);
+  const roster = workspace.roster.filter((student) => student.batchId === session?.batchId);
+  const existingMarks = workspace.attendance.filter((mark) => mark.sessionId === sessionId);
+  const markedCount = workspace.attendance.length;
+  const presentCount = workspace.attendance.filter((mark) => mark.status === "present").length;
+  const absentCount = workspace.attendance.filter((mark) => mark.status === "absent").length;
+  const sessionBatchIds = new Set(workspace.sessions.map((item) => item.batchId));
+  const assignedBatches = workspace.batches.filter((batch) => sessionBatchIds.has(batch.id));
+  const assignedCourseIds = new Set(assignedBatches.map((batch) => batch.courseId));
+  const assignedCourses = workspace.courses.filter((course) => assignedCourseIds.has(course.id));
+  const filterBatches = assignedBatches.filter(
+    (batch) => !courseFilter || batch.courseId === courseFilter,
+  );
+  const months = [
+    ...new Set(workspace.sessions.map((item) => item.date.slice(0, 7))),
+  ].sort((left, right) => right.localeCompare(left));
+
+  useEffect(() => {
+    if (!sessions.some((item) => item.id === sessionId)) {
+      setSessionId(sessions[0]?.id ?? "");
+    }
+  }, [sessionId, sessions]);
+
+  useEffect(() => {
+    setDraft({});
+    setError("");
+    setSaved(false);
+  }, [sessionId]);
+
+  function submitAttendance(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!session) {
+      setError("Select an existing session from an assigned batch.");
+      return;
+    }
+    const marks = [];
+    for (const student of roster) {
+      const current = existingMarks.find((mark) => mark.studentId === student.studentId);
+      const currentStatus =
+        current?.status === "present" || current?.status === "absent"
+          ? current.status
+          : "";
+      const status = draft[student.studentId] || currentStatus;
+      if (status !== "present" && status !== "absent") {
+        setError("Choose Present or Absent for every learner before saving.");
+        return;
+      }
+      marks.push({
+        studentId: student.studentId,
+        status,
+      });
+    }
+
+    try {
+      saveTeacherAttendance(teacherId, session.id, marks);
+      setError("");
+      setSaved(true);
+      onDataChanged();
+    } catch (saveError) {
+      setSaved(false);
+      setError(messageFromError(saveError));
+    }
+  }
+
+  return (
+    <div className={styles.stack}>
+      <div className={styles.kpiGrid}>
+        <KpiCard icon="calendar" label="Assigned sessions" value={workspace.sessions.length} detail="Existing sessions only" />
+        <KpiCard icon="attendance" label="Attendance marks" value={markedCount} detail={`${presentCount} present · ${absentCount} absent`} />
+        <KpiCard icon="students" label="Assigned learners" value={workspace.roster.length} detail="Names withheld" />
+      </div>
+      <div className={styles.attendanceLayout}>
+        <section className={styles.panel}>
+          <PanelHeader title="Attendance marking" subtitle="Present/Absent marks for existing sessions in assigned batches" />
+          {workspace.sessions.length ? (
+            <form className={styles.attendanceForm} id="attendance-marking" onSubmit={submitAttendance}>
+              <div className={styles.formGrid}>
+                <label className={styles.formField}>
+                  <span>Filter by assigned course</span>
+                  <select
+                    onChange={(event) => {
+                      setCourseFilter(event.currentTarget.value);
+                      setBatchFilter("");
+                    }}
+                    value={courseFilter}
+                  >
+                    <option value="">All assigned courses</option>
+                    {assignedCourses.map((course) => (
+                      <option key={course.id} value={course.id}>{course.name}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className={styles.formField}>
+                  <span>Filter by assigned batch</span>
+                  <select
+                    onChange={(event) => setBatchFilter(event.currentTarget.value)}
+                    value={batchFilter}
+                  >
+                    <option value="">All assigned batches</option>
+                    {filterBatches.map((batch) => (
+                      <option key={batch.id} value={batch.id}>{batch.name}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className={styles.formField}>
+                  <span>Filter by month</span>
+                  <select
+                    onChange={(event) => setMonthFilter(event.currentTarget.value)}
+                    value={monthFilter}
+                  >
+                    <option value="">All months</option>
+                    {months.map((month) => (
+                      <option key={month} value={month}>{formatAttendanceMonth(month)}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <div className={styles.filterBar}>
+                <SearchField
+                  label="Search assigned sessions"
+                  onChange={setSessionSearch}
+                  placeholder="Search topic, batch, course, or date..."
+                  value={sessionSearch}
+                />
+                <button
+                  className={styles.secondaryButton}
+                  onClick={() => {
+                    setCourseFilter("");
+                    setBatchFilter("");
+                    setMonthFilter("");
+                    setSessionSearch("");
+                    setError("");
+                    setSaved(false);
+                  }}
+                  type="button"
+                >
+                  Clear filters
+                </button>
+                <span>{sessions.length} matching sessions</span>
+              </div>
+              {sessions.length ? (
+                <>
+                  <label className={styles.formField}>
+                    <span>Existing assigned session</span>
+                    <select onChange={(event) => setSessionId(event.currentTarget.value)} value={sessionId}>
+                      {sessions.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.batchName} · {formatDate(item.date)} · {item.topic || "Class session"}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {session && (
+                    <div className={styles.sessionSummary}>
+                      <strong>{session.topic || "Class session"}</strong>
+                      <span>{session.courseName} · {session.batchName}</span>
+                      <span>{formatDate(session.date)} · {formatTime(session.startTime)}–{formatTime(session.endTime)}</span>
+                    </div>
+                  )}
+                  {roster.length ? (
+                    <div className={styles.markList}>
+                      {roster.map((student) => {
+                        const current = existingMarks.find((mark) => mark.studentId === student.studentId);
+                        const currentStatus =
+                          current?.status === "present" || current?.status === "absent"
+                            ? current.status
+                            : "";
+                        return (
+                          <label className={styles.markRow} key={student.studentId}>
+                            <span>
+                              <strong>{student.label}</strong>
+                              <small>{student.courseName} · {student.batchName}</small>
+                              <small>{currentStatus ? `Saved mark: ${currentStatus === "present" ? "Present" : "Absent"}` : "Not marked yet"}</small>
+                            </span>
+                            <select
+                              aria-label={`Attendance for ${student.label}`}
+                              onChange={(event) => {
+                                const value = event.currentTarget.value;
+                                if (value === "present" || value === "absent" || value === "") {
+                                  setDraft((currentDraft) => ({ ...currentDraft, [student.studentId]: value }));
+                                }
+                              }}
+                              value={draft[student.studentId] ?? currentStatus}
+                            >
+                              <option value="">Choose status</option>
+                              <option value="present">Present</option>
+                              <option value="absent">Absent</option>
+                            </select>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <EmptyState title="No enrolled learners" detail="There are no roster entries for this session's batch." />
+                  )}
+                  {error && <p className={styles.formError} role="alert">{error}</p>}
+                  {saved && <p className={styles.formSuccess} role="status">Attendance saved to local demo data.</p>}
+                  <button className={styles.primaryButton} disabled={!roster.length} type="submit">Save attendance</button>
+                </>
+              ) : (
+                <EmptyState title="No matching sessions" detail="Change the filters to find an existing session in your assigned batches." />
+              )}
+            </form>
+          ) : (
+            <EmptyState title="No existing attendance sessions" detail="Teachers may mark attendance only for a session already created for an assigned batch. Session creation is not available here." />
+          )}
+        </section>
+
+        <section className={styles.panel}>
+          <PanelHeader title="Attendance history" subtitle="Session-wise marks in your assigned scope" />
+          {sessions.length ? (
+            <div className={styles.sessionHistory}>
+              {sessions.map((item) => {
+                const records = workspace.attendance.filter((mark) => mark.sessionId === item.id);
+                const present = records.filter((mark) => mark.status === "present").length;
+                const absent = records.filter((mark) => mark.status === "absent").length;
+                return (
+                  <div className={styles.historyRow} key={item.id}>
+                    <span className={styles.historyDate}>{formatDate(item.date)}</span>
+                    <span className={styles.historyCopy}>
+                      <strong>{item.topic || "Class session"}</strong>
+                      <small>{item.batchName} · {item.courseName}</small>
+                    </span>
+                    <span className={styles.rowCount}>{records.length} marked · {present} P / {absent} A</span>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <EmptyState title={workspace.sessions.length ? "No matching history" : "No attendance history"} detail="Assigned-batch sessions will appear when available." />
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function StudyMaterialsPage({ workspace }: { workspace: TeacherDemoWorkspace }) {
+  const [search, setSearch] = useState("");
+  const [courseFilter, setCourseFilter] = useState("");
+  const [batchFilter, setBatchFilter] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState<
+    TeacherStudyMaterialFilters["category"]
+  >("");
+  const [selectedMaterialId, setSelectedMaterialId] = useState("");
+  useEffect(() => {
+    setSearch("");
+    setCourseFilter("");
+    setBatchFilter("");
+    setCategoryFilter("");
+    setSelectedMaterialId("");
+  }, [workspace.teacherId]);
+  const materials = useMemo(
+    () =>
+      filterTeacherStudyMaterials(workspace, {
+        search,
+        courseId: courseFilter,
+        batchId: batchFilter,
+        category: categoryFilter,
+      }),
+    [batchFilter, categoryFilter, courseFilter, search, workspace],
+  );
+  const selectedMaterial =
+    materials.find((material) => material.id === selectedMaterialId) ??
+    materials[0];
+  const categories = [
+    ...new Set(workspace.studyMaterials.map((material) => material.type)),
+  ].sort();
+  const filterBatches = workspace.batches.filter(
+    (batch) => !courseFilter || batch.courseId === courseFilter,
+  );
+
+  useEffect(() => {
+    if (!materials.some((material) => material.id === selectedMaterialId)) {
+      setSelectedMaterialId(materials[0]?.id ?? "");
+    }
+  }, [materials, selectedMaterialId]);
+
+  return (
+    <section className={styles.panel}>
+      <PanelHeader title="Study Materials" subtitle={`${materials.length} of ${workspace.studyMaterials.length} assigned-batch materials`} />
+      <div className={styles.filterBar}>
+        <SearchField label="Search assigned materials" onChange={setSearch} placeholder="Search material, category, course, or batch..." value={search} />
+        <label className={styles.selectLabel}>
+          <span className={styles.srOnly}>Filter materials by category</span>
+          <select
+            onChange={(event) => {
+              const selectedCategory = categories.find(
+                (category) => category === event.currentTarget.value,
+              );
+              setCategoryFilter(selectedCategory ?? "");
+            }}
+            value={categoryFilter}
+          >
+            <option value="">All categories</option>
+            {categories.map((category) => <option key={category} value={category}>{category}</option>)}
+          </select>
+        </label>
+        <label className={styles.selectLabel}>
+          <span className={styles.srOnly}>Filter materials by assigned course</span>
+          <select
+            onChange={(event) => {
+              setCourseFilter(event.currentTarget.value);
+              setBatchFilter("");
+            }}
+            value={courseFilter}
+          >
+            <option value="">All assigned courses</option>
+            {workspace.courses.map((course) => <option key={course.id} value={course.id}>{course.name}</option>)}
+          </select>
+        </label>
+        <label className={styles.selectLabel}>
+          <span className={styles.srOnly}>Filter materials by assigned batch</span>
+          <select onChange={(event) => setBatchFilter(event.currentTarget.value)} value={batchFilter}>
+            <option value="">All assigned batches</option>
+            {filterBatches.map((batch) => <option key={batch.id} value={batch.id}>{batch.name}</option>)}
+          </select>
+        </label>
+        <button
+          className={styles.secondaryButton}
+          onClick={() => {
+            setSearch("");
+            setCourseFilter("");
+            setBatchFilter("");
+            setCategoryFilter("");
+          }}
+          type="button"
+        >
+          Clear filters
+        </button>
+      </div>
+      {materials.length ? (
+        <div className={styles.contentLayout}>
+          <div aria-label="Assigned study materials" className={styles.courseList} role="group">
+            {materials.map((material) => (
+              <button
+                aria-label={`View details for ${material.name}`}
+                aria-pressed={selectedMaterial?.id === material.id}
+                className={styles.courseSelect}
+                key={material.id}
+                onClick={() => setSelectedMaterialId(material.id)}
+                type="button"
+              >
+                <BookIcon />
+                <span>
+                  <strong>{material.name}</strong>
+                  <small>{material.type} · {material.courseName} · {material.batchName}</small>
+                </span>
+              </button>
+            ))}
+          </div>
+          {selectedMaterial && (
+            <section aria-label="Selected material details" className={styles.selectedDetail}>
+              <PanelHeader title={selectedMaterial.name} subtitle="Read-only assigned material metadata" />
+              <div className={styles.detailGrid}>
+                <DetailItem label="Category" value={selectedMaterial.type} />
+                <DetailItem label="Course" value={selectedMaterial.courseName} />
+                <DetailItem label="Assigned batch" value={selectedMaterial.batchName} />
+                <DetailItem label="Private file access" value="Unavailable" />
+              </div>
+              <div className={styles.detailActions}>
+                <button className={styles.secondaryButton} disabled type="button">Download disabled</button>
+              </div>
+            </section>
+          )}
+        </div>
+      ) : (
+        <EmptyState
+          title={workspace.studyMaterials.length ? "No materials match these filters" : "No assigned materials"}
+          detail="Only material metadata linked to your assigned batches may appear here."
+        />
+      )}
+      <p className={styles.panelFootnote}>Fictional metadata only; no files are stored. Private file access, upload, edit, and download remain disabled.</p>
+    </section>
+  );
+}
+
+function LiveClassesPage({
+  workspace,
+  onDataChanged,
+}: {
+  workspace: TeacherDemoWorkspace;
+  onDataChanged: () => void;
+}) {
+  const { id: teacherId } = useActiveTeacherIdentity();
+  const [editing, setEditing] = useState<TeacherLiveClass | null>(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [success, setSuccess] = useState("");
+  const [error, setError] = useState("");
+  const [search, setSearch] = useState("");
+  const [courseFilter, setCourseFilter] = useState("");
+  const [batchFilter, setBatchFilter] = useState("");
+  const [monthFilter, setMonthFilter] = useState("");
+  const [selectedSessionId, setSelectedSessionId] = useState("");
+  const sessions = useMemo(
+    () =>
+      filterTeacherLiveClasses(workspace, {
+        search,
+        courseId: courseFilter,
+        batchId: batchFilter,
+        month: monthFilter,
+      }),
+    [batchFilter, courseFilter, monthFilter, search, workspace],
+  );
+  const selectedSession =
+    sessions.find((session) => session.id === selectedSessionId) ?? sessions[0];
+  const months = [
+    ...new Set(
+      filterTeacherLiveClasses(workspace).map((session) =>
+        session.date.slice(0, 7),
+      ),
+    ),
+  ].sort((left, right) => right.localeCompare(left));
+  const filterBatches = workspace.batches.filter(
+    (batch) => !courseFilter || batch.courseId === courseFilter,
+  );
+
+  useEffect(() => {
+    setSearch("");
+    setCourseFilter("");
+    setBatchFilter("");
+    setMonthFilter("");
+    setSelectedSessionId("");
+  }, [workspace.teacherId]);
+
+  useEffect(() => {
+    if (!sessions.some((session) => session.id === selectedSessionId)) {
+      setSelectedSessionId(sessions[0]?.id ?? "");
+    }
+  }, [selectedSessionId, sessions]);
+
+  function save(input: TeacherLiveClassInput) {
+    try {
+      if (editing) {
+        updateTeacherLiveClass(teacherId, editing.id, {
+          title: input.title,
+          date: input.date,
+          startTime: input.startTime,
+          endTime: input.endTime,
+          joinUrl: input.joinUrl,
+        });
+      } else {
+        createTeacherLiveClass(teacherId, input);
+      }
+      setDialogOpen(false);
+      setEditing(null);
+      setError("");
+      setSelectedSessionId(editing?.id ?? selectedSessionId);
+      setSuccess(editing ? "Session details updated in local demo data." : "Session added to local demo data.");
+      onDataChanged();
+    } catch (saveError) {
+      setError(messageFromError(saveError));
+    }
+  }
+
+  return (
+    <>
+      {success && <p className={styles.formSuccess} role="status">{success}</p>}
+      {error && <p className={styles.formError} role="alert">{error}</p>}
+      <section className={styles.panel}>
+        <PanelHeader
+          title="Live Classes"
+          subtitle={`${sessions.length} of ${workspace.liveClasses.length} assigned-batch sessions`}
+        />
+        <div className={styles.filterBar}>
+          <SearchField
+            label="Search assigned Live Classes"
+            onChange={setSearch}
+            placeholder="Search title, course, batch, date, or link..."
+            value={search}
+          />
+          <label className={styles.selectLabel}>
+            <span className={styles.srOnly}>Filter Live Classes by assigned course</span>
+            <select
+              onChange={(event) => {
+                setCourseFilter(event.currentTarget.value);
+                setBatchFilter("");
+              }}
+              value={courseFilter}
+            >
+              <option value="">All assigned courses</option>
+              {workspace.courses.map((course) => (
+                <option key={course.id} value={course.id}>{course.name}</option>
+              ))}
+            </select>
+          </label>
+          <label className={styles.selectLabel}>
+            <span className={styles.srOnly}>Filter Live Classes by assigned batch</span>
+            <select
+              onChange={(event) => setBatchFilter(event.currentTarget.value)}
+              value={batchFilter}
+            >
+              <option value="">All assigned batches</option>
+              {filterBatches.map((batch) => (
+                <option key={batch.id} value={batch.id}>{batch.name}</option>
+              ))}
+            </select>
+          </label>
+          <label className={styles.selectLabel}>
+            <span className={styles.srOnly}>Filter Live Classes by month</span>
+            <select onChange={(event) => setMonthFilter(event.currentTarget.value)} value={monthFilter}>
+              <option value="">All months</option>
+              {months.map((month) => (
+                <option key={month} value={month}>{formatAttendanceMonth(month)}</option>
+              ))}
+            </select>
+          </label>
+          <button
+            className={styles.secondaryButton}
+            onClick={() => {
+              setSearch("");
+              setCourseFilter("");
+              setBatchFilter("");
+              setMonthFilter("");
+            }}
+            type="button"
+          >
+            Clear filters
+          </button>
+        </div>
+        <DataTable
+          columns={["Session", "Batch", "Date", "Time", "Joining link", "Action"]}
+          emptyTitle={workspace.liveClasses.length ? "No Live Classes match these filters" : "No Live Classes scheduled"}
+          emptyDetail="Only sessions linked to your assigned batches appear here."
+          rows={sessions.map((session) => {
+            const batch = workspace.batches.find((item) => item.id === session.batchId);
+            return [
+              <button
+                aria-label={`View details for ${session.title}`}
+                aria-pressed={selectedSession?.id === session.id}
+                className={styles.textButton}
+                key="session"
+                onClick={() => setSelectedSessionId(session.id)}
+                type="button"
+              >
+                {session.title}
+              </button>,
+              batch?.name ?? "Assigned batch",
+              formatDate(session.date),
+              `${formatTime(session.startTime)}–${formatTime(session.endTime)}`,
+              session.joinUrl ? (
+                <a className={styles.safeLink} href={session.joinUrl} key="link" rel="noreferrer" target="_blank">Open link</a>
+              ) : <span key="link">Not added</span>,
+              <button
+                className={styles.textButton}
+                key="edit"
+                onClick={() => {
+                  setEditing(session);
+                  setError("");
+                  setSuccess("");
+                  setDialogOpen(true);
+                }}
+                type="button"
+              >
+                Edit details
+              </button>,
+            ];
+          })}
+        />
+        {selectedSession && (
+          <section aria-label="Selected Live Class details" className={styles.selectedDetail}>
+            <PanelHeader title={selectedSession.title} subtitle="Assigned-batch session details" />
+            <div className={styles.detailGrid}>
+              <DetailItem label="Course" value={workspace.batches.find((batch) => batch.id === selectedSession.batchId)?.courseName ?? "Assigned course"} />
+              <DetailItem label="Assigned batch" value={workspace.batches.find((batch) => batch.id === selectedSession.batchId)?.name ?? "Assigned batch"} />
+              <DetailItem label="Date" value={formatDate(selectedSession.date)} />
+              <DetailItem label="Time" value={`${formatTime(selectedSession.startTime)}–${formatTime(selectedSession.endTime)}`} />
+            </div>
+            <div className={styles.detailActions}>
+              {selectedSession.joinUrl ? (
+                <a className={styles.secondaryButton} href={selectedSession.joinUrl} rel="noreferrer" target="_blank">
+                  Open external joining link
+                </a>
+              ) : (
+                <span className={styles.panelFootnote}>No external joining link added.</span>
+              )}
+              <button
+                className={styles.secondaryButton}
+                onClick={() => {
+                  setEditing(selectedSession);
+                  setError("");
+                  setSuccess("");
+                  setDialogOpen(true);
+                }}
+                type="button"
+              >
+                Edit details
+              </button>
+            </div>
+          </section>
+        )}
+        <p className={styles.panelFootnote}>Delete, publish, and built-in video actions are not available.</p>
+      </section>
+      {dialogOpen && (
+        <LiveClassDialog
+          batches={workspace.batches}
+          initialRecord={editing}
+          error={error}
+          onClose={() => {
+            setDialogOpen(false);
+            setEditing(null);
+            setError("");
+          }}
+          onSave={save}
+        />
+      )}
+    </>
+  );
+}
+
+function LiveClassLauncher({
+  batches,
+  onSaved,
+}: {
+  batches: TeacherDemoWorkspace["batches"];
+  onSaved: () => void;
+}) {
+  const { id: teacherId } = useActiveTeacherIdentity();
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState("");
+
+  function save(input: TeacherLiveClassInput) {
+    try {
+      createTeacherLiveClass(teacherId, input);
+      setError("");
+      setOpen(false);
+      onSaved();
+    } catch (saveError) {
+      setError(messageFromError(saveError));
+    }
+  }
+
+  return (
+    <>
+      <button
+        className={styles.primaryButton}
+        onClick={() => {
+          setError("");
+          setOpen(true);
+        }}
+        type="button"
+      >
+        <PlusIcon />
+        Schedule session
+      </button>
+      {open && (
+        <LiveClassDialog
+          batches={batches}
+          error={error}
+          onClose={() => setOpen(false)}
+          onSave={save}
+        />
+      )}
+    </>
+  );
+}
+
+function LiveClassDialog({
+  batches,
+  initialRecord,
+  error,
+  onClose,
+  onSave,
+}: {
+  batches: TeacherDemoWorkspace["batches"];
+  initialRecord?: TeacherLiveClass | null;
+  error: string;
+  onClose: () => void;
+  onSave: (input: TeacherLiveClassInput) => void;
+}) {
+  const [batchId, setBatchId] = useState(initialRecord?.batchId ?? batches[0]?.id ?? "");
+  const [title, setTitle] = useState(initialRecord?.title ?? "");
+  const [date, setDate] = useState(initialRecord?.date ?? "");
+  const [startTime, setStartTime] = useState(initialRecord?.startTime ?? "");
+  const [endTime, setEndTime] = useState(initialRecord?.endTime ?? "");
+  const [joinUrl, setJoinUrl] = useState(initialRecord?.joinUrl ?? "");
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    onSave({ batchId, title, date, startTime, endTime, joinUrl });
+  }
+
+  return (
+    <div className={styles.modalBackdrop} onMouseDown={(event) => {
+      if (event.target === event.currentTarget) onClose();
+    }}>
+      <section aria-labelledby="live-class-dialog-title" aria-modal="true" className={styles.dialog} role="dialog">
+        <div className={styles.dialogHeader}>
+          <div>
+            <h2 id="live-class-dialog-title">{initialRecord ? "Edit session details" : "Schedule a Live Class"}</h2>
+            <p>Only assigned batches and session details can be changed.</p>
+          </div>
+          <button aria-label="Close dialog" className={styles.closeButton} onClick={onClose} type="button">×</button>
+        </div>
+        <form className={styles.dialogForm} onSubmit={submit}>
+          <label className={styles.formField}>
+            <span>Assigned batch</span>
+            <select disabled={Boolean(initialRecord)} onChange={(event) => setBatchId(event.currentTarget.value)} required value={batchId}>
+              {batches.map((batch) => <option key={batch.id} value={batch.id}>{batch.name} · {batch.courseName}</option>)}
+            </select>
+          </label>
+          <label className={styles.formField}>
+            <span>Session title</span>
+            <input maxLength={100} onChange={(event) => setTitle(event.currentTarget.value)} required value={title} />
+          </label>
+          <label className={styles.formField}>
+            <span>Date</span>
+            <input onChange={(event) => setDate(event.currentTarget.value)} required type="date" value={date} />
+          </label>
+          <div className={styles.formGrid}>
+            <label className={styles.formField}>
+              <span>Start time</span>
+              <input onChange={(event) => setStartTime(event.currentTarget.value)} required type="time" value={startTime} />
+            </label>
+            <label className={styles.formField}>
+              <span>End time</span>
+              <input onChange={(event) => setEndTime(event.currentTarget.value)} required type="time" value={endTime} />
+            </label>
+          </div>
+          <label className={styles.formField}>
+            <span>External joining link (optional)</span>
+            <input
+              autoComplete="url"
+              onChange={(event) => setJoinUrl(event.currentTarget.value)}
+              placeholder="https://…"
+              type="url"
+              value={joinUrl}
+            />
+          </label>
+          <p className={styles.fieldHint}>Local demo time only. No video provider, publishing, or notifications are connected.</p>
+          {error && <p className={styles.formError} role="alert">{error}</p>}
+          <div className={styles.dialogActions}>
+            <button className={styles.secondaryButton} onClick={onClose} type="button">Cancel</button>
+            <button className={styles.primaryButton} type="submit">{initialRecord ? "Save details" : "Schedule session"}</button>
+          </div>
+        </form>
+      </section>
+    </div>
+  );
+}
+
+function AssignmentsPage({ workspace }: { workspace: TeacherDemoWorkspace }) {
+  const [search, setSearch] = useState("");
+  const [courseFilter, setCourseFilter] = useState("");
+  const [batchFilter, setBatchFilter] = useState("");
+  const [monthFilter, setMonthFilter] = useState("");
+  const [selectedAssignmentId, setSelectedAssignmentId] = useState("");
+  const allAssignments = useMemo(
+    () => filterTeacherAssignments(workspace),
+    [workspace],
+  );
+  const assignments = useMemo(
+    () =>
+      filterTeacherAssignments(workspace, {
+        search,
+        courseId: courseFilter,
+        batchId: batchFilter,
+        month: monthFilter,
+      }),
+    [batchFilter, courseFilter, monthFilter, search, workspace],
+  );
+  const selectedAssignment =
+    assignments.find((assignment) => assignment.id === selectedAssignmentId) ??
+    assignments[0];
+  const months = [
+    ...new Set(allAssignments.map((assignment) => assignment.dueDate.slice(0, 7))),
+  ].sort((left, right) => right.localeCompare(left));
+  const filterBatches = workspace.batches.filter(
+    (batch) => !courseFilter || batch.courseId === courseFilter,
+  );
+
+  useEffect(() => {
+    setSearch("");
+    setCourseFilter("");
+    setBatchFilter("");
+    setMonthFilter("");
+    setSelectedAssignmentId("");
+  }, [workspace.teacherId]);
+
+  useEffect(() => {
+    if (!assignments.some((assignment) => assignment.id === selectedAssignmentId)) {
+      setSelectedAssignmentId(assignments[0]?.id ?? "");
+    }
+  }, [assignments, selectedAssignmentId]);
+
+  return (
+    <section className={styles.panel}>
+      <PanelHeader
+        title="Assignments"
+        subtitle={`${assignments.length} of ${allAssignments.length} assigned-batch assignments`}
+      />
+      <div className={styles.filterBar}>
+        <SearchField
+          label="Search assigned assignments"
+          onChange={setSearch}
+          placeholder="Search title, course, batch, or due date..."
+          value={search}
+        />
+        <label className={styles.selectLabel}>
+          <span className={styles.srOnly}>Filter assignments by assigned course</span>
+          <select
+            onChange={(event) => {
+              setCourseFilter(event.currentTarget.value);
+              setBatchFilter("");
+            }}
+            value={courseFilter}
+          >
+            <option value="">All assigned courses</option>
+            {workspace.courses.map((course) => (
+              <option key={course.id} value={course.id}>{course.name}</option>
+            ))}
+          </select>
+        </label>
+        <label className={styles.selectLabel}>
+          <span className={styles.srOnly}>Filter assignments by assigned batch</span>
+          <select
+            onChange={(event) => setBatchFilter(event.currentTarget.value)}
+            value={batchFilter}
+          >
+            <option value="">All assigned batches</option>
+            {filterBatches.map((batch) => (
+              <option key={batch.id} value={batch.id}>{batch.name}</option>
+            ))}
+          </select>
+        </label>
+        <label className={styles.selectLabel}>
+          <span className={styles.srOnly}>Filter assignments by due month</span>
+          <select
+            onChange={(event) => setMonthFilter(event.currentTarget.value)}
+            value={monthFilter}
+          >
+            <option value="">All due months</option>
+            {months.map((month) => (
+              <option key={month} value={month}>{formatAttendanceMonth(month)}</option>
+            ))}
+          </select>
+        </label>
+        <button
+          className={styles.secondaryButton}
+          onClick={() => {
+            setSearch("");
+            setCourseFilter("");
+            setBatchFilter("");
+            setMonthFilter("");
+          }}
+          type="button"
+        >
+          Clear filters
+        </button>
+      </div>
+      {assignments.length ? (
+        <div className={styles.contentLayout}>
+          <div aria-label="Assigned assignments" className={styles.courseList} role="group">
+            {assignments.map((assignment) => (
+              <button
+                aria-label={`View details for ${assignment.title}`}
+                aria-pressed={selectedAssignment?.id === assignment.id}
+                className={styles.courseSelect}
+                key={assignment.id}
+                onClick={() => setSelectedAssignmentId(assignment.id)}
+                type="button"
+              >
+                <BookIcon />
+                <span>
+                  <strong>{assignment.title}</strong>
+                  <small>
+                    {assignment.courseName} · {assignment.batchName} · Due{" "}
+                    {formatDate(assignment.dueDate)}
+                  </small>
+                </span>
+              </button>
+            ))}
+          </div>
+          {selectedAssignment && (
+            <section aria-label="Selected assignment details" className={styles.selectedDetail}>
+              <PanelHeader title={selectedAssignment.title} subtitle="Read-only assigned-batch metadata" />
+              <div className={styles.detailGrid}>
+                <DetailItem label="Course" value={selectedAssignment.courseName} />
+                <DetailItem label="Assigned batch" value={selectedAssignment.batchName} />
+                <DetailItem label="Due date" value={formatDate(selectedAssignment.dueDate)} />
+              </div>
+              <div className={styles.detailActions}>
+                <button
+                  className={styles.secondaryButton}
+                  disabled
+                  title="Submission access requires owner approval"
+                  type="button"
+                >
+                  Review submissions <LockIcon />
+                </button>
+              </div>
+            </section>
+          )}
+        </div>
+      ) : (
+        <EmptyState
+          title={allAssignments.length ? "No assignments match these filters" : "No assigned assignments"}
+          detail="Assignment metadata appears only for your assigned batches."
+        />
+      )}
+      <p className={styles.panelFootnote}>
+        Submission content, grading, uploads, edits, and individual student
+        details remain disabled pending approval.
+      </p>
+    </section>
+  );
+}
+
+function ProjectEvaluationPage({ workspace }: { workspace: TeacherDemoWorkspace }) {
+  const [search, setSearch] = useState("");
+  const [courseFilter, setCourseFilter] = useState("");
+  const [batchFilter, setBatchFilter] = useState("");
+  const [monthFilter, setMonthFilter] = useState("");
+  const [selectedProjectId, setSelectedProjectId] = useState("");
+  const allProjects = useMemo(() => filterTeacherProjects(workspace), [workspace]);
+  const projects = useMemo(
+    () =>
+      filterTeacherProjects(workspace, {
+        search,
+        courseId: courseFilter,
+        batchId: batchFilter,
+        month: monthFilter,
+      }),
+    [batchFilter, courseFilter, monthFilter, search, workspace],
+  );
+  const selectedProject =
+    projects.find((project) => project.id === selectedProjectId) ?? projects[0];
+  const months = [
+    ...new Set(allProjects.map((project) => project.dueDate.slice(0, 7))),
+  ].sort((left, right) => right.localeCompare(left));
+  const filterBatches = workspace.batches.filter(
+    (batch) => !courseFilter || batch.courseId === courseFilter,
+  );
+
+  useEffect(() => {
+    setSearch("");
+    setCourseFilter("");
+    setBatchFilter("");
+    setMonthFilter("");
+    setSelectedProjectId("");
+  }, [workspace.teacherId]);
+
+  useEffect(() => {
+    if (!projects.some((project) => project.id === selectedProjectId)) {
+      setSelectedProjectId(projects[0]?.id ?? "");
+    }
+  }, [projects, selectedProjectId]);
+
+  return (
+    <section className={styles.panel}>
+      <PanelHeader
+        title="Project Evaluation"
+        subtitle={`${projects.length} of ${allProjects.length} assigned-batch projects`}
+      />
+      <div className={styles.filterBar}>
+        <SearchField
+          label="Search assigned projects"
+          onChange={setSearch}
+          placeholder="Search title, course, batch, or due date..."
+          value={search}
+        />
+        <label className={styles.selectLabel}>
+          <span className={styles.srOnly}>Filter projects by assigned course</span>
+          <select
+            onChange={(event) => {
+              setCourseFilter(event.currentTarget.value);
+              setBatchFilter("");
+            }}
+            value={courseFilter}
+          >
+            <option value="">All assigned courses</option>
+            {workspace.courses.map((course) => (
+              <option key={course.id} value={course.id}>{course.name}</option>
+            ))}
+          </select>
+        </label>
+        <label className={styles.selectLabel}>
+          <span className={styles.srOnly}>Filter projects by assigned batch</span>
+          <select
+            onChange={(event) => setBatchFilter(event.currentTarget.value)}
+            value={batchFilter}
+          >
+            <option value="">All assigned batches</option>
+            {filterBatches.map((batch) => (
+              <option key={batch.id} value={batch.id}>{batch.name}</option>
+            ))}
+          </select>
+        </label>
+        <label className={styles.selectLabel}>
+          <span className={styles.srOnly}>Filter projects by due month</span>
+          <select
+            onChange={(event) => setMonthFilter(event.currentTarget.value)}
+            value={monthFilter}
+          >
+            <option value="">All due months</option>
+            {months.map((month) => (
+              <option key={month} value={month}>{formatAttendanceMonth(month)}</option>
+            ))}
+          </select>
+        </label>
+        <button
+          className={styles.secondaryButton}
+          onClick={() => {
+            setSearch("");
+            setCourseFilter("");
+            setBatchFilter("");
+            setMonthFilter("");
+          }}
+          type="button"
+        >
+          Clear filters
+        </button>
+      </div>
+      {projects.length ? (
+        <div className={styles.contentLayout}>
+          <div aria-label="Assigned projects" className={styles.courseList} role="group">
+            {projects.map((project) => (
+              <button
+                aria-label={`View details for ${project.title}`}
+                aria-pressed={selectedProject?.id === project.id}
+                className={styles.courseSelect}
+                key={project.id}
+                onClick={() => setSelectedProjectId(project.id)}
+                type="button"
+              >
+                <BookIcon />
+                <span>
+                  <strong>{project.title}</strong>
+                  <small>
+                    {project.courseName} · {project.batchName} · Due{" "}
+                    {formatDate(project.dueDate)}
+                  </small>
+                </span>
+              </button>
+            ))}
+          </div>
+          {selectedProject && (
+            <section aria-label="Selected project details" className={styles.selectedDetail}>
+              <PanelHeader title={selectedProject.title} subtitle="Read-only assigned-batch project metadata" />
+              <span className={styles.tag}>Project</span>
+              <div className={styles.detailGrid}>
+                <DetailItem label="Course" value={selectedProject.courseName} />
+                <DetailItem label="Assigned batch" value={selectedProject.batchName} />
+                <DetailItem label="Due date" value={formatDate(selectedProject.dueDate)} />
+              </div>
+              <div className={styles.detailActions}>
+                <button
+                  className={styles.secondaryButton}
+                  disabled
+                  title="Evidence and rubric access require owner approval"
+                  type="button"
+                >
+                  Open evaluation <LockIcon />
+                </button>
+              </div>
+            </section>
+          )}
+        </div>
+      ) : (
+        <EmptyState
+          title={allProjects.length ? "No projects match these filters" : "No assigned projects"}
+          detail="Project records appear only when linked to your assigned batches."
+        />
+      )}
+      <p className={styles.panelFootnote}>
+        Submission content, evidence, grading, rubrics, uploads, edits, and
+        moderation remain unavailable pending approval.
+      </p>
+    </section>
+  );
+}
+
+function ExamsPage({ workspace }: { workspace: TeacherDemoWorkspace }) {
+  const [search, setSearch] = useState("");
+  const [courseFilter, setCourseFilter] = useState("");
+  const [batchFilter, setBatchFilter] = useState("");
+  const [monthFilter, setMonthFilter] = useState("");
+  const [selectedExamId, setSelectedExamId] = useState("");
+  const allExams = useMemo(() => filterTeacherExams(workspace), [workspace]);
+  const exams = useMemo(
+    () =>
+      filterTeacherExams(workspace, {
+        search,
+        courseId: courseFilter,
+        batchId: batchFilter,
+        month: monthFilter,
+      }),
+    [batchFilter, courseFilter, monthFilter, search, workspace],
+  );
+  const selectedExam =
+    exams.find((exam) => exam.id === selectedExamId) ?? exams[0];
+  const months = [
+    ...new Set(
+      allExams
+        .map((exam) => exam.examDate.slice(0, 7))
+        .filter(Boolean),
+    ),
+  ].sort((left, right) => right.localeCompare(left));
+  const filterBatches = workspace.batches.filter(
+    (batch) => !courseFilter || batch.courseId === courseFilter,
+  );
+
+  useEffect(() => {
+    setSearch("");
+    setCourseFilter("");
+    setBatchFilter("");
+    setMonthFilter("");
+    setSelectedExamId("");
+  }, [workspace.teacherId]);
+
+  useEffect(() => {
+    if (!exams.some((exam) => exam.id === selectedExamId)) {
+      setSelectedExamId(exams[0]?.id ?? "");
+    }
+  }, [exams, selectedExamId]);
+
+  return (
+    <section className={styles.panel}>
+      <PanelHeader
+        title="Tests & Exams"
+        subtitle={`${exams.length} of ${allExams.length} scheduled exams for assigned batches`}
+      />
+      <div className={styles.filterBar}>
+        <SearchField
+          label="Search assigned tests and exams"
+          onChange={setSearch}
+          placeholder="Search ID, exam, course, batch, or date..."
+          value={search}
+        />
+        <label className={styles.selectLabel}>
+          <span className={styles.srOnly}>Filter exams by assigned course</span>
+          <select
+            onChange={(event) => {
+              setCourseFilter(event.currentTarget.value);
+              setBatchFilter("");
+            }}
+            value={courseFilter}
+          >
+            <option value="">All assigned courses</option>
+            {workspace.courses.map((course) => (
+              <option key={course.id} value={course.id}>{course.name}</option>
+            ))}
+          </select>
+        </label>
+        <label className={styles.selectLabel}>
+          <span className={styles.srOnly}>Filter exams by assigned batch</span>
+          <select
+            onChange={(event) => setBatchFilter(event.currentTarget.value)}
+            value={batchFilter}
+          >
+            <option value="">All assigned batches</option>
+            {filterBatches.map((batch) => (
+              <option key={batch.id} value={batch.id}>{batch.name}</option>
+            ))}
+          </select>
+        </label>
+        <label className={styles.selectLabel}>
+          <span className={styles.srOnly}>Filter exams by month</span>
+          <select
+            onChange={(event) => setMonthFilter(event.currentTarget.value)}
+            value={monthFilter}
+          >
+            <option value="">All exam months</option>
+            {months.map((month) => (
+              <option key={month} value={month}>{formatAttendanceMonth(month)}</option>
+            ))}
+          </select>
+        </label>
+        <button
+          className={styles.secondaryButton}
+          onClick={() => {
+            setSearch("");
+            setCourseFilter("");
+            setBatchFilter("");
+            setMonthFilter("");
+          }}
+          type="button"
+        >
+          Clear filters
+        </button>
+      </div>
+      <div className={styles.contentLayout}>
+        <div aria-label="Assigned tests and exams" role="group">
+          <DataTable
+            columns={["Exam ID", "Exam", "Course", "Batch", "Date", "Time", "Duration", "Total marks"]}
+            emptyTitle={allExams.length ? "No exams match these filters" : "No scheduled exams for assigned batches"}
+            emptyDetail="Only existing scheduled exams linked to your assigned batches are shown."
+            rows={exams.map((exam) => [
+              exam.id,
+              <button
+                aria-label={`View details for ${exam.name}`}
+                aria-pressed={selectedExam?.id === exam.id}
+                className={styles.textButton}
+                key="name"
+                onClick={() => setSelectedExamId(exam.id)}
+                type="button"
+              >
+                {exam.name}
+              </button>,
+              exam.courseName,
+              exam.batchName,
+              formatDate(exam.examDate),
+              formatTime(exam.startTime),
+              `${exam.durationMinutes} min`,
+              exam.totalMarks,
+            ])}
+          />
+        </div>
+        {selectedExam ? (
+          <section
+            aria-label="Selected exam details"
+            className={styles.selectedDetail}
+          >
+            <PanelHeader
+              title={selectedExam.name}
+              subtitle="Read-only scheduled exam metadata"
+            />
+            <div className={styles.detailGrid}>
+              <DetailItem label="Exam ID" value={selectedExam.id} />
+              <DetailItem label="Course" value={selectedExam.courseName} />
+              <DetailItem label="Assigned batch" value={selectedExam.batchName} />
+              <DetailItem label="Exam date" value={formatDate(selectedExam.examDate)} />
+              <DetailItem label="Start time" value={formatTime(selectedExam.startTime)} />
+              <DetailItem label="Duration" value={`${selectedExam.durationMinutes} minutes`} />
+              <DetailItem label="Total marks" value={String(selectedExam.totalMarks)} />
+            </div>
+          </section>
+        ) : null}
+      </div>
+      <p className={styles.panelFootnote}>
+        Creating, editing, and publishing exams, attempts, mark entry, and
+        results remain unavailable pending approval.
+      </p>
+    </section>
+  );
+}
+
+function NotificationsPage() {
+  return (
+    <section className={styles.panel}>
+      <PanelHeader title="Notifications" subtitle="Only your own safe notification envelope may be shown" />
+      <EmptyState
+        title="No authorized notification envelope available"
+        detail="No safe envelope records exist in this local demo. Restricted payload details, other users' data, and mark-read actions are unavailable."
+      />
+    </section>
+  );
+}
+
+function ProfilePage({ name }: { name: string }) {
+  const initials = name.split(/\s+/).map((part) => part[0] ?? "").slice(0, 2).join("").toUpperCase();
+  return (
+    <div className={styles.stack}>
+      <section className={styles.profileHero}>
+        <span className={styles.profileLargeAvatar}>{initials}</span>
+        <div>
+          <span className={styles.tag}>Basic profile</span>
+          <h2>{name}</h2>
+          <p>Only your own display name is available under the current permission baseline.</p>
+        </div>
+        <button
+          aria-describedby="profile-edit-note"
+          className={styles.secondaryButton}
+          disabled
+        >
+          Edit profile
+        </button>
+      </section>
+      <section className={styles.panel}>
+        <PanelHeader title="Profile information" subtitle="Read-only demo profile" />
+        <div className={styles.profileGrid}>
+          <ProfileField label="Display name" value={name} />
+        </div>
+        <p className={styles.panelFootnote} id="profile-edit-note">
+          Other personal and account fields, and profile editing, remain unavailable pending approval.
+        </p>
+      </section>
+    </div>
+  );
+}
+
+function ProfileField({ label, value }: { label: string; value: string }) {
+  return <div className={styles.profileField}><span>{label}</span><strong>{value}</strong></div>;
+}
+
+function AccessGate({ module }: { module: TeacherModule }) {
+  return (
+    <section className={styles.accessGate}>
+      <span className={styles.accessIcon}><LockIcon /></span>
+      <span className={styles.tag}>Access restricted</span>
+      <h2>{module.label} access is not approved</h2>
+      <p>{module.accessNote ?? "This module is unavailable under the current Teacher permission matrix."}</p>
+      <p className={styles.accessFootnote}>Unapproved access remains default-deny. This page does not load module records.</p>
+    </section>
+  );
+}
+
+function KpiCard({
+  icon,
+  label,
+  value,
+  detail,
+}: {
+  icon: "course" | "students" | "calendar" | "attendance";
+  label: string;
+  value: number | string;
+  detail: string;
+}) {
+  return (
+    <article className={styles.kpiCard}>
+      <span className={`${styles.kpiIcon} ${styles[`icon_${icon}`]}`}><KpiIcon name={icon} /></span>
+      <div className={styles.kpiCopy}>
+        <span>{label}</span>
+        <strong>{value}</strong>
+        <small>{detail}</small>
+      </div>
+    </article>
+  );
+}
+
+function PanelHeader({ title, subtitle }: { title: string; subtitle: string }) {
+  return <div className={styles.panelHeader}><div><h2>{title}</h2><p>{subtitle}</p></div></div>;
+}
+
+function SearchField({
+  label,
+  value,
+  onChange,
+  placeholder,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+}) {
+  return (
+    <label className={styles.searchField}>
+      <SearchIcon />
+      <input aria-label={label} onChange={(event) => onChange(event.currentTarget.value)} placeholder={placeholder} type="search" value={value} />
+    </label>
+  );
+}
+
+function DataTable({
+  columns,
+  rows,
+  emptyTitle,
+  emptyDetail,
+}: {
+  columns: string[];
+  rows: ReactNode[][];
+  emptyTitle: string;
+  emptyDetail: string;
+}) {
+  return (
+    <div className={styles.tableWrap}>
+      {rows.length ? (
+        <table className={styles.dataTable}>
+          <thead><tr>{columns.map((column) => <th key={column} scope="col">{column}</th>)}</tr></thead>
+          <tbody>{rows.map((row, rowIndex) => (
+            <tr key={rowIndex}>{row.map((cell, cellIndex) => <td key={cellIndex}>{cell}</td>)}</tr>
+          ))}</tbody>
+        </table>
+      ) : (
+        <EmptyState title={emptyTitle} detail={emptyDetail} />
+      )}
+    </div>
+  );
+}
+
+function EmptyState({ title, detail }: { title: string; detail: string }) {
+  return <div className={styles.emptyState}><span className={styles.emptyIcon}><BookIcon /></span><strong>{title}</strong><p>{detail}</p></div>;
+}
+
+function ScheduleItem({ session }: { session: TeacherDemoWorkspace["sessions"][number] }) {
+  return (
+    <div className={styles.scheduleItem}>
+      <time>{formatTime(session.startTime)}</time>
+      <span className={styles.scheduleBar} />
+      <span className={styles.scheduleCopy}><strong>{session.topic || "Class session"}</strong><small>{session.courseName} · {session.batchName}</small></span>
+      <span className={styles.scheduleDate}>{formatDate(session.date)}</span>
+    </div>
+  );
+}
+
+function ChevronIcon() {
+  return (
+    <svg aria-hidden="true" className={styles.chevronIcon} fill="none" viewBox="0 0 24 24">
+      <path d="m9 18 6-6-6-6" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" />
+    </svg>
+  );
+}
+
+function PlusIcon() {
+  return (
+    <svg aria-hidden="true" className={styles.buttonIcon} fill="none" viewBox="0 0 24 24">
+      <path d="M12 5v14M5 12h14" stroke="currentColor" strokeLinecap="round" strokeWidth="1.8" />
+    </svg>
+  );
+}
+
+function LockIcon() {
+  return (
+    <svg aria-hidden="true" className={styles.inlineIcon} fill="none" viewBox="0 0 24 24">
+      <rect x="4" y="10" width="16" height="11" rx="2" stroke="currentColor" strokeWidth="1.7" />
+      <path d="M8 10V7a4 4 0 1 1 8 0v3M12 14v3" stroke="currentColor" strokeLinecap="round" strokeWidth="1.7" />
+    </svg>
+  );
+}
+
+function InfoIcon() {
+  return (
+    <svg aria-hidden="true" className={styles.inlineIcon} fill="none" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.7" />
+      <path d="M12 11v5m0-8h.01" stroke="currentColor" strokeLinecap="round" strokeWidth="1.7" />
+    </svg>
+  );
+}
+
+function BookIcon() {
+  return (
+    <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
+      <path d="M4 5.5A3.5 3.5 0 0 1 7.5 2H20v17H7.5A3.5 3.5 0 0 0 4 22V5.5ZM4 6h16M8 10h8M8 14h6" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.7" />
+    </svg>
+  );
+}
+
+function KpiIcon({ name }: { name: "course" | "students" | "calendar" | "attendance" }) {
+  switch (name) {
+    case "course":
+      return <BookIcon />;
+    case "students":
+      return (
+        <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
+          <path d="M16 20v-1.5a3 3 0 0 0-3-3H6a3 3 0 0 0-3 3V20M9.5 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM17 11a3 3 0 1 0 0-6" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.7" />
+        </svg>
+      );
+    case "calendar":
+      return (
+        <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
+          <path d="M4 5h16v16H4zM8 3v4m8-4v4M4 9h16M8 13h3m-3 4h3" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.7" />
+        </svg>
+      );
+    case "attendance":
+      return (
+        <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.7" />
+          <path d="m8 12 2.5 2.5L16 9" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.7" />
+        </svg>
+      );
+  }
+}
+
+function SearchIcon() {
+  return (
+    <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
+      <circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" strokeWidth="1.7" />
+      <path d="m16 16 4.2 4.2" stroke="currentColor" strokeLinecap="round" strokeWidth="1.7" />
+    </svg>
+  );
+}

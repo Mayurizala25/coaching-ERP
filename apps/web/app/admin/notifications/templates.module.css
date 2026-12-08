@@ -1,0 +1,41 @@
+.page { display: grid; gap: 20px; color: var(--admin-text); }
+.header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.header h1 { margin: 0; color: var(--admin-text-strong); font-size: 28px; }
+.header p { margin: 6px 0 0; color: var(--admin-text-muted); }
+.eyebrow { color: var(--admin-primary); font-size: 11px; font-weight: 800; letter-spacing: .12em; }
+.draftOnly, .status { border-radius: 999px; padding: 6px 10px; color: var(--admin-warning-text); background: var(--admin-surface-subtle); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.grid { display: grid; grid-template-columns: minmax(0, .9fr) minmax(360px, 1.1fr); gap: 16px; align-items: start; }
+.panel { min-width: 0; padding: 20px; border: 1px solid var(--admin-border); border-radius: 14px; background: var(--admin-surface); }
+.panel h2 { margin: 0; color: var(--admin-text-strong); font-size: 17px; }
+.panelHeader { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
+.panelHeader p { margin: 4px 0 0; color: var(--admin-text-muted); font-size: 12px; }
+.templateRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 13px 0; border-top: 1px solid var(--admin-border); }
+.templateRow p { margin: 4px 0 0; color: var(--admin-text-muted); font-size: 12px; }
+.rowActions { grid-column: 1 / -1; display: flex; gap: 8px; justify-content: flex-end; }
+.form { display: grid; gap: 13px; margin-top: 16px; }
+.form label { display: grid; gap: 6px; color: var(--admin-text-secondary); font-size: 13px; font-weight: 650; }
+.form input, .form select, .form textarea { width: 100%; min-height: 40px; padding: 9px 11px; border: 1px solid var(--admin-border); border-radius: 8px; color: var(--admin-text); background: var(--admin-surface); font: inherit; }
+.form textarea { resize: vertical; line-height: 1.5; }
+.hint, .empty { margin: 0; color: var(--admin-text-muted); font-size: 12px; line-height: 1.5; }
+.hint code { padding: 2px 4px; border-radius: 4px; background: var(--admin-surface-subtle); }
+.preview { display: grid; gap: 7px; padding: 13px; border: 1px solid var(--admin-border); border-radius: 10px; background: var(--admin-surface-subtle); }
+.preview p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.preview small { color: var(--admin-text-muted); }
+.formFooter { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 12px; }
+.primaryButton, .secondaryButton, .deleteButton { min-height: 36px; padding: 7px 12px; border: 1px solid var(--admin-border); border-radius: 8px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.primaryButton { border-color: var(--admin-primary); color: white; background: var(--admin-primary); }
+.primaryButton:disabled { opacity: .5; cursor: not-allowed; }
+.secondaryButton { color: var(--admin-text); background: var(--admin-surface); }
+.deleteButton { color: var(--admin-danger-text); background: var(--admin-surface); }
+.error, .notice { padding: 11px 14px; border-radius: 8px; }
+.error { color: var(--admin-danger-text); background: var(--admin-surface-subtle); }
+.notice { color: var(--admin-success-text); background: var(--admin-surface-subtle); }
+.reminderRow { display: grid; gap: 12px; padding: 16px 0; border-top: 1px solid var(--admin-border); }
+.reminderRow > div:first-child p { margin: 5px 0 0; color: var(--admin-text-muted); font-size: 12px; }
+.reminderRow label { display: grid; gap: 6px; color: var(--admin-text-secondary); font-size: 12px; font-weight: 650; }
+.reminderRow select { min-height: 38px; padding: 8px 10px; border: 1px solid var(--admin-border); border-radius: 8px; color: var(--admin-text); background: var(--admin-surface); }
+.subheading { margin: 20px 0 8px; color: var(--admin-text-strong); font-size: 14px; }
+.savedDraft { padding: 10px 0; margin: 0; border-top: 1px solid var(--admin-border); color: var(--admin-text-muted); font-size: 12px; }
+.savedDraft strong { color: var(--admin-warning-text); }
+@media (max-width: 900px) { .header { align-items: flex-start; flex-direction: column; } .grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 480px) { .panel { padding: 15px; } .formFooter { align-items: flex-start; flex-direction: column; } }

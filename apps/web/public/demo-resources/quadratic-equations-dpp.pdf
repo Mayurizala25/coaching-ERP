@@ -1,0 +1,56 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+5 0 obj
+<< /Length 427 >>
+stream
+BT
+/F1 18 Tf
+72 760 Td
+(Quadratic Equations - DPP) Tj
+/F1 11 Tf
+0 -34 Td
+(Demo practice set for STU-DEMO-001) Tj
+0 -18 Td
+(Subject: Mathematics) Tj
+0 -18 Td
+(Chapter: Quadratic Equations) Tj
+0 -18 Td
+(Topic: Factorisation and Roots) Tj
+0 -18 Td
+() Tj
+0 -18 Td
+(1. Solve x^2 - 5x + 6 = 0) Tj
+0 -18 Td
+(2. Factorise x^2 + 7x + 12) Tj
+0 -18 Td
+(3. Find the roots of x^2 - 9 = 0) Tj
+0 -18 Td
+(4. Solve 2x^2 - 8 = 0) Tj
+0 -18 Td
+ET
+endstream
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000000311 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+788
+%%EOF
