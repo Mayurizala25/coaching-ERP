@@ -15,6 +15,55 @@ export interface WebPortalSession extends VerifiedPortalUser {
   studentId?: string;
 }
 
+const LOCAL_ADMIN_DEMO_SESSION_KEY = "coaching-erp-local-admin-demo-session";
+
+function getLocalAdminDemoConfig():
+  | { email: string; password: string }
+  | null {
+  if (process.env.NODE_ENV !== "development") return null;
+
+  const email = process.env.NEXT_PUBLIC_DEMO_ADMIN_EMAIL?.trim();
+  const password = process.env.NEXT_PUBLIC_DEMO_ADMIN_PASSWORD?.trim();
+  if (!email || !password) return null;
+
+  return { email, password };
+}
+
+function getLocalAdminDemoSession(): WebPortalSession | null {
+  if (typeof window === "undefined") return null;
+  if (!getLocalAdminDemoConfig()) return null;
+  if (window.sessionStorage.getItem(LOCAL_ADMIN_DEMO_SESSION_KEY) !== "active") {
+    return null;
+  }
+
+  return {
+    id: "local-admin-demo",
+    email: getLocalAdminDemoConfig()?.email ?? "admin.test@gmail.com",
+    role: "admin",
+  };
+}
+
+async function signInLocalAdminDemo(
+  email: string,
+  password: string,
+): Promise<WebPortalSession | null> {
+  const config = getLocalAdminDemoConfig();
+  if (!config) return null;
+  if (
+    email.trim().toLowerCase() !== config.email.toLowerCase() ||
+    password !== config.password
+  ) {
+    throw new Error("Invalid local Admin demo credentials.");
+  }
+
+  window.sessionStorage.setItem(LOCAL_ADMIN_DEMO_SESSION_KEY, "active");
+  return {
+    id: "local-admin-demo",
+    email: config.email,
+    role: "admin",
+  };
+}
+
 export function getPortalPath(role: PortalRole): string {
   switch (role) {
     case "admin":
@@ -77,6 +126,9 @@ async function resolveLocalIdentity(
 }
 
 export async function getCurrentPortalSession(): Promise<WebPortalSession | null> {
+  const localDemoSession = getLocalAdminDemoSession();
+  if (localDemoSession) return localDemoSession;
+
   const user = await getCurrentVerifiedPortalUser(getSupabaseClient());
   return user ? resolveLocalIdentity(user) : null;
 }
@@ -85,6 +137,9 @@ export async function signInPortalUser(
   email: string,
   password: string,
 ): Promise<WebPortalSession> {
+  const localDemoSession = await signInLocalAdminDemo(email, password);
+  if (localDemoSession) return localDemoSession;
+
   const user = await signInWithVerifiedPortalRole(
     getSupabaseClient(),
     email,
@@ -94,6 +149,14 @@ export async function signInPortalUser(
 }
 
 export async function signOutPortalUser(): Promise<void> {
+  if (typeof window !== "undefined") {
+    const isLocalAdminDemo = window.sessionStorage.getItem(
+      LOCAL_ADMIN_DEMO_SESSION_KEY,
+    ) === "active";
+    window.sessionStorage.removeItem(LOCAL_ADMIN_DEMO_SESSION_KEY);
+    if (isLocalAdminDemo) return;
+  }
+
   const { error } = await getSupabaseClient().auth.signOut();
   if (error) throw new Error("Unable to sign out. Please try again.");
 }

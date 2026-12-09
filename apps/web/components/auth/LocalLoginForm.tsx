@@ -55,7 +55,14 @@ export default function LocalLoginForm() {
 
   function fillDemoCredentials(role: keyof typeof DEMO_ACCOUNT_EMAILS) {
     setEmail(DEMO_ACCOUNT_EMAILS[role]);
-    setPassword("");
+    if (
+      role === "admin" &&
+      process.env.NEXT_PUBLIC_DEMO_ADMIN_PASSWORD?.trim()
+    ) {
+      setPassword(process.env.NEXT_PUBLIC_DEMO_ADMIN_PASSWORD.trim());
+    } else {
+      setPassword("");
+    }
     setShowPassword(false);
     setErrors({});
   }
