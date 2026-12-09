@@ -12,9 +12,7 @@ type IconName =
   | "courses"
   | "academic"
   | "exams"
-  | "results"
-  | "examTypes"
-  | "templates";
+  | "examTypes";
 
 const navigationGroups: Array<{
   label: string;
@@ -28,24 +26,17 @@ const navigationGroups: Array<{
       { label: "Students", href: "/admin/students", icon: "students" },
       { label: "Teachers", href: "/admin/teachers", icon: "teachers" },
       { label: "Batches", href: "/admin/batches", icon: "batches" },
-      { label: "Courses", href: "/admin/courses", icon: "courses" },
+      { label: "Academic Classes", href: "/admin/courses", icon: "courses" },
     ],
   },
   {
     label: "Academic",
     items: [
       {
-        label: "Attendance",
+        label: "Student Attendance",
         href: "/admin/attendance",
         icon: "academic",
       },
-      { label: "Results", href: "/admin/results", icon: "results" },
-    ],
-  },
-  {
-    label: "Communication",
-    items: [
-      { label: "Message Templates", href: "/admin/notifications", icon: "templates" },
     ],
   },
 ];
@@ -62,9 +53,7 @@ const iconPaths: Record<IconName, string> = {
   academic:
     "M4 4h16v17H4zM8 2v4M16 2v4M4 9h16M8 13h3M8 17h3",
   exams: "M6 3h9l4 4v14H6zM15 3v5h5M9 12h7M9 16h7",
-  results: "M5 19V5m0 14h15M9 15l3-4 3 2 4-6",
   examTypes: "M20 13 12 21H4V13l8-8 8 8ZM8 9h.01",
-  templates: "M4 5h16M4 12h16M4 19h16M7 5v0M7 12v0M7 19v0",
 };
 
 interface AdminSidebarProps {

@@ -3,7 +3,7 @@
 import {
   AdminDataError,
   buildAdminBatchReportRows,
-  type AttendanceSession,
+  formatCourseFeeSchedule,
   type BatchRecord,
   type CourseRecord,
   type EnrollmentRecord,
@@ -34,7 +34,6 @@ type BatchDialog =
   | { kind: "add" }
   | { kind: "profile"; batch: BatchRecord }
   | { kind: "edit"; batch: BatchRecord }
-  | { kind: "delete"; batch: BatchRecord }
   | {
       kind: "remove-assignment";
       batch: BatchRecord;
@@ -73,16 +72,12 @@ function formatSchedule(batch: Pick<BatchRecord, "startDate" | "endDate">) {
 
 function BatchActions({
   batch,
-  canDelete,
   onProfile,
   onEdit,
-  onDelete,
 }: {
   batch: BatchRecord;
-  canDelete: boolean;
   onProfile: (batch: BatchRecord) => void;
   onEdit: (batch: BatchRecord) => void;
-  onDelete: (batch: BatchRecord) => void;
 }) {
   return (
     <div className={styles.rowActions}>
@@ -102,20 +97,6 @@ function BatchActions({
       >
         Edit
       </button>
-      <button
-        aria-label={`Delete ${batch.name}`}
-        className={styles.dangerTextButton}
-        disabled={!canDelete}
-        onClick={() => onDelete(batch)}
-        title={
-          canDelete
-            ? undefined
-            : "Remove assignments and enrollments first. Attendance sessions are retained."
-        }
-        type="button"
-      >
-        Delete
-      </button>
     </div>
   );
 }
@@ -129,9 +110,6 @@ export default function AdminBatches() {
   const [students, setStudents] = useState<StudentRecord[]>([]);
   const [assignments, setAssignments] = useState<TeacherBatchAssignment[]>([]);
   const [enrollments, setEnrollments] = useState<EnrollmentRecord[]>([]);
-  const [attendanceSessions, setAttendanceSessions] = useState<
-    AttendanceSession[]
-  >([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [search, setSearch] = useState("");
@@ -157,7 +135,6 @@ export default function AdminBatches() {
     setStudents(service.students.list());
     setAssignments(service.teacherBatchAssignments.list());
     setEnrollments(service.enrollments.list());
-    setAttendanceSessions(service.attendanceSessions.list());
   }
 
   useEffect(() => {
@@ -203,7 +180,9 @@ export default function AdminBatches() {
   }
 
   function courseName(batch: BatchRecord) {
-    return courses.find(({ id }) => id === batch.courseId)?.name ?? "Unknown course";
+    return batch.courseId
+      ? courses.find(({ id }) => id === batch.courseId)?.name ?? "Unknown academic class"
+      : "No academic class assigned";
   }
 
   function teacherNames(batchId: string) {
@@ -251,7 +230,10 @@ export default function AdminBatches() {
           name.toLocaleLowerCase().includes(searchTerm),
         );
       const matchesCourse =
-        courseFilter === "all" || batch.courseId === courseFilter;
+        courseFilter === "all" ||
+        (courseFilter === "unassigned"
+          ? !batch.courseId
+          : batch.courseId === courseFilter);
       const matchesTeachers =
         teacherFilter === "all" ||
         (teacherFilter === "assigned" && batchAssignments.length > 0) ||
@@ -266,6 +248,7 @@ export default function AdminBatches() {
       );
     })
     .sort((left, right) => left.name.localeCompare(right.name));
+  const selectedFormCourse = courses.find(({ id }) => id === form.courseId);
   const reportRows = buildAdminBatchReportRows(
     { batches, courses, enrollments },
     filteredBatches.map(({ id }) => id),
@@ -288,11 +271,6 @@ export default function AdminBatches() {
             ),
         )
       : [];
-
-  const canDeleteBatch = (batchId: string) =>
-    !assignments.some(({ batchId: assignedBatchId }) => assignedBatchId === batchId) &&
-    !enrollments.some(({ batchId: enrolledBatchId }) => enrolledBatchId === batchId) &&
-    !attendanceSessions.some((session) => session.batchId === batchId);
 
   function openAdd() {
     router.push("/admin/batches/new");
@@ -337,8 +315,11 @@ export default function AdminBatches() {
   function validateForm() {
     const errors: Partial<Record<keyof BatchForm, string>> = {};
     if (!form.name.trim()) errors.name = "Enter a batch name.";
-    if (!form.courseId || !courses.some(({ id }) => id === form.courseId)) {
-      errors.courseId = "Select a valid course.";
+    if (
+      (dialog?.kind === "add" && !form.courseId) ||
+      (form.courseId && !courses.some(({ id }) => id === form.courseId))
+    ) {
+      errors.courseId = "Select a valid academic class.";
     }
     setFormErrors(errors);
     return Object.keys(errors).length === 0;
@@ -396,27 +377,17 @@ export default function AdminBatches() {
   }
 
   function handleConfirm() {
-    if (
-      !dialog ||
-      (dialog.kind !== "delete" && dialog.kind !== "remove-assignment")
-    ) {
-      return;
-    }
+    if (!dialog || dialog.kind !== "remove-assignment") return;
 
     setIsSaving(true);
     setDialogError("");
     try {
       const service = createBrowserAdminDataService();
-      if (dialog.kind === "delete") {
-        service.batches.delete(dialog.batch.id);
-        setSuccessMessage("Batch deleted.");
-      } else {
-        service.teacherBatchAssignments.remove(
-          dialog.assignment.teacherId,
-          dialog.assignment.batchId,
-        );
-        setSuccessMessage("Teacher assignment removed.");
-      }
+      service.teacherBatchAssignments.remove(
+        dialog.assignment.teacherId,
+        dialog.assignment.batchId,
+      );
+      setSuccessMessage("Teacher assignment removed.");
       reloadData();
       setDialog(null);
     } catch (error) {
@@ -432,7 +403,9 @@ export default function AdminBatches() {
   const enrolledStudentCount = new Set(
     enrollments.map(({ studentId }) => studentId),
   ).size;
-  const coursesInUse = new Set(batches.map(({ courseId }) => courseId)).size;
+  const coursesInUse = new Set(
+    batches.map(({ courseId }) => courseId).filter(Boolean),
+  ).size;
 
   return (
     <div className={styles.page}>
@@ -441,7 +414,7 @@ export default function AdminBatches() {
           <p className={styles.eyebrow}>Admin management</p>
           <h1>Batches</h1>
           <p className={styles.description}>
-            Organize courses, teacher assignments, and enrolled students.
+            Organize academic classes, teacher assignments, and enrolled students.
           </p>
         </div>
         <div className={styles.headingActions}>
@@ -458,7 +431,7 @@ export default function AdminBatches() {
             className={styles.primaryButton}
             disabled={courses.length === 0}
             onClick={openAdd}
-            title={courses.length === 0 ? "Add a course before creating a batch." : undefined}
+            title={courses.length === 0 ? "Add an academic class before creating a batch." : undefined}
             type="button"
           >
             <span aria-hidden="true">+</span> Add batch
@@ -478,7 +451,7 @@ export default function AdminBatches() {
       )}
       {courses.length === 0 && !isLoading && !loadError && (
         <p className={styles.errorBanner} role="status">
-          Add a course before creating batches.
+          Add an academic class before creating batches.
         </p>
       )}
 
@@ -496,7 +469,7 @@ export default function AdminBatches() {
           <strong>{enrolledStudentCount}</strong>
         </article>
         <article className={styles.summaryCard}>
-          <span>Courses in use</span>
+          <span>Classes in use</span>
           <strong>{coursesInUse}</strong>
         </article>
       </section>
@@ -511,18 +484,19 @@ export default function AdminBatches() {
             </svg>
             <input
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search batch, course, teacher or student"
+              placeholder="Search batch, academic class, teacher or student"
               type="search"
               value={search}
             />
           </label>
           <label className={styles.selectField}>
-            <span>Course</span>
+            <span>Academic class</span>
             <select
               onChange={(event) => setCourseFilter(event.target.value)}
               value={courseFilter}
             >
-              <option value="all">All courses</option>
+              <option value="all">All classes</option>
+              <option value="unassigned">Unassigned</option>
               {courses.map((course) => (
                 <option key={course.id} value={course.id}>
                   {course.name}
@@ -587,7 +561,7 @@ export default function AdminBatches() {
                     <thead>
                       <tr>
                         <th scope="col">Batch</th>
-                        <th scope="col">Course</th>
+                        <th scope="col">Academic class</th>
                         <th scope="col">Schedule</th>
                         <th scope="col">Enrolled</th>
                         <th scope="col">Capacity</th>
@@ -657,7 +631,7 @@ export default function AdminBatches() {
             </strong>
             <span>
               {batches.length === 0
-                ? "Add a batch to organize courses and students."
+                ? "Add a batch to organize academic classes and students."
                 : "Try a different search or filter."}
             </span>
           </div>
@@ -668,7 +642,7 @@ export default function AdminBatches() {
                 <thead>
                   <tr>
                     <th scope="col">Batch</th>
-                    <th scope="col">Course</th>
+                    <th scope="col">Academic class</th>
                     <th scope="col">Schedule</th>
                     <th scope="col">Capacity</th>
                     <th scope="col">Start date</th>
@@ -711,10 +685,6 @@ export default function AdminBatches() {
                         <td>
                           <BatchActions
                             batch={batch}
-                            canDelete={canDeleteBatch(batch.id)}
-                            onDelete={(record) =>
-                              openDialog({ kind: "delete", batch: record })
-                            }
                             onEdit={openEdit}
                             onProfile={openProfile}
                           />
@@ -756,10 +726,6 @@ export default function AdminBatches() {
                     </time>
                     <BatchActions
                       batch={batch}
-                      canDelete={canDeleteBatch(batch.id)}
-                      onDelete={(record) =>
-                        openDialog({ kind: "delete", batch: record })
-                      }
                       onEdit={openEdit}
                       onProfile={openProfile}
                     />
@@ -803,9 +769,7 @@ export default function AdminBatches() {
                       ? "Edit batch"
                       : dialog.kind === "profile"
                         ? "Batch details"
-                        : dialog.kind === "remove-assignment"
-                          ? "Remove teacher assignment"
-                          : "Delete batch"}
+                        : "Remove teacher assignment"}
                 </h2>
               </div>
               <button
@@ -844,7 +808,7 @@ export default function AdminBatches() {
                   )}
                 </label>
                 <label className={styles.formField}>
-                  <span>Course</span>
+                  <span>Academic class</span>
                   <select
                     aria-describedby={
                       formErrors.courseId ? "batch-course-error" : undefined
@@ -858,7 +822,7 @@ export default function AdminBatches() {
                     }
                     value={form.courseId}
                   >
-                    <option value="">Select a course</option>
+                    <option value="">Select an academic class</option>
                     {courses.map((course) => (
                       <option key={course.id} value={course.id}>
                         {course.name}
@@ -871,6 +835,19 @@ export default function AdminBatches() {
                     </small>
                   )}
                 </label>
+                {selectedFormCourse && (
+                  <p className={styles.inlineEmpty} role="status">
+                    <strong>Class fee schedule:</strong>{" "}
+                    {formatCourseFeeSchedule(selectedFormCourse)}
+                    {selectedFormCourse.subjects?.length
+                      ? ` · Subjects: ${selectedFormCourse.subjects.join(", ")}`
+                      : ""}
+                    {selectedFormCourse.duration
+                      ? ` · Duration: ${selectedFormCourse.duration}`
+                      : ""}
+                    {" · "}Informational only; no fee record is created.
+                  </p>
+                )}
                 <label className={styles.formField}>
                   <span>Batch code</span>
                   <input
@@ -961,8 +938,18 @@ export default function AdminBatches() {
                     <dd>{dialog.batch.name}</dd>
                   </div>
                   <div>
-                    <dt>Course</dt>
+                    <dt>Academic class</dt>
                     <dd>{courseName(dialog.batch)}</dd>
+                  </div>
+                  <div>
+                    <dt>Class fee schedule</dt>
+                    <dd>
+                      {formatCourseFeeSchedule(
+                        courses.find(
+                          ({ id }) => id === dialog.batch.courseId,
+                        ) ?? {},
+                      )}
+                    </dd>
                   </div>
                   <div>
                     <dt>Created</dt>
@@ -1102,27 +1089,15 @@ export default function AdminBatches() {
               </div>
             )}
 
-            {(dialog.kind === "delete" ||
-              dialog.kind === "remove-assignment") && (
+            {dialog.kind === "remove-assignment" && (
               <div className={styles.confirmContent}>
                 <p>
-                  {dialog.kind === "delete"
-                    ? `Delete the batch "${dialog.batch.name}"?`
-                    : `Remove ${
-                        teachers.find(
-                          ({ id }) =>
-                            id === dialog.assignment.teacherId,
-                        )?.displayName ?? "this teacher"
-                      } from "${dialog.batch.name}"?`}
+                  Remove{" "}
+                  {teachers.find(
+                    ({ id }) => id === dialog.assignment.teacherId,
+                  )?.displayName ?? "this teacher"}{" "}
+                  from &quot;{dialog.batch.name}&quot;?
                 </p>
-                {dialog.kind === "delete" && (
-                  <p className={styles.note}>
-                    Batches with teacher assignments, enrolled students, or
-                    attendance sessions cannot be deleted. Remove assignments
-                    here and manage enrollments from Students first. Attendance
-                    history is retained.
-                  </p>
-                )}
                 {dialogError && (
                   <p className={styles.dialogError} role="alert">
                     {dialogError}
@@ -1143,11 +1118,7 @@ export default function AdminBatches() {
                     onClick={handleConfirm}
                     type="button"
                   >
-                    {isSaving
-                      ? "Working…"
-                      : dialog.kind === "delete"
-                        ? "Delete batch"
-                        : "Remove assignment"}
+                    {isSaving ? "Working…" : "Remove assignment"}
                   </button>
                 </div>
               </div>

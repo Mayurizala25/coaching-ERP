@@ -211,10 +211,14 @@ confirm or rename them.
   to the relevant Batch. A course-only or global record is not accessible
   unless it is demonstrably linked to an assigned Batch and its field scope is
   approved.
+- D6-09 separately approves one Website self-attendance mark (Present/Absent)
+  per local calendar date, saved to the existing Admin-visible Teacher
+  attendance record with a timestamp. An existing same-day record is read-only
+  to the Teacher; this does not create or mark student/session attendance.
 
 | Teacher module | View | Create | Edit | Delete | Publish |
 | --- | --- | --- | --- | --- | --- |
-| Dashboard | Assigned-scope aggregates only; no fee totals or unrelated student details. | Deny | Deny | Deny | Deny |
+| Dashboard | Assigned-scope aggregates only; no fee totals or unrelated student details. | D6-09: mark own staff attendance Present/Absent once per local date. | Deny; same-day self-attendance cannot be changed. | Deny | Deny |
 | My Batches | Assigned Batch metadata only. | Deny | Deny | Deny | Deny |
 | My Students | Assigned roster only. D6-08 narrowly approves anonymized label, assigned course, and batch for Riya's local demo; other student fields remain approval-gated. | Deny | Deny | Deny | Deny |
 | My Timetable | Schedule/session metadata for assigned Batches only. | Deny | Deny | Deny | Deny |

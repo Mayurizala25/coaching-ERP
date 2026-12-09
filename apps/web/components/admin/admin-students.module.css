@@ -140,6 +140,53 @@
   border-bottom: 1px solid var(--admin-border);
 }
 
+.exportActions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.exportAllButton {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 13px;
+  border: 1px solid var(--admin-primary-border);
+  border-radius: 8px;
+  color: var(--admin-on-accent);
+  background: var(--admin-primary-button);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.exportAllButton:hover {
+  background: var(--admin-primary-hover);
+}
+
+.exportAllButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.exportCount {
+  display: inline-grid;
+  min-width: 22px;
+  height: 22px;
+  place-items: center;
+  padding: 0 5px;
+  border-radius: 999px;
+  color: var(--admin-primary);
+  background: var(--admin-surface);
+  font-size: 11px;
+  font-weight: 700;
+}
+
 .advancedFilters {
   display: flex;
   align-items: flex-end;
@@ -445,6 +492,11 @@
   box-shadow: 0 24px 70px rgb(0 0 0 / 45%);
 }
 
+.profileDialog {
+  width: min(980px, calc(100vw - 32px));
+  max-height: min(92vh, 900px);
+}
+
 .dialog::backdrop {
   background: var(--admin-overlay);
   backdrop-filter: blur(2px);
@@ -486,6 +538,67 @@
   gap: 14px;
 }
 
+.profileContent {
+  gap: 22px;
+}
+
+.profileContent > section {
+  display: grid;
+  gap: 12px;
+}
+
+.profileHero {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid var(--admin-border);
+  border-radius: 12px;
+  background: var(--admin-surface-raised);
+}
+
+.profileHeroDetails {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+}
+
+.profileHeroDetails strong {
+  color: var(--admin-text-strong);
+  font-size: 18px;
+}
+
+.profileHeroDetails span {
+  overflow-wrap: anywhere;
+  color: var(--admin-muted);
+  font-size: 12px;
+}
+
+.profileInitials {
+  display: grid;
+  width: 64px;
+  height: 64px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--admin-primary);
+  background: var(--admin-surface-muted);
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.profileStatus {
+  margin-left: auto;
+  padding: 6px 10px;
+  border: 1px solid var(--admin-border);
+  border-radius: 999px;
+  color: var(--admin-text-secondary);
+  background: var(--admin-surface);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 .formField {
   display: grid;
   gap: 6px;
@@ -524,14 +637,15 @@
 
 .details {
   display: grid;
-  gap: 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
   margin: 0;
-  border-top: 1px solid var(--admin-border-subtle);
 }
 
 .profilePhoto {
-  width: 104px;
-  height: 104px;
+  width: 64px;
+  height: 64px;
+  flex: 0 0 auto;
   border: 1px solid var(--admin-border);
   border-radius: 50%;
   background: var(--admin-surface-muted);
@@ -540,15 +654,23 @@
 
 .details > div {
   display: grid;
-  grid-template-columns: minmax(100px, 0.8fr) 1.4fr;
-  gap: 12px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--admin-border-subtle);
-  font-size: 11px;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  min-height: 66px;
+  padding: 11px 12px;
+  border: 1px solid var(--admin-border-subtle);
+  border-radius: 9px;
+  background: var(--admin-surface);
+  font-size: 12px;
 }
 
 .details dt {
   color: var(--admin-muted);
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.035em;
 }
 
 .details dd {
@@ -559,8 +681,36 @@
 }
 
 .sectionTitle {
-  margin: 0 0 8px;
+  margin: 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--admin-border-subtle);
   color: var(--admin-text-strong);
+  font-size: 15px;
+}
+
+.feeTotals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.feeTotals > div {
+  display: grid;
+  gap: 5px;
+  padding: 10px;
+  border: 1px solid var(--admin-border-subtle);
+  border-radius: 8px;
+  background: var(--admin-surface-raised);
+}
+
+.feeTotals span {
+  color: var(--admin-muted);
+  font-size: 9px;
+}
+
+.feeTotals strong {
+  color: var(--admin-text-primary);
   font-size: 12px;
 }
 
@@ -629,12 +779,32 @@
 
 .feeForm {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(110px, 0.6fr) auto;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   align-items: end;
   gap: 8px;
   margin-top: 10px;
   padding-top: 10px;
   border-top: 1px solid var(--admin-border-subtle);
+}
+
+.paymentForm {
+  display: grid;
+  grid-template-columns: minmax(100px, 0.7fr) minmax(120px, 0.8fr) auto;
+  align-items: end;
+  gap: 8px;
+  width: 100%;
+  padding-top: 8px;
+  border-top: 1px solid var(--admin-border-subtle);
+}
+
+@media (max-width: 560px) {
+  .feeTotals {
+    grid-template-columns: 1fr;
+  }
+
+  .paymentForm {
+    grid-template-columns: 1fr;
+  }
 }
 
 .receiptContent {
@@ -804,6 +974,36 @@
 
   .dialogContent {
     padding: 15px;
+  }
+
+  .profileDialog {
+    width: calc(100vw - 20px);
+    max-height: 94vh;
+  }
+
+  .details {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+
+  .details > div {
+    min-height: 60px;
+    padding: 9px;
+    font-size: 11px;
+  }
+
+  .profileHero {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    padding: 12px;
+  }
+
+  .profileStatus {
+    margin-left: 80px;
+  }
+
+  .feeTotals {
+    grid-template-columns: 1fr;
   }
 
   .feeForm {

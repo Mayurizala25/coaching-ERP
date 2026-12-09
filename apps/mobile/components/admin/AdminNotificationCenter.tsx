@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import * as Crypto from "expo-crypto";
 import {
-  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -10,7 +9,6 @@ import {
   View,
 } from "react-native";
 import {
-  deleteDraftNotificationTemplate,
   getAttendanceAlertCandidates,
   getPendingFeeReminderCandidates,
   listAttendanceAlertDrafts,
@@ -189,36 +187,6 @@ export default function AdminNotificationCenter({
     }
   }
 
-  function removeTemplate(template: NotificationTemplate) {
-    Alert.alert(
-      "Delete DEMO draft?",
-      "This deletes only the selected local draft template.",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Delete",
-          style: "destructive",
-          onPress: () => {
-            try {
-              deleteDraftNotificationTemplate(storage, template.id);
-              if (draft.id === template.id) setDraft(emptyDraft());
-              setNotice("DEMO template draft deleted from this device.");
-              setError("");
-              reload();
-            } catch (caught) {
-              setError(
-                caught instanceof Error
-                  ? caught.message
-                  : "The DEMO template draft could not be deleted.",
-              );
-              setNotice("");
-            }
-          },
-        },
-      ],
-    );
-  }
-
   function saveFeeDraft(candidate: (typeof feeCandidates)[number]) {
     if (!selectedFeeTemplate) return;
     try {
@@ -306,15 +274,6 @@ export default function AdminNotificationCenter({
               style={styles.smallButton}
             >
               <Text style={styles.smallButtonText}>Edit</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => removeTemplate(template)}
-              style={[styles.smallButton, styles.deleteButton]}
-            >
-              <Text style={[styles.smallButtonText, styles.deleteText]}>
-                Delete
-              </Text>
             </Pressable>
           </View>
         )) : (
@@ -685,8 +644,6 @@ function createStyles(palette: Palette) {
       paddingVertical: 5,
     },
     smallButtonText: { color: palette.text, fontSize: 10, fontWeight: "700" },
-    deleteButton: { backgroundColor: palette.dangerBackground },
-    deleteText: { color: palette.dangerText },
     error: {
       backgroundColor: palette.dangerBackground,
       borderRadius: 8,

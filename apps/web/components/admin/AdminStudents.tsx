@@ -2,8 +2,12 @@
 
 import {
   AdminDataError,
+  COURSE_BOARD_SUGGESTIONS,
+  COURSE_CLASS_OPTIONS,
+  COURSE_LANGUAGE_SUGGESTIONS,
+  COURSE_STREAM_SUGGESTIONS,
+  formatCourseFeeSchedule,
   type AccountState,
-  type AttendanceRecord,
   type BatchRecord,
   type EnrollmentRecord,
   type FeeRecord,
@@ -32,17 +36,32 @@ type StudentForm = Pick<
   | "admissionNumber"
   | "currentSchool"
   | "currentClass"
+  | "educationBoard"
+  | "medium"
+  | "primaryCourseId"
+  | "academicStream"
 >;
 type StudentTextField = Exclude<
   keyof StudentForm,
-  "displayName" | "email" | "accountState"
+  | "displayName"
+  | "email"
+  | "accountState"
+  | "currentClass"
+  | "educationBoard"
+  | "medium"
+  | "primaryCourseId"
+  | "academicStream"
 >;
 
-const emptyFeeForm: FeeForm = { description: "", amount: "" };
+const emptyFeeForm: FeeForm = { description: "", amount: "", dueDate: "", discount: "0", planFrequency: "monthly" };
 
 type AccountFilter = "all" | AccountState;
 type EnrollmentFilter = "all" | "enrolled" | "not-enrolled";
-type FeeForm = Pick<FeeRecord, "description" | "amount">;
+type FeeForm = Pick<FeeRecord, "description" | "amount" | "dueDate" | "discount" | "planFrequency">;
+type AttendanceItem = ReturnType<ReturnType<typeof createBrowserAdminDataService>["attendanceRecords"]["list"]>[number];
+type AttendanceSessionItem = ReturnType<ReturnType<typeof createBrowserAdminDataService>["attendanceSessions"]["list"]>[number];
+type ResultItem = ReturnType<ReturnType<typeof createBrowserAdminDataService>["examResults"]["list"]>[number];
+type ExamItem = ReturnType<ReturnType<typeof createBrowserAdminDataService>["exams"]["list"]>[number];
 
 type StudentDialog =
   | { kind: "admit" }
@@ -51,7 +70,6 @@ type StudentDialog =
   | { kind: "record-payment"; student: StudentRecord; fee: FeeRecord }
   | { kind: "receipt"; student: StudentRecord; fee: FeeRecord }
   | { kind: "edit"; student: StudentRecord }
-  | { kind: "delete"; student: StudentRecord }
   | { kind: "convert" }
   | {
       kind: "remove-enrollment";
@@ -74,6 +92,10 @@ const emptyForm: StudentForm = {
   admissionNumber: "",
   currentSchool: "",
   currentClass: "",
+  educationBoard: "",
+  medium: "",
+  primaryCourseId: "",
+  academicStream: "",
 };
 const studentFields: Array<{ key: StudentTextField; label: string; type?: string }> = [
   { key: "admissionNumber", label: "Student ID" },
@@ -85,7 +107,6 @@ const studentFields: Array<{ key: StudentTextField; label: string; type?: string
   { key: "gender", label: "Gender" },
   { key: "bloodGroup", label: "Blood group" },
   { key: "currentSchool", label: "School" },
-  { key: "currentClass", label: "Class / grade" },
   { key: "address", label: "Address" },
 ];
 
@@ -108,28 +129,39 @@ function formatDate(value: string) {
   );
 }
 
+function formatCurrency(value: number) {
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 2,
+  }).format(value);
+}
+
+function feeOutstanding(fee: FeeRecord) {
+  const paid = fee.payments.reduce((sum, payment) => sum + Number(payment.amount), 0);
+  return Math.max(0, Number(fee.amount) - Number(fee.discount) - paid);
+}
+
 function StudentActions({
   student,
-  canDelete,
   onProfile,
   onEdit,
-  onDelete,
+  onExport,
 }: {
   student: StudentRecord;
-  canDelete: boolean;
   onProfile: (student: StudentRecord) => void;
   onEdit: (student: StudentRecord) => void;
-  onDelete: (student: StudentRecord) => void;
+  onExport: (student: StudentRecord) => void;
 }) {
   return (
     <div className={styles.rowActions}>
       <button
-        aria-label={`View ${student.displayName} profile`}
+        aria-label={`View ${student.displayName} details`}
         className={styles.textButton}
         onClick={() => onProfile(student)}
         type="button"
       >
-        Profile
+        Details
       </button>
       <button
         aria-label={`Edit ${student.displayName}`}
@@ -140,18 +172,12 @@ function StudentActions({
         Edit
       </button>
       <button
-        aria-label={`Delete ${student.displayName}`}
-        className={styles.dangerTextButton}
-        disabled={!canDelete}
-        onClick={() => onDelete(student)}
-        title={
-          canDelete
-            ? undefined
-            : "Remove batch enrollments, fee records, and linked inquiries first. Attendance history must be retained."
-        }
+        aria-label={`Download ${student.displayName} student and attendance report`}
+        className={styles.textButton}
+        onClick={() => onExport(student)}
         type="button"
       >
-        Delete
+        Report CSV
       </button>
     </div>
   );
@@ -167,14 +193,19 @@ export default function AdminStudents() {
     ReturnType<ReturnType<typeof createBrowserAdminDataService>["courses"]["list"]>
   >([]);
   const [enrollments, setEnrollments] = useState<EnrollmentRecord[]>([]);
-  const [attendanceRecords, setAttendanceRecords] = useState<
-    AttendanceRecord[]
-  >([]);
   const [feeRecords, setFeeRecords] = useState<FeeRecord[]>([]);
+  const [attendanceRecords, setAttendanceRecords] = useState<AttendanceItem[]>([]);
+  const [attendanceSessions, setAttendanceSessions] = useState<AttendanceSessionItem[]>([]);
+  const [examResults, setExamResults] = useState<ResultItem[]>([]);
+  const [exams, setExams] = useState<ExamItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [search, setSearch] = useState("");
   const [accountFilter, setAccountFilter] = useState<AccountFilter>("all");
+  const [classFilter, setClassFilter] = useState("all");
+  const [boardFilter, setBoardFilter] = useState("all");
+  const [mediumFilter, setMediumFilter] = useState("all");
+  const [feeFilter, setFeeFilter] = useState("all");
   const [enrollmentFilter, setEnrollmentFilter] =
     useState<EnrollmentFilter>("all");
   const [dialog, setDialog] = useState<StudentDialog | null>(null);
@@ -188,6 +219,8 @@ export default function AdminStudents() {
   const [selectedBatchId, setSelectedBatchId] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [feeForm, setFeeForm] = useState<FeeForm>(emptyFeeForm);
+  const [paymentAmounts, setPaymentAmounts] = useState<Record<string, string>>({});
+  const [paymentMethod, setPaymentMethod] = useState<"cash" | "upi" | "card" | "bank-transfer" | "cheque" | "other">("upi");
 
   function reloadData() {
     const service = createBrowserAdminDataService();
@@ -198,6 +231,9 @@ export default function AdminStudents() {
     setCourses(service.courses.list());
     setEnrollments(service.enrollments.list());
     setAttendanceRecords(service.attendanceRecords.list());
+    setAttendanceSessions(service.attendanceSessions.list());
+    setExamResults(service.examResults.list());
+    setExams(service.exams.list());
     setFeeRecords(
       listedStudents.flatMap(({ id }) => service.fees.listForStudent(id)),
     );
@@ -259,13 +295,18 @@ export default function AdminStudents() {
         enrollmentFilter === "all" ||
         (enrollmentFilter === "enrolled" && studentEnrollments.length > 0) ||
         (enrollmentFilter === "not-enrolled" && studentEnrollments.length === 0);
+      const matchesClass = classFilter === "all" || student.currentClass === classFilter;
+      const matchesBoard = boardFilter === "all" || student.educationBoard === boardFilter;
+      const matchesMedium = mediumFilter === "all" || student.medium === mediumFilter;
+      const studentFees = feeRecords.filter((fee) => fee.studentId === student.id);
+      const outstanding = studentFees.reduce((sum, fee) => sum + Math.max(0, Number(fee.amount) - Number(fee.discount) - fee.payments.reduce((paid, payment) => paid + Number(payment.amount), 0)), 0);
+      const matchesFee = feeFilter === "all" || (feeFilter === "due" && outstanding > 0) || (feeFilter === "clear" && studentFees.length > 0 && outstanding === 0) || (feeFilter === "no-fees" && studentFees.length === 0);
 
-      return matchesSearch && matchesAccount && matchesEnrollment;
+      return matchesSearch && matchesAccount && matchesEnrollment && matchesClass && matchesBoard && matchesMedium && matchesFee;
     })
     .sort(
       (left, right) =>
-        new Date(right.createdAt).getTime() -
-        new Date(left.createdAt).getTime(),
+      left.displayName.localeCompare(right.displayName),
     );
 
   const unconvertedInquiries = inquiries.filter(
@@ -277,10 +318,31 @@ export default function AdminStudents() {
           (enrollment) => enrollment.studentId === dialog.student.id,
         )
       : [];
+  const profileCourse =
+    dialog?.kind === "profile"
+      ? courses.find(({ id }) => id === dialog.student.primaryCourseId)
+      : undefined;
+  const formCourse = courses.find(({ id }) => id === form.primaryCourseId);
   const profileFees =
     dialog?.kind === "profile"
       ? feeRecords.filter((fee) => fee.studentId === dialog.student.id)
       : [];
+  const profileAttendance = dialog?.kind === "profile"
+    ? attendanceRecords.filter(({ studentId }) => studentId === dialog.student.id)
+    : [];
+  const profileResults = dialog?.kind === "profile"
+    ? examResults.filter(({ studentId, status }) => studentId === dialog.student.id && status === "published")
+    : [];
+  const profileFeeTotals = profileFees.reduce(
+    (totals, fee) => {
+      const amount = Number(fee.amount) || 0;
+      totals.billed += amount;
+      if (fee.status === "paid") totals.paid += amount;
+      else totals.outstanding += amount;
+      return totals;
+    },
+    { billed: 0, paid: 0, outstanding: 0 },
+  );
   const profileInquiries =
     dialog?.kind === "profile"
       ? inquiries.filter((inquiry) => inquiry.studentId === dialog.student.id)
@@ -294,14 +356,6 @@ export default function AdminStudents() {
             ),
         )
       : [];
-  const linkedInquiryCount = (studentId: string) =>
-    inquiries.filter((inquiry) => inquiry.studentId === studentId).length;
-  const canDeleteStudent = (studentId: string) =>
-    !enrollments.some((enrollment) => enrollment.studentId === studentId) &&
-    !feeRecords.some((fee) => fee.studentId === studentId) &&
-    !attendanceRecords.some((record) => record.studentId === studentId) &&
-    linkedInquiryCount(studentId) === 0;
-
   function openAdmission() {
     router.push("/admin/students/new");
   }
@@ -394,10 +448,7 @@ export default function AdminStudents() {
     setDialogError("");
     try {
       const service = createBrowserAdminDataService();
-      if (dialog.kind === "delete") {
-        service.students.delete(dialog.student.id);
-        setSuccessMessage("Student deleted.");
-      } else if (dialog.kind === "convert") {
+      if (dialog.kind === "convert") {
         if (!selectedInquiryId) {
           setDialogError("Select an inquiry to convert.");
           return;
@@ -461,10 +512,33 @@ export default function AdminStudents() {
       createBrowserAdminDataService().fees.create(dialog.student.id, {
         description: feeForm.description,
         amount: feeForm.amount,
+        dueDate: feeForm.dueDate,
+        discount: feeForm.discount || "0",
+        planFrequency: feeForm.planFrequency,
       });
       reloadData();
       setFeeForm(emptyFeeForm);
-      setSuccessMessage("Fee record added.");
+      setSuccessMessage("Fee plan added to the student ledger.");
+    } catch (error) {
+      setDialogError(getErrorMessage(error));
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  function handleRecordPayment(event: FormEvent<HTMLFormElement>, fee: FeeRecord) {
+    event.preventDefault();
+    if (!paymentAmounts[fee.id]) return;
+    setIsSaving(true);
+    setDialogError("");
+    try {
+      createBrowserAdminDataService().fees.recordPayment(fee.id, {
+        amount: paymentAmounts[fee.id],
+        method: paymentMethod,
+      });
+      reloadData();
+      setPaymentAmounts((current) => ({ ...current, [fee.id]: "" }));
+      setSuccessMessage("Payment saved and receipt reference created.");
     } catch (error) {
       setDialogError(getErrorMessage(error));
     } finally {
@@ -480,10 +554,173 @@ export default function AdminStudents() {
   ).length;
   const enrolledCount = new Set(enrollments.map(({ studentId }) => studentId))
     .size;
+  const feeDashboardTotals = feeRecords.reduce((totals, fee) => {
+    totals.billed += Number(fee.amount) - Number(fee.discount);
+    totals.paid += fee.payments.reduce((sum, payment) => sum + Number(payment.amount), 0);
+    totals.outstanding += feeOutstanding(fee);
+    return totals;
+  }, { billed: 0, paid: 0, outstanding: 0 });
+  const overdueTotal = feeRecords.filter((fee) => fee.dueDate && fee.dueDate < new Date().toISOString().slice(0, 10) && feeOutstanding(fee) > 0).reduce((sum, fee) => sum + feeOutstanding(fee), 0);
 
   function batchLabel(batch: BatchRecord) {
     const course = courses.find(({ id }) => id === batch.courseId);
     return course ? `${batch.name} · ${course.name}` : batch.name;
+  }
+
+  function downloadStudentsCsv(scope: "all" | "filtered") {
+    const selectedStudents = scope === "all" ? students : filteredStudents;
+    const exportHeaders = [
+      "Student record ID", "Admission number", "Full name", "Email", "Phone", "Date of birth", "Gender", "Blood group", "Photo data URL",
+      "Address", "City", "State", "Pincode", "Guardian name", "Guardian phone", "Guardian email", "Additional guardians",
+      "School", "Class", "Board", "Medium", "Stream", "Primary course", "Course subjects", "Enrolled courses", "Assigned batches", "Enrollment history", "Admission date",
+      "Account status", "Account role", "Profile created at", "Fee plan count", "Fee plans", "Total fees", "Discounts", "Paid amount", "Remaining balance", "Fee payments",
+      "Attendance sessions", "Attendance present", "Attendance absent", "Attendance percentage", "Attendance history", "Exam results",
+    ];
+    const csvCell = (value: unknown) => {
+      const text = value === null || value === undefined ? "" : String(value);
+      const safeText = /^[\s]*[=+\-@]/.test(text) ? `'${text}` : text;
+      return `"${safeText.replaceAll('"', '""')}"`;
+    };
+    const rows = selectedStudents.map((student) => {
+      const studentFees = feeRecords.filter((fee) => fee.studentId === student.id);
+      const gross = studentFees.reduce((sum, fee) => sum + Number(fee.amount), 0);
+      const discounts = studentFees.reduce((sum, fee) => sum + Number(fee.discount), 0);
+      const paid = studentFees.reduce((sum, fee) => sum + fee.payments.reduce((paymentSum, payment) => paymentSum + Number(payment.amount), 0), 0);
+      const balance = studentFees.reduce((sum, fee) => sum + feeOutstanding(fee), 0);
+      const studentEnrollments = enrollments.filter(({ studentId }) => studentId === student.id);
+      const studentBatches = studentEnrollments.map(({ batchId }) => batches.find(({ id }) => id === batchId)).filter((batch): batch is BatchRecord => Boolean(batch));
+      const studentCourses = [...new Set([student.primaryCourseId, ...studentBatches.map(({ courseId }) => courseId)].filter((id): id is string => Boolean(id)))].map((id) => courses.find(({ id: courseId }) => courseId === id)).filter((course) => Boolean(course));
+      const courseSubjects = [...new Set(studentCourses.flatMap((course) => course?.subjects ?? []))];
+      const attendance = attendanceRecords.filter(({ studentId }) => studentId === student.id);
+      const present = attendance.filter(({ status }) => status === "present").length;
+      const absent = attendance.filter(({ status }) => status === "absent").length;
+      const results = examResults.filter(({ studentId }) => studentId === student.id).map((result) => {
+        const exam = exams.find(({ id }) => id === result.examId);
+        return `${exam?.name ?? result.examId}: ${result.marksObtained}${exam?.totalMarks ? `/${exam.totalMarks}` : ""} (${result.status})`;
+      });
+      const guardians = (student.guardians ?? []).map((guardian) => [guardian.name, guardian.relation, guardian.phone, guardian.email, guardian.occupation, guardian.isPrimaryContact ? "primary" : "", guardian.canPickup ? "can pick up" : ""].filter(Boolean).join(" · ")).join(" | ");
+      const enrollmentHistory = studentEnrollments.map((enrollment) => {
+        const batch = batches.find(({ id }) => id === enrollment.batchId);
+        return `${batch?.name ?? enrollment.batchId} enrolled ${enrollment.createdAt}`;
+      }).join(" | ");
+      const attendanceHistory = attendance.map((record) => {
+        const session = attendanceSessions.find(({ id }) => id === record.sessionId);
+        return `${session?.date ?? "Unknown date"}: ${record.status}${session?.topic ? ` (${session.topic})` : ""}`;
+      }).join(" | ");
+      const payments = studentFees.flatMap((fee) => fee.payments.map((payment) => `${fee.description}: ${payment.amount} ${payment.method} on ${payment.paidAt}${payment.receiptNumber ? ` (receipt ${payment.receiptNumber})` : ""}`)).join(" | ");
+      const feePlans = studentFees.map((fee) => `${fee.description}: amount ${fee.amount}, discount ${fee.discount}, due ${fee.dueDate || "—"}, frequency ${fee.planFrequency}, status ${fee.status}, outstanding ${feeOutstanding(fee).toFixed(2)}`).join(" | ");
+      const cells = [
+        student.id, student.admissionNumber, student.displayName, student.email, student.phone, student.dateOfBirth, student.gender, student.bloodGroup, student.photoDataUrl,
+        student.address, student.city, student.state, student.pincode, student.guardianName, student.guardianPhone, student.guardianEmail, guardians,
+        student.currentSchool, student.currentClass, student.educationBoard, student.medium, student.academicStream, studentCourses.find((course) => course?.id === student.primaryCourseId)?.name ?? "",
+        courseSubjects.join("; "), studentCourses.map((course) => course?.name).filter(Boolean).join("; "), studentBatches.map((batch) => `${batch.name} [${batch.code}] · ${courses.find(({ id }) => id === batch.courseId)?.name ?? "Course unavailable"} · ${batch.startDate || ""}${batch.endDate ? ` to ${batch.endDate}` : ""}`).join("; "), enrollmentHistory, student.joinDate,
+        accountStateLabels[student.accountState], "Student", student.createdAt, studentFees.length, feePlans, gross.toFixed(2), discounts.toFixed(2), paid.toFixed(2), balance.toFixed(2), payments,
+        attendance.length, present, absent, attendance.length ? `${((present / attendance.length) * 100).toFixed(2)}%` : "", attendanceHistory, results.join(" | "),
+      ];
+      return cells.map(csvCell).join(",");
+    });
+    const blob = new Blob(["\uFEFF", [exportHeaders.map(csvCell).join(","), ...rows].join("\r\n")], { type: "text/csv;charset=utf-8" });
+    const href = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = href;
+    link.download = scope === "all" ? "all-students.csv" : "filtered-students.csv";
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(href), 1000);
+    setSuccessMessage(`Exported ${selectedStudents.length} ${scope === "all" ? "student" : "filtered student"} record${selectedStudents.length === 1 ? "" : "s"} to CSV.`);
+  }
+
+  function downloadStudentReport(student: StudentRecord) {
+    const studentFees = feeRecords.filter((fee) => fee.studentId === student.id);
+    const studentEnrollments = enrollments.filter(({ studentId }) => studentId === student.id);
+    const studentBatches = studentEnrollments.map((enrollment) => ({
+      enrollment,
+      batch: batches.find(({ id }) => id === enrollment.batchId),
+    }));
+    const studentCourses = [...new Set([student.primaryCourseId, ...studentBatches.map(({ batch }) => batch?.courseId)].filter((id): id is string => Boolean(id)))]
+      .map((id) => courses.find(({ id: courseId }) => courseId === id))
+      .filter((course) => Boolean(course));
+    const studentAttendance = attendanceRecords
+      .filter(({ studentId }) => studentId === student.id)
+      .map((record) => ({
+        record,
+        session: attendanceSessions.find(({ id }) => id === record.sessionId),
+      }))
+      .sort((left, right) => (left.session?.date ?? "").localeCompare(right.session?.date ?? ""));
+    const groupAttendance = (periodType: "year" | "month" | "day") => {
+      const grouped = new Map<string, typeof studentAttendance>();
+      for (const item of studentAttendance) {
+        const date = item.session?.date ?? "Unknown date";
+        const period = periodType === "year" ? date.slice(0, 4) : periodType === "month" ? date.slice(0, 7) : date;
+        grouped.set(period, [...(grouped.get(period) ?? []), item]);
+      }
+      return [...grouped.entries()].sort(([left], [right]) => left.localeCompare(right)).map(([period, items]) => {
+        const present = items.filter(({ record }) => record.status === "present").length;
+        const absent = items.length - present;
+        return { period, items, present, absent, total: items.length, percentage: items.length ? (present / items.length) * 100 : 0 };
+      });
+    };
+    const daily = groupAttendance("day");
+    const monthly = groupAttendance("month").filter(({ period }) => period !== "Unknown date");
+    const yearly = groupAttendance("year").filter(({ period }) => period !== "Unknown date");
+    const grossFees = studentFees.reduce((sum, fee) => sum + Number(fee.amount), 0);
+    const discounts = studentFees.reduce((sum, fee) => sum + Number(fee.discount), 0);
+    const paid = studentFees.reduce((sum, fee) => sum + fee.payments.reduce((paymentTotal, payment) => paymentTotal + Number(payment.amount), 0), 0);
+    const balance = studentFees.reduce((sum, fee) => sum + feeOutstanding(fee), 0);
+    const guardianDetails = (student.guardians ?? []).map((guardian) => [guardian.name, guardian.relation, guardian.phone, guardian.email, guardian.occupation, guardian.isPrimaryContact ? "Primary contact" : "", guardian.canPickup ? "Can pick up" : ""].filter(Boolean).join(" · ")).join(" | ");
+    const academicResults = examResults.filter(({ studentId }) => studentId === student.id).map((result) => {
+      const exam = exams.find(({ id }) => id === result.examId);
+      return `${exam?.name ?? result.examId}: ${result.marksObtained}${exam?.totalMarks ? `/${exam.totalMarks}` : ""} (${result.status})`;
+    }).join(" | ");
+    const feeDetails = studentFees.map((fee) => `${fee.description} | Plan: ${fee.planFrequency} | Amount: ₹${fee.amount} | Discount: ₹${fee.discount} | Due: ${fee.dueDate || "—"} | Outstanding: ₹${feeOutstanding(fee).toFixed(2)}`).join(" || ");
+    const paymentDetails = studentFees.flatMap((fee) => fee.payments.map((payment) => `${fee.description}: ₹${payment.amount} by ${payment.method} on ${payment.paidAt}${payment.receiptNumber ? ` (receipt ${payment.receiptNumber})` : ""}`)).join(" || ");
+    const headers = [
+      "Record type", "Student record ID", "Admission number", "Student name", "Email", "Phone", "Date of birth", "Gender", "Blood group", "Photo data URL",
+      "Address", "City", "State", "Pincode", "Primary guardian", "Guardian phone", "Guardian email", "Additional guardians", "School",
+      "Class", "Board", "Medium", "Stream", "Primary course", "Enrolled courses", "Subjects", "Assigned batches", "Admission date", "Academic results",
+      "Account status", "Account role", "Profile created at", "Fee plan count", "Fee plans", "Total fees", "Total discounts", "Paid amount", "Remaining balance", "Payment history",
+      "Attendance period type", "Attendance period", "Attendance date", "Day of week", "Total sessions", "Present sessions", "Absent sessions", "Attendance percentage", "Session details",
+    ];
+    const csvCell = (value: unknown) => {
+      const text = value === null || value === undefined ? "" : String(value);
+      const safeText = /^[\s]*[=+\-@]/.test(text) ? `'${text}` : text;
+      return `"${safeText.replaceAll('"', '""')}"`;
+    };
+    const profile = [
+      "Student profile", student.id, student.admissionNumber, student.displayName, student.email, student.phone, student.dateOfBirth, student.gender, student.bloodGroup, student.photoDataUrl,
+      student.address, student.city, student.state, student.pincode, student.guardianName, student.guardianPhone, student.guardianEmail, guardianDetails, student.currentSchool,
+      student.currentClass, student.educationBoard, student.medium, student.academicStream, studentCourses.find((course) => course?.id === student.primaryCourseId)?.name ?? "",
+      studentCourses.map((course) => course?.name).filter(Boolean).join("; "), [...new Set(studentCourses.flatMap((course) => course?.subjects ?? []))].join("; "),
+      studentBatches.map(({ batch }) => batch ? `${batch.name} [${batch.code}] · ${courses.find(({ id }) => id === batch.courseId)?.name ?? ""} · ${batch.startDate || ""}${batch.endDate ? ` to ${batch.endDate}` : ""}` : "Unknown batch").join("; "),
+      student.joinDate, academicResults, accountStateLabels[student.accountState], "Student", student.createdAt, studentFees.length, feeDetails, grossFees.toFixed(2), discounts.toFixed(2), paid.toFixed(2), balance.toFixed(2), paymentDetails,
+    ];
+    const makeSummaryRow = (type: "Yearly summary" | "Monthly summary" | "Daily attendance", item: (typeof daily)[number]) => {
+      const day = type === "Daily attendance" && item.period !== "Unknown date"
+        ? new Intl.DateTimeFormat("en-IN", { weekday: "long", timeZone: "UTC" }).format(new Date(`${item.period}T00:00:00Z`))
+        : "";
+      const sessionDetails = item.items.map(({ record, session }) => {
+        const batch = session ? batches.find(({ id }) => id === session.batchId) : undefined;
+        return `${session?.date ?? "Unknown date"} ${session?.startTime ?? ""}–${session?.endTime ?? ""} | ${record.status} | ${batch ? batchLabel(batch) : "Batch unavailable"}${session?.topic ? ` | ${session.topic}` : ""}`;
+      }).join("; ");
+      const reportRow = [...profile];
+      reportRow[0] = type;
+      return [...reportRow, type.replace(" summary", "").replace(" attendance", ""), item.period, type === "Daily attendance" ? item.period : "", day, item.total, item.present, item.absent, `${item.percentage.toFixed(2)}%`, sessionDetails];
+    };
+    const rows = [
+      [...profile, "Lifetime summary", "All time", "", "", studentAttendance.length, studentAttendance.filter(({ record }) => record.status === "present").length, studentAttendance.filter(({ record }) => record.status === "absent").length, studentAttendance.length ? `${((studentAttendance.filter(({ record }) => record.status === "present").length / studentAttendance.length) * 100).toFixed(2)}%` : "", ""],
+      ...yearly.map((item) => makeSummaryRow("Yearly summary", item)),
+      ...monthly.map((item) => makeSummaryRow("Monthly summary", item)),
+      ...daily.map((item) => makeSummaryRow("Daily attendance", item)),
+    ];
+    const csv = [headers, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n");
+    const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
+    const href = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    const safeName = (student.admissionNumber || student.displayName || student.id).normalize("NFKD").replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase();
+    link.href = href;
+    link.download = `student-report-${safeName || student.id}.csv`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(href), 1000);
+    setSuccessMessage(`Downloaded ${student.displayName}'s student and attendance CSV report.`);
   }
 
   return (
@@ -550,6 +787,13 @@ export default function AdminStudents() {
         </article>
       </section>
 
+      <section aria-label="Fee dashboard" className={styles.feeTotals}>
+        <div><span>Total fees</span><strong>{formatCurrency(feeDashboardTotals.billed)}</strong></div>
+        <div><span>Collected</span><strong>{formatCurrency(feeDashboardTotals.paid)}</strong></div>
+        <div><span>Outstanding</span><strong>{formatCurrency(feeDashboardTotals.outstanding)}</strong></div>
+        <div><span>Overdue</span><strong>{formatCurrency(overdueTotal)}</strong></div>
+      </section>
+
       <section aria-label="Student records" className={styles.panel}>
         <div className={styles.toolbar}>
           <label className={styles.searchField}>
@@ -579,6 +823,42 @@ export default function AdminStudents() {
               <option value="suspended">Suspended</option>
             </select>
           </label>
+          <label className={styles.selectField}>
+            <span>Class</span>
+            <select onChange={(event) => setClassFilter(event.target.value)} value={classFilter}>
+              <option value="all">All classes</option>
+              {COURSE_CLASS_OPTIONS.map((item) => <option key={item} value={item}>{item}</option>)}
+            </select>
+          </label>
+          <label className={styles.selectField}>
+            <span>Board</span>
+            <select onChange={(event) => setBoardFilter(event.target.value)} value={boardFilter}>
+              <option value="all">All boards</option>
+              {[...new Set([...COURSE_BOARD_SUGGESTIONS, ...students.map(({ educationBoard }) => educationBoard).filter(Boolean)])].sort().map((item) => <option key={item} value={item}>{item}</option>)}
+            </select>
+          </label>
+          <label className={styles.selectField}>
+            <span>Medium</span>
+            <select onChange={(event) => setMediumFilter(event.target.value)} value={mediumFilter}>
+              <option value="all">All mediums</option>
+              {COURSE_LANGUAGE_SUGGESTIONS.map((item) => <option key={item} value={item}>{item}</option>)}
+            </select>
+          </label>
+          <label className={styles.selectField}>
+            <span>Fee status</span>
+            <select onChange={(event) => setFeeFilter(event.target.value)} value={feeFilter}>
+              <option value="all">All fee statuses</option>
+              <option value="due">Outstanding</option>
+              <option value="clear">Paid</option>
+              <option value="no-fees">No fee plan</option>
+            </select>
+          </label>
+          <div className={styles.exportActions} aria-label="Student CSV exports">
+            <button className={styles.secondaryButton} disabled={isLoading || Boolean(loadError) || filteredStudents.length === 0} onClick={() => downloadStudentsCsv("filtered")} type="button">Export filtered</button>
+            <button className={styles.exportAllButton} disabled={isLoading || Boolean(loadError) || students.length === 0} onClick={() => downloadStudentsCsv("all")} type="button">
+              <span aria-hidden="true">↓</span> Export all students CSV <span className={styles.exportCount}>{students.length}</span>
+            </button>
+          </div>
           <details className={styles.advancedFilters}>
             <summary>More filters</summary>
             <label className={styles.selectField}>
@@ -627,6 +907,7 @@ export default function AdminStudents() {
                     <th scope="col">Student</th>
                     <th scope="col">Student ID</th>
                     <th scope="col">Contact</th>
+                    <th scope="col">Fee balance</th>
                     <th scope="col">Status</th>
                     <th scope="col">Join date</th>
                     <th scope="col">
@@ -636,8 +917,6 @@ export default function AdminStudents() {
                 </thead>
                 <tbody>
                   {filteredStudents.map((student) => {
-                    const canDelete = canDeleteStudent(student.id);
-
                     return (
                       <tr key={student.id}>
                         <td>
@@ -645,7 +924,7 @@ export default function AdminStudents() {
                             {student.displayName}
                           </strong>
                           <span className={styles.studentEmail}>
-                            {student.currentClass || "—"}
+                            {[student.currentClass, student.educationBoard, student.medium].filter(Boolean).join(" · ") || "Class and academic details not added"}
                           </span>
                         </td>
                         <td>{student.admissionNumber || "—"}</td>
@@ -655,6 +934,7 @@ export default function AdminStudents() {
                             {student.email || "—"}
                           </span>
                         </td>
+                        <td>{formatCurrency(feeRecords.filter((fee) => fee.studentId === student.id).reduce((sum, fee) => sum + feeOutstanding(fee), 0))}</td>
                         <td>
                           <span
                             className={`${styles.stateBadge} ${
@@ -671,11 +951,8 @@ export default function AdminStudents() {
                         </td>
                         <td>
                           <StudentActions
-                            canDelete={canDelete}
-                            onDelete={(record) =>
-                              openDialog({ kind: "delete", student: record })
-                            }
                             onEdit={openEdit}
+                            onExport={downloadStudentReport}
                             onProfile={openProfile}
                             student={student}
                           />
@@ -690,7 +967,6 @@ export default function AdminStudents() {
               {filteredStudents.map((student) => {
                 const studentEnrollments =
                   enrollmentsByStudent.get(student.id) ?? [];
-                const canDelete = canDeleteStudent(student.id);
 
                 return (
                   <article className={styles.mobileCard} key={student.id}>
@@ -714,6 +990,12 @@ export default function AdminStudents() {
                       </span>
                     </div>
                     <span className={styles.mobileMeta}>
+                      {[student.currentClass, student.educationBoard, student.medium].filter(Boolean).join(" · ") || "Academic details not added"}
+                    </span>
+                    <span className={styles.mobileMeta}>
+                      Outstanding: {formatCurrency(feeRecords.filter((fee) => fee.studentId === student.id).reduce((sum, fee) => sum + feeOutstanding(fee), 0))}
+                    </span>
+                    <span className={styles.mobileMeta}>
                       {studentEnrollments.length === 0
                         ? "No batch enrollments"
                         : studentEnrollments
@@ -733,11 +1015,8 @@ export default function AdminStudents() {
                       Joined {formatDate(student.joinDate || student.createdAt)}
                     </time>
                     <StudentActions
-                      canDelete={canDelete}
-                      onDelete={(record) =>
-                        openDialog({ kind: "delete", student: record })
-                      }
                       onEdit={openEdit}
+                      onExport={downloadStudentReport}
                       onProfile={openProfile}
                       student={student}
                     />
@@ -759,7 +1038,9 @@ export default function AdminStudents() {
         className={
           dialog?.kind === "receipt"
             ? `${styles.dialog} ${styles.receiptDialog}`
-            : styles.dialog
+            : dialog?.kind === "profile"
+              ? `${styles.dialog} ${styles.profileDialog}`
+              : styles.dialog
         }
         onCancel={(event) => {
           if (isSaving) {
@@ -801,9 +1082,7 @@ export default function AdminStudents() {
                               ? "Confirm payment"
                               : dialog.kind === "receipt"
                                 ? "Payment receipt"
-                                : dialog.kind === "remove-enrollment"
-                                  ? "Remove enrollment"
-                                  : "Delete student"}
+                                : "Remove enrollment"}
                 </h2>
               </div>
               <button
@@ -949,6 +1228,65 @@ export default function AdminStudents() {
                     />
                   </label>
                 ))}
+                <label className={styles.formField}>
+                  <span>Standard / custom class</span>
+                  <input
+                    list="student-profile-class-options"
+                    onChange={(event) => setForm((current) => ({ ...current, currentClass: event.target.value }))}
+                    value={form.currentClass}
+                  />
+                  <datalist id="student-profile-class-options">
+                    {COURSE_CLASS_OPTIONS.map((academicClass) => <option key={academicClass} value={academicClass} />)}
+                  </datalist>
+                </label>
+                <label className={styles.formField}>
+                  <span>Education board</span>
+                  <input list="student-profile-board-options" onChange={(event) => setForm((current) => ({ ...current, educationBoard: event.target.value }))} value={form.educationBoard} />
+                  <datalist id="student-profile-board-options">{COURSE_BOARD_SUGGESTIONS.map((board) => <option key={board} value={board} />)}</datalist>
+                </label>
+                <label className={styles.formField}>
+                  <span>Medium</span>
+                  <input
+                    list="student-profile-medium-options"
+                    onChange={(event) => setForm((current) => ({ ...current, medium: event.target.value }))}
+                    value={form.medium}
+                  />
+                  <datalist id="student-profile-medium-options">
+                    {COURSE_LANGUAGE_SUGGESTIONS.map((language) => <option key={language} value={language} />)}
+                  </datalist>
+                </label>
+                <label className={styles.formField}>
+                  <span>Category / group</span>
+                  <input list="student-profile-category-options" onChange={(event) => setForm((current) => ({ ...current, academicStream: event.target.value }))} value={form.academicStream ?? ""} />
+                  <datalist id="student-profile-category-options">
+                    {COURSE_STREAM_SUGGESTIONS.map((category) => <option key={category} value={category} />)}
+                  </datalist>
+                </label>
+                <label className={styles.formField}>
+                  <span>Primary academic class</span>
+                  <select
+                    onChange={(event) =>
+                      setForm((current) => ({
+                        ...current,
+                        primaryCourseId: event.target.value,
+                      }))
+                    }
+                    value={form.primaryCourseId}
+                  >
+                    <option value="">No primary class</option>
+                    {courses.map((course) => (
+                      <option key={course.id} value={course.id}>
+                        {course.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {formCourse && (
+                  <p className={styles.inlineEmpty} role="status">
+                    {formCourse.name}: {formatCourseFeeSchedule(formCourse)}.
+                    This schedule is informational; no fee record is created.
+                  </p>
+                )}
                 {dialogError && (
                   <p className={styles.dialogError} role="alert">
                     {dialogError}
@@ -980,17 +1318,27 @@ export default function AdminStudents() {
 
             {dialog.kind === "profile" && (
               <div className={styles.profileContent}>
-                {dialog.student.photoDataUrl && (
-                  <img
-                    alt={`${dialog.student.displayName} profile`}
-                    className={styles.profilePhoto}
-                    src={dialog.student.photoDataUrl}
-                  />
-                )}
+                <div className={styles.profileHero}>
+                  {dialog.student.photoDataUrl ? (
+                    <img alt={`${dialog.student.displayName} profile`} className={styles.profilePhoto} src={dialog.student.photoDataUrl} />
+                  ) : (
+                    <span aria-hidden="true" className={styles.profileInitials}>{dialog.student.displayName.split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase()}</span>
+                  )}
+                  <div className={styles.profileHeroDetails}>
+                    <strong>{dialog.student.displayName}</strong>
+                    <span>{dialog.student.admissionNumber ? `Student ID ${dialog.student.admissionNumber}` : "Student profile"}</span>
+                    <span>{[dialog.student.phone, dialog.student.email].filter(Boolean).join(" · ") || "No contact details"}</span>
+                  </div>
+                  <span className={styles.profileStatus}>{accountStateLabels[dialog.student.accountState]}</span>
+                </div>
                 <dl className={styles.details}>
                   <div>
                     <dt>Name</dt>
                     <dd>{dialog.student.displayName}</dd>
+                  </div>
+                  <div>
+                    <dt>Student ID</dt>
+                    <dd>{dialog.student.admissionNumber || "—"}</dd>
                   </div>
                   <div>
                     <dt>Email</dt>
@@ -1021,16 +1369,34 @@ export default function AdminStudents() {
                     <dd>{dialog.student.address || "—"}</dd>
                   </div>
                   <div>
-                    <dt>School / class</dt>
+                    <dt>City · State · Pincode</dt>
+                    <dd>{[dialog.student.city, dialog.student.state, dialog.student.pincode].filter(Boolean).join(" · ") || "—"}</dd>
+                  </div>
+                  <div>
+                    <dt>School</dt>
                     <dd>
-                      {[dialog.student.currentSchool, dialog.student.currentClass]
-                        .filter(Boolean)
-                        .join(" · ") || "—"}
+                      {dialog.student.currentSchool || "—"}
                     </dd>
                   </div>
                   <div>
-                    <dt>Education board</dt>
-                    <dd>{dialog.student.educationBoard || "—"}</dd>
+                    <dt>Class · Board · Language</dt>
+                    <dd>{[dialog.student.currentClass, dialog.student.educationBoard, dialog.student.medium].filter(Boolean).join(" · ") || "—"}</dd>
+                  </div>
+                  <div>
+                    <dt>Stream</dt>
+                    <dd>{dialog.student.academicStream || profileCourse?.category || "—"}</dd>
+                  </div>
+                  <div>
+                    <dt>Subjects</dt>
+                    <dd>{profileCourse?.subjects?.join(", ") || "—"}</dd>
+                  </div>
+                  <div>
+                    <dt>Academic class &amp; fee schedule</dt>
+                    <dd>
+                      {profileCourse
+                        ? `${profileCourse.name} · ${formatCourseFeeSchedule(profileCourse)}`
+                        : "No primary academic class selected"}
+                    </dd>
                   </div>
                   <div>
                     <dt>Join date</dt>
@@ -1113,6 +1479,12 @@ export default function AdminStudents() {
                   <h3 className={styles.sectionTitle} id="fees-heading">
                     Fees &amp; receipts
                   </h3>
+                  <div aria-label="Fee totals" className={styles.feeTotals}>
+                    <div><span>Total billed</span><strong>{formatCurrency(profileFeeTotals.billed)}</strong></div>
+                    <div><span>Paid</span><strong>{formatCurrency(profileFeeTotals.paid)}</strong></div>
+                    <div><span>Outstanding</span><strong>{formatCurrency(profileFeeTotals.outstanding)}</strong></div>
+                  </div>
+                  <p className={styles.inlineEmpty}>Add separate fee items such as tuition, registration, or materials. Unpaid items make up the outstanding total.</p>
                   {profileFees.length === 0 ? (
                     <p className={styles.inlineEmpty}>
                       No fee records for this student.
@@ -1124,11 +1496,9 @@ export default function AdminStudents() {
                           <span>
                             <strong>{fee.description}</strong>
                             <small>
-                              Amount ₹{fee.amount} · Added{" "}
-                              {formatDate(fee.createdAt)}
-                              {fee.paidAt
-                                ? ` · Paid ${formatDate(fee.paidAt)}`
-                                : ""}
+                              Billed {formatCurrency(Number(fee.amount))} · Discount {formatCurrency(Number(fee.discount))} · Balance {formatCurrency(feeOutstanding(fee))}
+                              {fee.dueDate ? ` · Due ${formatDate(fee.dueDate)}` : " · No due date"}
+                              {` · ${fee.planFrequency === "monthly" ? "Monthly" : fee.planFrequency === "six-month-emi" ? "6-month EMI" : fee.planFrequency === "yearly" ? "Yearly" : "One-time"} plan`}
                             </small>
                             <span
                               className={`${styles.feeStatus} ${
@@ -1137,10 +1507,15 @@ export default function AdminStudents() {
                                   : styles.unpaidFee
                               }`}
                             >
-                              {fee.status === "paid" ? "Paid" : "Unpaid"}
+                              {fee.status === "paid" ? "Paid" : fee.payments.length ? "Partially paid" : "Unpaid"}
                             </span>
+                            {fee.payments.map((payment) => (
+                              <small key={payment.id}>
+                                {formatCurrency(Number(payment.amount))} · {payment.method.replace("-", " ")} · {formatDate(payment.paidAt)} · Receipt {payment.receiptNumber}
+                              </small>
+                            ))}
                           </span>
-                          {fee.status === "paid" ? (
+                          {fee.payments.length ? (
                             <button
                               className={styles.textButton}
                               onClick={() =>
@@ -1152,23 +1527,23 @@ export default function AdminStudents() {
                               }
                               type="button"
                             >
-                              View receipt
+                              View receipts
                             </button>
-                          ) : (
-                            <button
-                              className={styles.textButton}
-                              disabled={isSaving}
-                              onClick={() =>
-                                openDialog({
-                                  kind: "record-payment",
-                                  student: dialog.student,
-                                  fee,
-                                })
-                              }
-                              type="button"
-                            >
-                              Confirm payment
-                            </button>
+                          ) : null}
+                          {feeOutstanding(fee) > 0 && (
+                            <form className={styles.paymentForm} onSubmit={(event) => handleRecordPayment(event, fee)}>
+                              <label className={styles.formField}>
+                                <span>Payment amount</span>
+                                <input min="0.01" max={feeOutstanding(fee)} step="0.01" required type="number" value={paymentAmounts[fee.id] ?? ""} onChange={(event) => setPaymentAmounts((current) => ({ ...current, [fee.id]: event.target.value }))} />
+                              </label>
+                              <label className={styles.formField}>
+                                <span>Method</span>
+                                <select value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value as typeof paymentMethod)}>
+                                  <option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option><option value="bank-transfer">Bank transfer</option><option value="cheque">Cheque</option><option value="other">Other</option>
+                                </select>
+                              </label>
+                              <button className={styles.primaryButton} disabled={isSaving || !paymentAmounts[fee.id]} type="submit">Save payment</button>
+                            </form>
                           )}
                         </li>
                       ))}
@@ -1185,6 +1560,7 @@ export default function AdminStudents() {
                             description: event.target.value,
                           }))
                         }
+                        required
                         value={feeForm.description}
                       />
                     </label>
@@ -1198,10 +1574,26 @@ export default function AdminStudents() {
                           }))
                         }
                         placeholder="e.g. 1250.00"
-                        step="any"
+                        min="0.01"
+                        required
+                        step="0.01"
                         type="number"
                         value={feeForm.amount}
                       />
+                    </label>
+                    <label className={styles.formField}>
+                      <span>Discount (INR)</span>
+                      <input min="0" step="0.01" type="number" value={feeForm.discount} onChange={(event) => setFeeForm((current) => ({ ...current, discount: event.target.value }))} />
+                    </label>
+                    <label className={styles.formField}>
+                      <span>Due date</span>
+                      <input type="date" value={feeForm.dueDate} onChange={(event) => setFeeForm((current) => ({ ...current, dueDate: event.target.value }))} />
+                    </label>
+                    <label className={styles.formField}>
+                      <span>Plan</span>
+                      <select value={feeForm.planFrequency} onChange={(event) => setFeeForm((current) => ({ ...current, planFrequency: event.target.value as FeeForm["planFrequency"] }))}>
+                        <option value="monthly">Monthly</option><option value="six-month-emi">6-month EMI</option><option value="yearly">Yearly</option><option value="one-time">One time</option>
+                      </select>
                     </label>
                     <button
                       className={styles.primaryButton}
@@ -1211,6 +1603,30 @@ export default function AdminStudents() {
                       Add fee
                     </button>
                   </form>
+                </section>
+
+                <section aria-labelledby="academic-history-heading">
+                  <h3 className={styles.sectionTitle} id="academic-history-heading">Attendance &amp; exam history</h3>
+                  {profileAttendance.length ? (
+                    <>
+                    <p className={styles.inlineEmpty}>Attendance: {profileAttendance.filter(({ status }) => status === "present").length} present of {profileAttendance.length} recorded sessions ({Math.round(profileAttendance.filter(({ status }) => status === "present").length / profileAttendance.length * 100)}%).</p>
+                    <ul className={styles.enrollmentList}>
+                      {profileAttendance.slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 8).map((record) => {
+                        const session = attendanceSessions.find(({ id }) => id === record.sessionId);
+                        const batch = batches.find(({ id }) => id === session?.batchId);
+                        return <li className={styles.enrollmentItem} key={record.id}><span><strong>{record.status === "present" ? "Present" : "Absent"} · {session?.topic || batch?.name || "Class session"}</strong><small>{session?.date || formatDate(record.createdAt)}{batch ? ` · ${batch.name}` : ""}</small></span></li>;
+                      })}
+                    </ul>
+                    </>
+                  ) : <p className={styles.inlineEmpty}>No attendance history recorded.</p>}
+                  {profileResults.length ? (
+                    <ul className={styles.enrollmentList}>
+                      {profileResults.map((result) => {
+                        const exam = exams.find(({ id }) => id === result.examId);
+                        return <li className={styles.enrollmentItem} key={result.id}><span><strong>{exam?.name || "Published exam"}</strong><small>{result.marksObtained} / {exam?.totalMarks ?? "—"} marks{result.publishedAt ? ` · Published ${formatDate(result.publishedAt)}` : ""}</small></span></li>;
+                      })}
+                    </ul>
+                  ) : <p className={styles.inlineEmpty}>No published exam results.</p>}
                 </section>
 
                 <section aria-labelledby="enrollments-heading">
@@ -1360,7 +1776,7 @@ export default function AdminStudents() {
 
             {dialog.kind === "receipt" && (
               <div className={styles.receiptContent}>
-                {dialog.fee.status === "paid" && dialog.fee.paidAt ? (
+                {dialog.fee.payments.length > 0 ? (
                   <>
                     <p className={styles.receiptHeading}>Payment receipt</p>
                     <dl className={styles.details}>
@@ -1374,19 +1790,19 @@ export default function AdminStudents() {
                       </div>
                       <div>
                         <dt>Amount</dt>
-                        <dd>₹{dialog.fee.amount}</dd>
+                        <dd>{formatCurrency(dialog.fee.payments.reduce((sum, payment) => sum + Number(payment.amount), 0))}</dd>
                       </div>
                       <div>
                         <dt>Receipt reference</dt>
-                        <dd>{dialog.fee.id}</dd>
+                        <dd>{dialog.fee.payments.map(({ receiptNumber }) => receiptNumber).join(", ")}</dd>
                       </div>
                       <div>
                         <dt>Status</dt>
-                        <dd>Paid</dd>
+                        <dd>{dialog.fee.status === "paid" ? "Paid" : "Partially paid"}</dd>
                       </div>
                       <div>
                         <dt>Payment confirmed</dt>
-                        <dd>{formatDate(dialog.fee.paidAt)}</dd>
+                        <dd>{dialog.fee.payments.map((payment) => `${formatDate(payment.paidAt)} · ${payment.method.replace("-", " ")} · ${formatCurrency(Number(payment.amount))}`).join("; ")}</dd>
                       </div>
                     </dl>
                     <div className={styles.dialogActions}>
@@ -1470,26 +1886,14 @@ export default function AdminStudents() {
               </div>
             )}
 
-            {(dialog.kind === "delete" ||
-              dialog.kind === "remove-enrollment") && (
+            {dialog.kind === "remove-enrollment" && (
               <div className={styles.confirmContent}>
                 <p>
-                  {dialog.kind === "delete"
-                    ? `Delete the student profile for ${dialog.student.displayName}?`
-                    : `Remove ${dialog.student.displayName} from ${
-                        batches.find(
-                          ({ id }) => id === dialog.enrollment.batchId,
-                        )?.name ?? "this batch"
-                      }?`}
+                  Remove {dialog.student.displayName} from{" "}
+                  {batches.find(
+                    ({ id }) => id === dialog.enrollment.batchId,
+                  )?.name ?? "this batch"}?
                 </p>
-                {dialog.kind === "delete" && (
-                  <p className={styles.note}>
-                    Students with batch enrollments, fee records, attendance
-                    history, or linked inquiries cannot be deleted. Remove
-                    enrollments here or delete the inquiry from Inquiries
-                    first. Attendance history is retained.
-                  </p>
-                )}
                 {dialogError && (
                   <p className={styles.dialogError} role="alert">
                     {dialogError}
@@ -1510,11 +1914,7 @@ export default function AdminStudents() {
                     onClick={handleConfirm}
                     type="button"
                   >
-                    {isSaving
-                      ? "Working…"
-                      : dialog.kind === "delete"
-                        ? "Delete student"
-                        : "Remove enrollment"}
+                    {isSaving ? "Working…" : "Remove enrollment"}
                   </button>
                 </div>
               </div>

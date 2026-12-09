@@ -2,6 +2,14 @@
 
 import {
   AdminDataError,
+  buildAcademicClassCode,
+  COURSE_BOARD_SUGGESTIONS,
+  COURSE_CLASS_OPTIONS,
+  COURSE_LANGUAGE_SUGGESTIONS,
+  COURSE_STREAM_SUGGESTIONS,
+  formatAcademicClassName,
+  formatCourseFeeSchedule,
+  validateAcademicClassDetails,
   type BatchRecord,
   type CourseRecord,
   type EnrollmentRecord,
@@ -16,21 +24,27 @@ import styles from "./admin-courses.module.css";
 
 type CourseFilter = "all" | "with-batches" | "without-batches";
 type CourseView = "table" | "grid";
-type CourseForm = Pick<
-  CourseRecord,
-  "name" | "code" | "category" | "duration" | "sessionCount" | "description"
->;
+type CourseForm = {
+  category: string;
+  academicClass: string;
+  board: string;
+  medium: string;
+  subjects: string;
+  monthlyFee: string;
+  yearlyFee: string;
+  duration: string;
+  description: string;
+};
 type CourseDialog =
   | { kind: "add" }
   | { kind: "edit"; course: CourseRecord }
-  | { kind: "profile"; course: CourseRecord }
-  | { kind: "delete"; course: CourseRecord };
+  | { kind: "profile"; course: CourseRecord };
 
 function getErrorMessage(error: unknown) {
   if (error instanceof AdminDataError || error instanceof Error) {
     return error.message;
   }
-  return "The course could not be saved. Please try again.";
+  return "The academic class could not be saved. Please try again.";
 }
 
 function formatDate(value: string) {
@@ -41,16 +55,12 @@ function formatDate(value: string) {
 
 function CourseActions({
   course,
-  canDelete,
   onProfile,
   onEdit,
-  onDelete,
 }: {
   course: CourseRecord;
-  canDelete: boolean;
   onProfile: (course: CourseRecord) => void;
   onEdit: (course: CourseRecord) => void;
-  onDelete: (course: CourseRecord) => void;
 }) {
   return (
     <div className={styles.rowActions}>
@@ -70,20 +80,6 @@ function CourseActions({
       >
         Edit
       </button>
-      <button
-        aria-label={`Delete ${course.name}`}
-        className={styles.dangerTextButton}
-        disabled={!canDelete}
-        onClick={() => onDelete(course)}
-        title={
-          canDelete
-            ? undefined
-            : "Remove related batches before deleting this course."
-        }
-        type="button"
-      >
-        Delete
-      </button>
     </div>
   );
 }
@@ -96,21 +92,25 @@ export default function AdminCourses() {
   const [teachers, setTeachers] = useState<TeacherRecord[]>([]);
   const [assignments, setAssignments] = useState<TeacherBatchAssignment[]>([]);
   const [enrollments, setEnrollments] = useState<EnrollmentRecord[]>([]);
-  const [examCourseIds, setExamCourseIds] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [search, setSearch] = useState("");
   const [courseFilter, setCourseFilter] = useState<CourseFilter>("all");
-  const [statusFilter, setStatusFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
-  const [view, setView] = useState<CourseView>("table");
+  const [classFilter, setClassFilter] = useState("all");
+  const [boardFilter, setBoardFilter] = useState("all");
+  const [mediumFilter, setMediumFilter] = useState("all");
+  const [view, setView] = useState<CourseView>("grid");
   const [dialog, setDialog] = useState<CourseDialog | null>(null);
   const [courseForm, setCourseForm] = useState<CourseForm>({
-    name: "",
-    code: "",
     category: "",
+    academicClass: "",
+    board: "",
+    medium: "",
+    subjects: "",
+    monthlyFee: "",
+    yearlyFee: "",
     duration: "",
-    sessionCount: 0,
     description: "",
   });
   const [formError, setFormError] = useState("");
@@ -125,12 +125,6 @@ export default function AdminCourses() {
     setTeachers(service.teachers.list());
     setAssignments(service.teacherBatchAssignments.list());
     setEnrollments(service.enrollments.list());
-    setExamCourseIds(
-      service.exams
-        .list()
-        .map(({ courseId }) => courseId)
-        .filter(Boolean),
-    );
   }
 
   useEffect(() => {
@@ -163,6 +157,20 @@ export default function AdminCourses() {
   const categories = [
     ...new Set(courses.map(({ category }) => category).filter(Boolean)),
   ].sort();
+  const academicClasses = [
+    ...new Set([
+      ...COURSE_CLASS_OPTIONS,
+      ...courses
+        .map(({ academicClass }) => academicClass?.trim())
+        .filter((value): value is string => Boolean(value)),
+    ]),
+  ].sort((left, right) => left.localeCompare(right));
+  const boards = [
+    ...new Set(courses.map(({ board }) => board?.trim()).filter(Boolean)),
+  ].sort();
+  const mediums = [
+    ...new Set(courses.map(({ medium }) => medium?.trim()).filter(Boolean)),
+  ].sort();
   function relatedBatches(courseId: string) {
     return batches
       .filter((batch) => batch.courseId === courseId)
@@ -187,6 +195,12 @@ export default function AdminCourses() {
         course.name.toLocaleLowerCase().includes(searchTerm) ||
         course.code.toLocaleLowerCase().includes(searchTerm) ||
         course.category.toLocaleLowerCase().includes(searchTerm) ||
+        (course.academicClass ?? "").toLocaleLowerCase().includes(searchTerm) ||
+        (course.board ?? "").toLocaleLowerCase().includes(searchTerm) ||
+        (course.medium ?? "").toLocaleLowerCase().includes(searchTerm) ||
+        (course.subjects ?? []).some((subject) =>
+          subject.toLocaleLowerCase().includes(searchTerm),
+        ) ||
         courseBatches.some((batch) =>
           batch.name.toLocaleLowerCase().includes(searchTerm),
         );
@@ -194,18 +208,26 @@ export default function AdminCourses() {
         courseFilter === "all" ||
         (courseFilter === "with-batches" && courseBatches.length > 0) ||
         (courseFilter === "without-batches" && courseBatches.length === 0);
-      const matchesStatus = statusFilter === "all" || statusFilter === "active";
       const matchesCategory =
         categoryFilter === "all" || course.category === categoryFilter;
-      return matchesSearch && matchesFilter && matchesStatus && matchesCategory;
+      const matchesClass =
+        classFilter === "all" || course.academicClass === classFilter;
+      const matchesBoard = boardFilter === "all" || course.board === boardFilter;
+      const matchesMedium =
+        mediumFilter === "all" || course.medium === mediumFilter;
+      return (
+        matchesSearch &&
+        matchesFilter &&
+        matchesCategory &&
+        matchesClass &&
+        matchesBoard &&
+        matchesMedium
+      );
     })
     .sort((left, right) => left.name.localeCompare(right.name));
 
   const profileBatches =
     dialog?.kind === "profile" ? relatedBatches(dialog.course.id) : [];
-  const canDeleteCourse = (courseId: string) =>
-    !batches.some((batch) => batch.courseId === courseId) &&
-    !examCourseIds.includes(courseId);
 
   function openAdd() {
     router.push("/admin/courses/new");
@@ -213,11 +235,14 @@ export default function AdminCourses() {
 
   function openEdit(course: CourseRecord) {
     setCourseForm({
-      name: course.name,
-      code: course.code,
       category: course.category,
+      academicClass: course.academicClass ?? "",
+      board: course.board ?? "",
+      medium: course.medium ?? "",
+      subjects: (course.subjects ?? []).join(", "),
+      monthlyFee: course.monthlyFee === undefined ? "" : String(course.monthlyFee),
+      yearlyFee: course.yearlyFee === undefined ? "" : String(course.yearlyFee),
       duration: course.duration,
-      sessionCount: course.sessionCount,
       description: course.description,
     });
     setFormError("");
@@ -242,9 +267,40 @@ export default function AdminCourses() {
   function handleSave(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!dialog || (dialog.kind !== "add" && dialog.kind !== "edit")) return;
-    const name = courseForm.name.trim();
-    if (!name) {
-      setFormError("Enter a course name.");
+    const academicClass = courseForm.academicClass.trim();
+    const medium = courseForm.medium.trim();
+    const category = courseForm.category.trim();
+    const board = courseForm.board.trim();
+    const validationError = validateAcademicClassDetails({
+      academicClass,
+      category,
+      board,
+      medium,
+    });
+    if (validationError) {
+      setFormError(validationError);
+      return;
+    }
+    const name = formatAcademicClassName(
+      academicClass,
+      category,
+      board,
+      medium,
+    );
+    const monthlyFee =
+      courseForm.monthlyFee.trim() === ""
+        ? undefined
+        : Number(courseForm.monthlyFee);
+    const yearlyFee =
+      courseForm.yearlyFee.trim() === ""
+        ? undefined
+        : Number(courseForm.yearlyFee);
+    if (
+      [monthlyFee, yearlyFee].some(
+        (fee) => fee !== undefined && (!Number.isFinite(fee) || fee < 0),
+      )
+    ) {
+      setFormError("Monthly and yearly fees must be nonnegative amounts.");
       return;
     }
 
@@ -253,13 +309,32 @@ export default function AdminCourses() {
     setIsSaving(true);
     try {
       const service = createBrowserAdminDataService();
-      const input = { ...courseForm, name };
+      const input = {
+        ...courseForm,
+        name,
+        code: buildAcademicClassCode(
+          academicClass,
+          category,
+          board,
+          medium,
+        ),
+        academicClass,
+        category,
+        board,
+        medium,
+        subjects: courseForm.subjects
+          .split(",")
+          .map((subject) => subject.trim())
+          .filter(Boolean),
+        monthlyFee,
+        yearlyFee,
+      };
       if (dialog.kind === "add") {
         service.courses.create(input);
-        setSuccessMessage("Course added.");
+        setSuccessMessage("Academic class added.");
       } else {
         service.courses.update(dialog.course.id, input);
-        setSuccessMessage("Course updated.");
+        setSuccessMessage("Academic class updated.");
       }
       reloadData();
       setDialog(null);
@@ -270,26 +345,10 @@ export default function AdminCourses() {
     }
   }
 
-  function handleDelete() {
-    if (dialog?.kind !== "delete") return;
-    setIsSaving(true);
-    setDialogError("");
-    try {
-      createBrowserAdminDataService().courses.delete(dialog.course.id);
-      setSuccessMessage("Course deleted.");
-      reloadData();
-      setDialog(null);
-    } catch (error) {
-      setDialogError(getErrorMessage(error));
-    } finally {
-      setIsSaving(false);
-    }
-  }
-
-  const coursesWithBatches = courses.filter(
-    (course) => relatedBatches(course.id).length > 0,
+  const classesWithFees = courses.filter(
+    ({ monthlyFee, yearlyFee }) =>
+      monthlyFee !== undefined || yearlyFee !== undefined,
   ).length;
-  const totalBatches = batches.length;
   const profileBatchesCount =
     dialog?.kind === "profile" ? profileBatches.length : 0;
 
@@ -298,9 +357,10 @@ export default function AdminCourses() {
       <header className={styles.pageHeading}>
         <div>
           <p className={styles.eyebrow}>Admin management</p>
-          <h1>Courses</h1>
+          <h1>Academic Classes</h1>
           <p className={styles.description}>
-            Manage course records and review their related batches.
+            Organize classes by standard, board, medium and group. Set fees and
+            edit class details in one place.
           </p>
         </div>
         <button
@@ -308,7 +368,7 @@ export default function AdminCourses() {
           onClick={openAdd}
           type="button"
         >
-          <span aria-hidden="true">+</span> Add course
+          <span aria-hidden="true">+</span> Add class
         </button>
       </header>
 
@@ -323,76 +383,104 @@ export default function AdminCourses() {
         </p>
       )}
 
-      <section aria-label="Course summary" className={styles.summaryGrid}>
+      <section aria-label="Academic class summary" className={styles.summaryGrid}>
         <article className={styles.summaryCard}>
-          <span>Total courses</span>
+          <span>Class offerings</span>
           <strong>{courses.length}</strong>
         </article>
         <article className={styles.summaryCard}>
-          <span>With batches</span>
-          <strong>{coursesWithBatches}</strong>
+          <span>Standards</span>
+          <strong>{new Set(courses.map(({ academicClass }) => academicClass).filter(Boolean)).size}</strong>
         </article>
         <article className={styles.summaryCard}>
-          <span>Without batches</span>
-          <strong>{courses.length - coursesWithBatches}</strong>
+          <span>With fee schedules</span>
+          <strong>{classesWithFees}</strong>
         </article>
         <article className={styles.summaryCard}>
-          <span>Related batches</span>
-          <strong>{totalBatches}</strong>
+          <span>Unassigned batches</span>
+          <strong>{batches.filter(({ courseId }) => !courseId).length}</strong>
         </article>
       </section>
 
-      <section aria-label="Course records" className={styles.panel}>
+      <section aria-label="Academic class records" className={styles.panel}>
         <div className={styles.toolbar}>
           <label className={styles.searchField}>
-            <span className={styles.srOnly}>Search courses</span>
+            <span className={styles.srOnly}>Search classes</span>
             <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
               <circle cx="10.8" cy="10.8" r="6.8" />
               <path d="m16 16 4.2 4.2" />
             </svg>
             <input
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search by name or code"
+              placeholder="Search classes, groups or boards"
               type="search"
               value={search}
             />
           </label>
           <label className={styles.selectField}>
-            <span>Status</span>
-            <select
-              onChange={(event) => setStatusFilter(event.target.value)}
-              value={statusFilter}
-            >
-              <option value="all">All Status</option>
-              <option value="active">Active</option>
-            </select>
-          </label>
-          <label className={styles.selectField}>
-            <span>Category</span>
+            <span>Category / group</span>
             <select
               onChange={(event) => setCategoryFilter(event.target.value)}
               value={categoryFilter}
             >
-              <option value="all">All Categories</option>
+              <option value="all">All categories</option>
               {categories.map((category) => (
                 <option key={category} value={category}>{category}</option>
               ))}
             </select>
           </label>
           <label className={styles.selectField}>
-            <span>Batch relationship</span>
+            <span>Standard</span>
+            <select
+              onChange={(event) => setClassFilter(event.target.value)}
+              value={classFilter}
+            >
+              <option value="all">All standards</option>
+              {academicClasses.map((academicClass) => (
+                <option key={academicClass} value={academicClass}>
+                  {academicClass}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className={styles.selectField}>
+            <span>Board</span>
+            <select
+              onChange={(event) => setBoardFilter(event.target.value)}
+              value={boardFilter}
+            >
+              <option value="all">All boards</option>
+              {boards.map((board) => (
+                <option key={board} value={board}>{board}</option>
+              ))}
+            </select>
+          </label>
+          <label className={styles.selectField}>
+            <span>Medium</span>
+            <select
+              onChange={(event) => setMediumFilter(event.target.value)}
+              value={mediumFilter}
+            >
+              <option value="all">All mediums</option>
+              {mediums.map((medium) => (
+                <option key={medium} value={medium}>{medium}</option>
+              ))}
+            </select>
+          </label>
+          <label className={styles.selectField}>
+            <span>Batch assignment</span>
             <select
               onChange={(event) =>
                 setCourseFilter(event.target.value as CourseFilter)
               }
               value={courseFilter}
             >
-              <option value="all">All courses</option>
+              <option value="all">All classes</option>
               <option value="with-batches">With batches</option>
               <option value="without-batches">Without batches</option>
             </select>
           </label>
-          <div aria-label="Course view" className={styles.viewToggle}>
+          <div aria-label="Class view" className={styles.viewToggle}>
             <button
               aria-pressed={view === "table"}
               className={view === "table" ? styles.selectedView : styles.viewButton}
@@ -407,29 +495,28 @@ export default function AdminCourses() {
               onClick={() => setView("grid")}
               type="button"
             >
-              Grid
+              Cards
             </button>
           </div>
         </div>
-
         {isLoading ? (
           <p className={styles.emptyState} role="status">
-            Loading courses…
+            Loading academic classes…
           </p>
         ) : loadError ? (
           <p className={styles.emptyState}>
-            Course records could not be loaded from this browser.
+            Academic classes could not be loaded from this browser.
           </p>
         ) : filteredCourses.length === 0 ? (
           <div className={styles.emptyState}>
             <strong>
               {courses.length === 0
-                ? "No courses yet"
-                : "No courses match these filters"}
+                ? "No academic classes yet"
+                : "No classes match these filters"}
             </strong>
             <span>
               {courses.length === 0
-                ? "Add a course to start organizing batches."
+                ? "Add a class offering to organize students and batches."
                 : "Try a different search or filter."}
             </span>
           </div>
@@ -440,98 +527,83 @@ export default function AdminCourses() {
               <table className={styles.table}>
                 <thead>
                   <tr>
-                    <th scope="col">Course</th>
-                    <th scope="col">Category</th>
-                    <th scope="col">Duration</th>
+                    <th scope="col">Academic class</th>
+                    <th scope="col">Standard</th>
+                    <th scope="col">Category / group</th>
+                    <th scope="col">Board</th>
+                    <th scope="col">Medium</th>
+                    <th scope="col">Fee schedule</th>
                     <th scope="col">Subjects</th>
-                    <th scope="col">Status</th>
-                    <th scope="col">Created</th>
+                    <th scope="col">Duration</th>
+                    <th scope="col">Batches</th>
                     <th scope="col">
                       <span className={styles.srOnly}>Actions</span>
                     </th>
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredCourses.map((course) => {
-                    return (
-                      <tr key={course.id}>
-                        <td>
-                          <strong className={styles.courseName}>
-                            {course.name}
-                          </strong>
-                          <div className={styles.mutedText}>{course.code || "—"}</div>
-                        </td>
-                        <td>{course.category || "—"}</td>
-                        <td>{course.duration || "—"}</td>
-                        <td>0</td>
-                        <td><span className={styles.courseStatus}>Active</span></td>
-                        <td>
-                          <time dateTime={course.createdAt}>
-                            {formatDate(course.createdAt)}
-                          </time>
-                        </td>
-                        <td>
-                          <CourseActions
-                            canDelete={canDeleteCourse(course.id)}
-                            course={course}
-                            onDelete={(record) =>
-                              openDialog({ kind: "delete", course: record })
-                            }
-                            onEdit={openEdit}
-                            onProfile={(record) =>
-                              openDialog({ kind: "profile", course: record })
-                            }
-                          />
-                        </td>
-                      </tr>
-                    );
-                  })}
+                  {filteredCourses.map((course) => (
+                    <tr key={course.id}>
+                      <td>
+                        <strong className={styles.courseName}>{course.name}</strong>
+                        <div className={styles.mutedText}>{course.code || "—"}</div>
+                      </td>
+                      <td>{course.academicClass || "—"}</td>
+                      <td>{course.category || "—"}</td>
+                      <td>{course.board || "—"}</td>
+                      <td>{course.medium || "—"}</td>
+                      <td>{formatCourseFeeSchedule(course)}</td>
+                      <td>{course.subjects?.join(", ") || "—"}</td>
+                      <td>{course.duration || "—"}</td>
+                      <td>{relatedBatches(course.id).length}</td>
+                      <td>
+                        <CourseActions
+                          course={course}
+                          onEdit={openEdit}
+                          onProfile={(record) =>
+                            openDialog({ kind: "profile", course: record })
+                          }
+                        />
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
             )}
             {view === "table" && (
-            <div aria-label="Courses" className={styles.mobileList}>
-              {filteredCourses.map((course) => {
-                const courseBatches = relatedBatches(course.id);
-                return (
-                  <article className={styles.mobileCard} key={course.id}>
-                    <div className={styles.mobileCardHeading}>
-                      <h2 className={styles.courseName}>{course.name}</h2>
-                      <span className={styles.countBadge}>
-                        {courseBatches.length}{" "}
-                        {courseBatches.length === 1 ? "batch" : "batches"}
-                      </span>
-                    </div>
-                    <span className={styles.mobileMeta}>
-                      {courseBatches.length > 0
-                        ? courseBatches.map(({ name }) => name).join(", ")
-                        : "No batches linked"}
+            <div aria-label="Academic classes" className={styles.mobileList}>
+              {filteredCourses.map((course) => (
+                <article className={styles.mobileCard} key={course.id}>
+                  <div className={styles.mobileCardHeading}>
+                    <h2 className={styles.courseName}>{course.name}</h2>
+                    <span className={styles.countBadge}>
+                      {relatedBatches(course.id).length} batches
                     </span>
-                    <time
-                      className={styles.mobileMeta}
-                      dateTime={course.createdAt}
-                    >
-                      Added {formatDate(course.createdAt)}
-                    </time>
-                    <CourseActions
-                      canDelete={canDeleteCourse(course.id)}
-                      course={course}
-                      onDelete={(record) =>
-                        openDialog({ kind: "delete", course: record })
-                      }
-                      onEdit={openEdit}
-                      onProfile={(record) =>
-                        openDialog({ kind: "profile", course: record })
-                      }
-                    />
-                  </article>
-                );
-              })}
+                  </div>
+                  <span className={styles.mobileMeta}>
+                    {[course.academicClass, course.category, course.board, course.medium]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                  <span className={styles.mobileMeta}>{formatCourseFeeSchedule(course)}</span>
+                  <span className={styles.mobileMeta}>
+                    {course.subjects?.join(", ") || "Subjects not set"}
+                    {course.duration ? ` · ${course.duration}` : ""}
+                  </span>
+                  <CourseActions
+                    course={course}
+                    onEdit={openEdit}
+                    onProfile={(record) =>
+                      openDialog({ kind: "profile", course: record })
+                    }
+                  />
+                </article>
+              ))}
             </div>
             )}
             {view === "grid" && (
-              <div aria-label="Course cards" className={styles.courseGrid}>
+              <div aria-label="Academic class cards" className={styles.courseGrid}>
                 {filteredCourses.map((course) => (
                   <article className={styles.courseCard} key={course.id}>
                     <div className={styles.courseCardHeading}>
@@ -539,20 +611,19 @@ export default function AdminCourses() {
                         <h2 className={styles.courseName}>{course.name}</h2>
                         <span className={styles.mutedText}>{course.code || "—"}</span>
                       </div>
-                      <span className={styles.courseStatus}>Active</span>
                     </div>
                     <dl className={styles.courseDetails}>
-                      <div><dt>Category</dt><dd>{course.category || "—"}</dd></div>
+                      <div><dt>Standard</dt><dd>{course.academicClass || "—"}</dd></div>
+                      <div><dt>Category / group</dt><dd>{course.category || "—"}</dd></div>
+                      <div><dt>Board</dt><dd>{course.board || "—"}</dd></div>
+                      <div><dt>Medium</dt><dd>{course.medium || "—"}</dd></div>
+                      <div><dt>Fee schedule</dt><dd>{formatCourseFeeSchedule(course)}</dd></div>
+                      <div><dt>Subjects</dt><dd>{course.subjects?.join(", ") || "—"}</dd></div>
                       <div><dt>Duration</dt><dd>{course.duration || "—"}</dd></div>
-                      <div><dt>Subjects</dt><dd>0</dd></div>
-                      <div><dt>Created</dt><dd>{formatDate(course.createdAt)}</dd></div>
+                      <div><dt>Batches</dt><dd>{relatedBatches(course.id).length}</dd></div>
                     </dl>
                     <CourseActions
-                      canDelete={canDeleteCourse(course.id)}
                       course={course}
-                      onDelete={(record) =>
-                        openDialog({ kind: "delete", course: record })
-                      }
                       onEdit={openEdit}
                       onProfile={(record) =>
                         openDialog({ kind: "profile", course: record })
@@ -566,7 +637,7 @@ export default function AdminCourses() {
         )}
         {!isLoading && !loadError && filteredCourses.length > 0 && (
           <p className={styles.resultCount}>
-            Showing {filteredCourses.length} of {courses.length} courses
+            Showing {filteredCourses.length} of {courses.length} class offerings
           </p>
         )}
       </section>
@@ -590,15 +661,13 @@ export default function AdminCourses() {
           <div className={styles.dialogContent}>
             <div className={styles.dialogHeading}>
               <div>
-                <p className={styles.eyebrow}>Course record</p>
+                <p className={styles.eyebrow}>Academic class record</p>
                 <h2 id="course-dialog-title">
                   {dialog.kind === "add"
-                    ? "Add course"
+                    ? "Add academic class"
                     : dialog.kind === "edit"
-                      ? "Edit course"
-                      : dialog.kind === "profile"
-                        ? "Course details"
-                        : "Delete course"}
+                      ? "Edit academic class"
+                      : "Academic class details"}
                 </h2>
               </div>
               <button
@@ -615,43 +684,34 @@ export default function AdminCourses() {
             {(dialog.kind === "add" || dialog.kind === "edit") && (
               <form className={styles.form} onSubmit={handleSave} noValidate>
                 <label className={styles.formField}>
-                  <span>Course name</span>
+                  <span>Standard / custom class *</span>
                   <input
                     autoFocus
-                    aria-describedby={
-                      formError ? "course-name-error" : undefined
-                    }
+                    aria-describedby={formError ? "class-error" : undefined}
                     aria-invalid={Boolean(formError)}
+                    list="course-class-suggestions"
                     onChange={(event) => {
                       setCourseForm((current) => ({
                         ...current,
-                        name: event.target.value,
+                        academicClass: event.target.value,
                       }));
                       setFormError("");
                     }}
-                    value={courseForm.name}
+                    value={courseForm.academicClass}
                   />
+                  <datalist id="course-class-suggestions">
+                    {COURSE_CLASS_OPTIONS.map((academicClass) => (
+                      <option key={academicClass} value={academicClass} />
+                    ))}
+                  </datalist>
                   {formError && (
-                    <small id="course-name-error" role="alert">
-                      {formError}
-                    </small>
+                    <small id="class-error" role="alert">{formError}</small>
                   )}
                 </label>
                 <label className={styles.formField}>
-                  <span>Course code</span>
+                  <span>Category / group</span>
                   <input
-                    onChange={(event) =>
-                      setCourseForm((current) => ({
-                        ...current,
-                        code: event.target.value,
-                      }))
-                    }
-                    value={courseForm.code}
-                  />
-                </label>
-                <label className={styles.formField}>
-                  <span>Category</span>
-                  <input
+                    list="course-stream-suggestions"
                     onChange={(event) =>
                       setCourseForm((current) => ({
                         ...current,
@@ -660,9 +720,93 @@ export default function AdminCourses() {
                     }
                     value={courseForm.category}
                   />
+                  <datalist id="course-stream-suggestions">
+                    {COURSE_STREAM_SUGGESTIONS.map((stream) => (
+                      <option key={stream} value={stream} />
+                    ))}
+                  </datalist>
                 </label>
                 <label className={styles.formField}>
-                  <span>Duration (months)</span>
+                  <span>Education board</span>
+                  <input
+                    list="course-board-suggestions"
+                    onChange={(event) =>
+                      setCourseForm((current) => ({
+                        ...current,
+                        board: event.target.value,
+                      }))
+                    }
+                    value={courseForm.board}
+                  />
+                  <datalist id="course-board-suggestions">
+                    {COURSE_BOARD_SUGGESTIONS.map((board) => (
+                      <option key={board} value={board} />
+                    ))}
+                  </datalist>
+                </label>
+                <label className={styles.formField}>
+                  <span>Medium *</span>
+                  <input
+                    list="course-language-suggestions"
+                    onChange={(event) =>
+                      setCourseForm((current) => ({
+                        ...current,
+                        medium: event.target.value,
+                      }))
+                    }
+                    value={courseForm.medium}
+                  />
+                  <datalist id="course-language-suggestions">
+                    {COURSE_LANGUAGE_SUGGESTIONS.map((medium) => (
+                      <option key={medium} value={medium} />
+                    ))}
+                  </datalist>
+                </label>
+                <label className={styles.formField}>
+                  <span>Subjects (comma-separated)</span>
+                  <textarea
+                    onChange={(event) =>
+                      setCourseForm((current) => ({
+                        ...current,
+                        subjects: event.target.value,
+                      }))
+                    }
+                    rows={3}
+                    value={courseForm.subjects}
+                  />
+                </label>
+                <label className={styles.formField}>
+                  <span>Monthly fee (INR)</span>
+                  <input
+                    min="0"
+                    onChange={(event) =>
+                      setCourseForm((current) => ({
+                        ...current,
+                        monthlyFee: event.target.value,
+                      }))
+                    }
+                    step="0.01"
+                    type="number"
+                    value={courseForm.monthlyFee}
+                  />
+                </label>
+                <label className={styles.formField}>
+                  <span>Yearly fee (INR)</span>
+                  <input
+                    min="0"
+                    onChange={(event) =>
+                      setCourseForm((current) => ({
+                        ...current,
+                        yearlyFee: event.target.value,
+                      }))
+                    }
+                    step="0.01"
+                    type="number"
+                    value={courseForm.yearlyFee}
+                  />
+                </label>
+                <label className={styles.formField}>
+                  <span>Duration</span>
                   <input
                     onChange={(event) =>
                       setCourseForm((current) => ({
@@ -670,23 +814,8 @@ export default function AdminCourses() {
                         duration: event.target.value,
                       }))
                     }
-                    step="any"
-                    type="number"
+                    type="text"
                     value={courseForm.duration}
-                  />
-                </label>
-                <label className={styles.formField}>
-                  <span>Number of sessions</span>
-                  <input
-                    min="0"
-                    onChange={(event) =>
-                      setCourseForm((current) => ({
-                        ...current,
-                        sessionCount: Number(event.target.value) || 0,
-                      }))
-                    }
-                    type="number"
-                    value={courseForm.sessionCount || ""}
                   />
                 </label>
                 <label className={styles.formField}>
@@ -724,7 +853,7 @@ export default function AdminCourses() {
                     {isSaving
                       ? "Saving…"
                       : dialog.kind === "add"
-                        ? "Add course"
+                        ? "Add class"
                         : "Save changes"}
                   </button>
                 </div>
@@ -735,8 +864,36 @@ export default function AdminCourses() {
               <div className={styles.profileContent}>
                 <dl className={styles.details}>
                   <div>
-                    <dt>Course</dt>
+                    <dt>Class offering</dt>
                     <dd>{dialog.course.name}</dd>
+                  </div>
+                  <div>
+                    <dt>Standard</dt>
+                    <dd>{dialog.course.academicClass || "—"}</dd>
+                  </div>
+                  <div>
+                    <dt>Board</dt>
+                    <dd>{dialog.course.board || "—"}</dd>
+                  </div>
+                  <div>
+                    <dt>Medium</dt>
+                    <dd>{dialog.course.medium || "—"}</dd>
+                  </div>
+                  <div>
+                    <dt>Category / group</dt>
+                    <dd>{dialog.course.category || "—"}</dd>
+                  </div>
+                  <div>
+                    <dt>Subjects</dt>
+                    <dd>{dialog.course.subjects?.join(", ") || "—"}</dd>
+                  </div>
+                  <div>
+                    <dt>Fee schedule</dt>
+                    <dd>{formatCourseFeeSchedule(dialog.course)}</dd>
+                  </div>
+                  <div>
+                    <dt>Duration</dt>
+                    <dd>{dialog.course.duration || "—"}</dd>
                   </div>
                   <div>
                     <dt>Added</dt>
@@ -754,7 +911,7 @@ export default function AdminCourses() {
                 <section aria-labelledby="related-batches-heading">
                   <div className={styles.sectionHeading}>
                     <h3 className={styles.sectionTitle} id="related-batches-heading">
-                      Batches using this course
+                      Batches using this class
                     </h3>
                     <a className={styles.textButton} href="/admin/batches">
                       Manage batches
@@ -762,7 +919,7 @@ export default function AdminCourses() {
                   </div>
                   {profileBatches.length === 0 ? (
                     <p className={styles.inlineEmpty}>
-                      No batches are linked to this course.
+                      No batches are linked to this class.
                     </p>
                   ) : (
                     <ul className={styles.batchList}>
@@ -795,39 +952,6 @@ export default function AdminCourses() {
               </div>
             )}
 
-            {dialog.kind === "delete" && (
-              <div className={styles.confirmContent}>
-                <p>Delete the course &quot;{dialog.course.name}&quot;?</p>
-                {!canDeleteCourse(dialog.course.id) && (
-                  <p className={styles.note}>
-                    Remove its related batches before deleting this course.
-                  </p>
-                )}
-                {dialogError && (
-                  <p className={styles.dialogError} role="alert">
-                    {dialogError}
-                  </p>
-                )}
-                <div className={styles.dialogActions}>
-                  <button
-                    className={styles.secondaryButton}
-                    disabled={isSaving}
-                    onClick={closeDialog}
-                    type="button"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    className={styles.dangerButton}
-                    disabled={isSaving || !canDeleteCourse(dialog.course.id)}
-                    onClick={handleDelete}
-                    type="button"
-                  >
-                    {isSaving ? "Working…" : "Delete course"}
-                  </button>
-                </div>
-              </div>
-            )}
           </div>
         )}
       </dialog>

@@ -15,7 +15,7 @@ import {
 import styles from "./admin.module.css";
 
 type AdminTheme = "dark" | "light";
-type SearchKind = "Student" | "Batch" | "Course";
+type SearchKind = "Student" | "Batch" | "Academic class";
 type SearchPath = "/admin/students" | "/admin/batches" | "/admin/courses";
 
 interface SearchRecord {
@@ -87,7 +87,7 @@ export default function AdminTopbar({
             id: batch.id,
             kind: "Batch" as const,
             label: batch.name,
-            detail: courseNames.get(batch.courseId) ?? "Batch record",
+            detail: courseNames.get(batch.courseId) ?? "No academic class assigned",
             searchableText: [
               batch.name,
               batch.code,
@@ -97,9 +97,9 @@ export default function AdminTopbar({
           })),
           ...courses.map((course) => ({
             id: course.id,
-            kind: "Course" as const,
+            kind: "Academic class" as const,
             label: course.name,
-            detail: course.code || course.category || "Course record",
+            detail: course.code || course.category || "Academic class record",
             searchableText: [
               course.name,
               course.code,
@@ -226,7 +226,7 @@ export default function AdminTopbar({
               aria-autocomplete="list"
               aria-controls="admin-global-search-results"
               aria-expanded={searchOpen && search.trim().length > 0}
-              aria-label="Search students, batches, and courses"
+              aria-label="Search students, batches, and academic classes"
               onChange={(event) => {
                 setSearch(event.currentTarget.value);
                 setSearchOpen(true);
@@ -235,7 +235,7 @@ export default function AdminTopbar({
               onKeyDown={(event) => {
                 if (event.key === "Escape") setSearchOpen(false);
               }}
-              placeholder="Search students, batches, courses..."
+              placeholder="Search students, batches, academic classes..."
               ref={searchInputRef}
               role="combobox"
               type="search"
@@ -281,7 +281,7 @@ export default function AdminTopbar({
                 })
               ) : (
                 <p className={styles.searchMessage}>
-                  No matching students, batches, or courses.
+                  No matching students, batches, or academic classes.
                 </p>
               )}
             </div>

@@ -66,6 +66,40 @@
   cursor: pointer;
 }
 
+.moduleTabs {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--teacher-border);
+  border-radius: 10px;
+  background: var(--teacher-surface-secondary);
+}
+
+.moduleTab,
+.moduleTabActive {
+  min-height: 36px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 7px;
+  color: var(--teacher-muted);
+  background: transparent;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.moduleTab:hover {
+  color: var(--teacher-text);
+  background: var(--teacher-surface-hover);
+}
+
+.moduleTabActive {
+  color: var(--teacher-text);
+  background: var(--teacher-surface-hover);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 16%);
+}
+
 .sidebar {
   position: fixed;
   z-index: 40;
@@ -898,6 +932,91 @@
   margin: 0;
 }
 
+.teacherAttendance {
+  display: grid;
+  gap: 12px;
+}
+
+.teacherAttendanceMessage,
+.teacherAttendanceError {
+  margin: 0;
+  color: var(--teacher-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.teacherAttendanceError {
+  margin-top: 12px;
+  color: var(--teacher-danger);
+}
+
+.teacherAttendanceActions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.teacherAttendanceButton {
+  min-height: 44px;
+  border: 1px solid var(--teacher-border);
+  border-radius: 9px;
+  color: var(--teacher-text);
+  background: var(--teacher-surface-secondary);
+  font-size: 13px;
+  font-weight: 650;
+  transition: background 160ms ease, border-color 160ms ease;
+}
+
+.teacherAttendanceButton[data-status="present"] {
+  border-color: color-mix(in srgb, var(--teacher-success) 45%, var(--teacher-border));
+  color: var(--teacher-success);
+  background: var(--teacher-success-soft);
+}
+
+.teacherAttendanceButton[data-status="absent"] {
+  border-color: color-mix(in srgb, var(--teacher-danger) 45%, var(--teacher-border));
+  color: var(--teacher-danger);
+  background: var(--teacher-danger-soft);
+}
+
+.teacherAttendanceButton:hover:not(:disabled) {
+  border-color: var(--teacher-primary);
+}
+
+.teacherAttendanceButton:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.teacherAttendanceStatus {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--teacher-border);
+  border-radius: 9px;
+  background: var(--teacher-surface-secondary);
+}
+
+.teacherAttendanceStatus span {
+  color: var(--teacher-muted);
+  font-size: 12px;
+}
+
+.teacherAttendanceStatus strong {
+  color: var(--teacher-text);
+  font-size: 16px;
+}
+
+.teacherAttendanceStatus[data-status="present"] strong {
+  color: var(--teacher-success);
+}
+
+.teacherAttendanceStatus[data-status="absent"] strong {
+  color: var(--teacher-danger);
+}
+
 .insightList {
   display: grid;
   gap: 8px;
@@ -1179,6 +1298,102 @@
   gap: 12px;
 }
 
+.studentRosterPanel {
+  overflow: hidden;
+  padding: 0;
+}
+
+.studentRosterPanel > :global(*) {
+  margin-inline: 20px;
+}
+
+.studentRosterPanel > .panelHeader {
+  margin-top: 20px;
+}
+
+.studentFilters {
+  display: grid;
+  gap: 14px;
+  margin-block: 18px;
+  padding: 16px;
+  border: 1px solid var(--teacher-border);
+  border-radius: 12px;
+  background: var(--teacher-surface-secondary);
+}
+
+.studentFiltersHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.studentFiltersHeading > div {
+  display: grid;
+  gap: 4px;
+}
+
+.studentFiltersHeading strong {
+  color: var(--teacher-text);
+  font-size: 12px;
+}
+
+.studentFiltersHeading > div > span {
+  color: var(--teacher-muted);
+  font-size: 10px;
+}
+
+.studentScopeBadge {
+  display: inline-flex;
+  min-height: 27px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 10px;
+  border: 1px solid color-mix(in srgb, var(--teacher-primary) 32%, var(--teacher-border));
+  border-radius: 999px;
+  color: var(--teacher-primary);
+  background: var(--teacher-primary-soft);
+  font-size: 9px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.studentFilterBar {
+  margin: 0;
+}
+
+.studentFilterBar > :first-child {
+  flex: 1 1 280px;
+}
+
+.studentFilterBar select {
+  min-width: 170px;
+}
+
+.studentRosterToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+
+.studentRosterCount {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.studentRosterCount strong {
+  color: var(--teacher-text);
+  font-size: 13px;
+}
+
+.studentRosterCount span {
+  color: var(--teacher-muted);
+  font-size: 10px;
+}
+
 .studentCard {
   min-width: 0;
   overflow: hidden;
@@ -1191,11 +1406,11 @@
 .studentCardSelected {
   display: grid;
   width: 100%;
-  min-height: 150px;
+  min-height: 235px;
   justify-items: start;
   align-content: start;
-  gap: 9px;
-  padding: 15px;
+  gap: 12px;
+  padding: 16px;
   border: 0;
   color: var(--teacher-text-secondary);
   background: transparent;
@@ -1218,6 +1433,159 @@
   color: var(--teacher-text);
   font-size: 13px;
   font-weight: 700;
+}
+
+.studentCardIdentity {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 10px;
+}
+
+.studentCardIdentity > span:last-child {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.studentCardIdentity small {
+  color: var(--teacher-muted);
+  font-size: 9px;
+}
+
+.studentCardAcademic {
+  width: fit-content;
+  padding: 5px 8px;
+  border-radius: 6px;
+  color: var(--teacher-primary);
+  background: var(--teacher-primary-soft);
+  font-size: 9px;
+  font-weight: 650;
+}
+
+.studentCardMeta {
+  display: grid;
+  gap: 3px;
+  overflow-wrap: anywhere;
+  color: var(--teacher-text-secondary);
+  font-size: 10px;
+}
+
+.studentCardMeta small {
+  color: var(--teacher-muted);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.studentAvatar {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--teacher-primary) 25%, var(--teacher-border));
+  border-radius: 11px;
+  color: var(--teacher-primary);
+  background: var(--teacher-primary-soft);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.03em;
+}
+
+.studentIdentityCopy {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.studentIdentityCopy small {
+  color: var(--teacher-muted);
+  font-size: 9px;
+}
+
+.attendanceMeter {
+  display: grid;
+  width: 154px;
+  min-width: 138px;
+  gap: 7px;
+  white-space: normal;
+}
+
+.attendanceMeterHeader {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: 19px;
+}
+
+.attendanceMeterHeader strong {
+  color: var(--teacher-text);
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.attendanceCountSummary {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  color: var(--teacher-muted);
+  font-size: 9px;
+  line-height: 1.3;
+  white-space: normal;
+}
+
+.attendancePresentCount,
+.attendanceAbsentCount {
+  display: inline-flex;
+  min-height: 20px;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 8px;
+  white-space: nowrap;
+}
+
+.attendancePresentCount {
+  color: var(--teacher-success);
+  background: var(--teacher-success-soft);
+}
+
+.attendanceAbsentCount {
+  color: var(--teacher-warning);
+  background: var(--teacher-warning-soft);
+}
+
+.attendancePresentCount strong,
+.attendanceAbsentCount strong {
+  display: inline;
+  color: inherit;
+  font-size: 9px;
+  font-weight: 750;
+}
+
+.attendanceNoMarks {
+  color: var(--teacher-muted);
+  font-size: 9px;
+}
+
+.attendanceMeterTrack {
+  width: 100%;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--teacher-surface-hover);
+}
+
+.attendanceMeterTrack > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--teacher-primary), var(--teacher-success));
+  transition: width 180ms ease;
 }
 
 .studentCardButton > span:not(.studentCardTitle),
@@ -1307,6 +1675,7 @@
 .selectLabel select,
 .formField select,
 .formField input,
+.formField textarea,
 .markRow select {
   width: 100%;
   min-height: 39px;
@@ -1322,6 +1691,7 @@
 .selectLabel select:focus,
 .formField select:focus,
 .formField input:focus,
+.formField textarea:focus,
 .markRow select:focus,
 .searchField:focus-within {
   border-color: var(--teacher-primary);
@@ -2042,6 +2412,49 @@
   font-size: 11px;
 }
 
+.profileEditForm {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.profileEditForm .formField:last-of-type {
+  grid-column: 1 / -1;
+}
+
+.profileEditForm textarea {
+  min-height: 110px;
+  resize: vertical;
+  padding: 10px 11px;
+  border: 1px solid var(--teacher-border);
+  border-radius: 8px;
+  color: var(--teacher-text);
+  background: var(--teacher-surface-secondary);
+  font: inherit;
+  font-size: 11px;
+}
+
+.formField small {
+  color: var(--teacher-muted);
+  font-size: 10px;
+}
+
+.profileFormActions {
+  display: flex;
+  grid-column: 1 / -1;
+  justify-content: flex-end;
+}
+
+.successPanel {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--teacher-success) 35%, transparent);
+  border-radius: 8px;
+  color: var(--teacher-success);
+  background: var(--teacher-success-soft);
+  font-size: 11px;
+}
+
 .accessGate {
   display: grid;
   min-height: 390px;
@@ -2195,6 +2608,10 @@
 }
 
 @media (max-width: 520px) {
+  .profileEditForm {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .content {
     padding-inline: 14px;
   }
@@ -2535,8 +2952,10 @@
 }
 
 .tableRowButton {
-  display: grid;
-  justify-items: start;
+  display: flex;
+  min-width: 170px;
+  align-items: center;
+  gap: 10px;
   padding: 0;
   border: 0;
   color: inherit;
@@ -2557,6 +2976,87 @@
   border: 1px solid var(--teacher-border);
   border-radius: 12px;
   background: var(--teacher-surface-secondary);
+}
+
+.studentProfileHero {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 13px;
+  padding: 14px;
+  border: 1px solid var(--teacher-border);
+  border-radius: 11px;
+  background: var(--teacher-surface);
+}
+
+.studentProfileAvatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  font-size: 14px;
+}
+
+.studentProfileHero > div {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.studentProfileEyebrow {
+  color: var(--teacher-primary);
+  font-size: 8px;
+  font-weight: 750;
+  letter-spacing: 0.09em;
+}
+
+.studentProfileHero h3 {
+  margin: 0;
+  color: var(--teacher-text);
+  font-size: 15px;
+}
+
+.studentProfileHero p {
+  margin: 0;
+  color: var(--teacher-muted);
+  font-size: 10px;
+}
+
+.studentProfileHero > .studentScopeBadge {
+  margin-left: auto;
+}
+
+.studentAttendanceNote {
+  margin: -10px 0 0;
+  color: var(--teacher-muted);
+  font-size: 10px;
+}
+
+.sectionHeading {
+  margin: 0;
+  color: var(--teacher-text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.statusSuccess,
+.statusWarning {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: capitalize;
+}
+
+.statusSuccess {
+  color: var(--teacher-success);
+  background: var(--teacher-success-soft);
+}
+
+.statusWarning {
+  color: var(--teacher-warning);
+  background: var(--teacher-warning-soft);
 }
 
 .detailGrid {
@@ -2835,5 +3335,49 @@
     order: 1;
     width: 100%;
     text-align: left;
+  }
+}
+
+@media (max-width: 560px) {
+  .studentRosterPanel > :global(*) {
+    margin-inline: 12px;
+  }
+
+  .studentRosterPanel > .panelHeader {
+    margin-top: 14px;
+  }
+
+  .studentFilters {
+    margin-block: 13px;
+    padding: 12px;
+  }
+
+  .studentFiltersHeading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .studentRosterToolbar {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 9px;
+  }
+
+  .studentRosterCount {
+    flex-wrap: wrap;
+  }
+
+  .studentCardButton,
+  .studentCardSelected {
+    min-height: unset;
+  }
+
+  .studentProfileHero {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .studentProfileHero > .studentScopeBadge {
+    margin-left: 0;
   }
 }

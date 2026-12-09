@@ -653,9 +653,20 @@
 
 .content {
   min-width: 0;
-  padding: 24px;
+  padding: clamp(18px, 2.4vw, 34px);
   font-size: 14px;
   line-height: 1.5;
+  background-image: radial-gradient(
+    ellipse at 92% 0%,
+    color-mix(in srgb, var(--admin-primary) 7%, transparent),
+    transparent 34rem
+  );
+}
+
+.content > * {
+  width: 100%;
+  max-width: 1680px;
+  margin-inline: auto;
 }
 
 .content :global(header > p:first-child) {
@@ -676,6 +687,15 @@
   border-radius: 8px;
   font-family: inherit;
   font-size: 13px;
+}
+
+.content :global(button:focus-visible),
+.content :global(a:focus-visible),
+.content :global(input:focus-visible),
+.content :global(select:focus-visible),
+.content :global(textarea:focus-visible) {
+  outline: 3px solid var(--admin-focus-ring);
+  outline-offset: 2px;
 }
 
 .content :global(input:not([type="checkbox"]):not([type="radio"])),

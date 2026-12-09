@@ -7,7 +7,6 @@ import {
   type ComponentProps,
 } from "react";
 import {
-  Alert,
   Image,
   KeyboardAvoidingView,
   Modal,
@@ -29,12 +28,15 @@ import type { ImagePickerAsset } from "expo-image-picker";
 import {
   AdminDataError,
   ADMIN_ADMISSION_TREND_ACCOUNT_STATES,
+  COURSE_CLASS_OPTIONS,
+  COURSE_ENTRANCE_PREPARATION_OPTIONS,
   buildAdminBatchReportRows,
   buildFeeReceiptHtml,
   createPasswordVerifier,
   getAdminAdmissionsTrend,
   getAdminDashboardSummary,
   generateBatchCode,
+  formatCourseFeeSchedule,
   isSupportedProfilePhotoMimeType,
   PROFILE_PHOTO_SIZE_LIMIT,
   type AdminDataService,
@@ -51,7 +53,6 @@ import {
   type StudentRecord,
   type TeacherRecord,
   normalizeLocalUserId,
-  removeTeacherPasswordVerifier,
   saveTeacherPasswordVerifier,
   validateLocalPassword,
 } from "@coaching-erp/shared";
@@ -504,15 +505,23 @@ function makeFields(
             { key: "state", label: "State", optional: true },
             { key: "pincode", label: "Pincode", kind: "digits", optional: true },
             { key: "currentSchool", label: "Current school", optional: true },
-            { key: "currentClass", label: "Current class", required: true },
             {
-              key: "educationBoard",
-              label: "Education board",
+              key: "currentClass",
+              label: "Current class",
               required: true,
-              options: ["CBSE", "ICSE", "State Board", "IB", "Cambridge", "Other"].map(
-                (value) => ({ label: value, value }),
-              ),
+              options: COURSE_CLASS_OPTIONS.map((value) => ({
+                label: value,
+                value,
+              })),
             },
+            { key: "medium", label: "Teaching language", optional: true },
+            {
+              key: "primaryCourseId",
+              label: "Primary course",
+              optional: true,
+              options: options(data.courses),
+            },
+            { key: "educationBoard", label: "Education board", optional: true },
             { key: "joinDate", label: "Join date", kind: "date", optional: true },
             ...Array.from({ length: guardianCount }, (_, index) => {
               const prefix = `guardian_${index}_`;
@@ -644,7 +653,35 @@ function makeFields(
         { key: "name", label: "Course name" },
         { key: "code", label: "Course code", required: true },
         { key: "category", label: "Category", optional: true },
-        { key: "duration", label: "Duration (months)", kind: "number", optional: true },
+        {
+          key: "academicClass",
+          label: "Academic class",
+          optional: true,
+          options: COURSE_CLASS_OPTIONS.map((value) => ({
+            label: value,
+            value,
+          })),
+        },
+        { key: "board", label: "Education board", optional: true },
+        { key: "medium", label: "Teaching language", optional: true },
+        {
+          key: "entrancePreparation",
+          label: "JEE / NEET preparation",
+          optional: true,
+          options: COURSE_ENTRANCE_PREPARATION_OPTIONS.map((value) => ({
+            label: value,
+            value,
+          })),
+        },
+        {
+          key: "subjects",
+          label: "Subjects (comma-separated)",
+          kind: "multiline",
+          optional: true,
+        },
+        { key: "monthlyFee", label: "Monthly fee (INR)", kind: "number", optional: true },
+        { key: "yearlyFee", label: "Yearly fee (INR)", kind: "number", optional: true },
+        { key: "duration", label: "Duration", optional: true },
         {
           key: "sessionCount",
           label: "Number of sessions",
@@ -864,10 +901,44 @@ function makeFilters(module: ModuleId, data: PortalData): FilterConfig[] {
       return [
         {
           key: "category",
-          label: "Category",
+          label: "Stream / category",
           options: [
             allOption("All categories"),
             ...uniqueOptions(data.courses.map(({ category }) => category)),
+          ],
+        },
+        {
+          key: "academicClass",
+          label: "Academic class",
+          options: [
+            allOption("All classes"),
+            ...uniqueOptions(data.courses.map(({ academicClass }) => academicClass ?? "")),
+          ],
+        },
+        {
+          key: "board",
+          label: "Board",
+          options: [
+            allOption("All boards"),
+            ...uniqueOptions(data.courses.map(({ board }) => board ?? "")),
+          ],
+        },
+        {
+          key: "medium",
+          label: "Teaching language",
+          options: [
+            allOption("All languages"),
+            ...uniqueOptions(data.courses.map(({ medium }) => medium ?? "")),
+          ],
+        },
+        {
+          key: "entrancePreparation",
+          label: "JEE / NEET",
+          options: [
+            allOption("All tracks"),
+            ...uniqueOptions(
+              data.courses.map(({ entrancePreparation }) => entrancePreparation ?? ""),
+            ),
           ],
         },
         {
@@ -1702,6 +1773,8 @@ export default function AdminPortal({
           currentSchool: student.currentSchool,
           currentClass: student.currentClass,
           educationBoard: student.educationBoard,
+          medium: student.medium,
+          primaryCourseId: student.primaryCourseId ?? "",
           joinDate: student.joinDate,
           accountState: student.accountState,
           ...Object.fromEntries(
@@ -1761,6 +1834,15 @@ export default function AdminPortal({
           name: record.name,
           code: record.code,
           category: record.category,
+          academicClass: record.academicClass ?? "",
+          board: record.board ?? "",
+          medium: record.medium ?? "",
+          entrancePreparation: record.entrancePreparation ?? "",
+          subjects: (record.subjects ?? []).join(", "),
+          monthlyFee:
+            record.monthlyFee === undefined ? "" : String(record.monthlyFee),
+          yearlyFee:
+            record.yearlyFee === undefined ? "" : String(record.yearlyFee),
           duration: record.duration,
           sessionCount: String(record.sessionCount),
           description: record.description,
@@ -1951,6 +2033,8 @@ export default function AdminPortal({
           currentSchool: value("currentSchool"),
           currentClass: value("currentClass"),
           educationBoard: value("educationBoard"),
+          medium: value("medium"),
+          primaryCourseId: value("primaryCourseId"),
           joinDate: value("joinDate"),
           guardians,
           guardianName: primaryGuardian.name,
@@ -2064,6 +2148,16 @@ export default function AdminPortal({
           name: value("name"),
           code: value("code"),
           category: value("category"),
+          academicClass: value("academicClass"),
+          board: value("board"),
+          medium: value("medium"),
+          entrancePreparation: value("entrancePreparation"),
+          subjects: value("subjects")
+            .split(",")
+            .map((subject) => subject.trim())
+            .filter(Boolean),
+          monthlyFee: draft.monthlyFee ? Number(draft.monthlyFee) : undefined,
+          yearlyFee: draft.yearlyFee ? Number(draft.yearlyFee) : undefined,
           duration: value("duration"),
           ...(draft.sessionCount
             ? { sessionCount: Number(draft.sessionCount) }
@@ -2132,28 +2226,6 @@ export default function AdminPortal({
       case "dashboard":
         break;
     }
-  }
-
-  function confirmDelete(
-    action: () => void,
-    label: string,
-    afterDelete?: () => Promise<void>,
-  ) {
-    Alert.alert(`Delete ${label}?`, "This cannot be undone.", [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Delete",
-        style: "destructive",
-        onPress: () => {
-          if (!run(action, `${label} deleted.`, true) || !afterDelete) return;
-          void afterDelete().catch((caught: unknown) => {
-            setError(
-              `The ${label} was deleted, but its local credential could not be cleared: ${getErrorMessage(caught)}`,
-            );
-          });
-        },
-      },
-    ]);
   }
 
   function selectRecord(id: string) {
@@ -2323,11 +2395,24 @@ export default function AdminPortal({
                   record.name,
                   record.code,
                   record.category,
+                  record.academicClass ?? "",
+                  record.board ?? "",
+                  record.medium ?? "",
+                  record.entrancePreparation ?? "",
                   record.description,
+                  ...(record.subjects ?? []),
                   ...relatedBatches.map(({ name }) => name),
                 ) &&
                 (filterValue("category") === "all" ||
                   record.category === filterValue("category")) &&
+                  (filterValue("academicClass") === "all" ||
+                    record.academicClass === filterValue("academicClass")) &&
+                  (filterValue("board") === "all" ||
+                    record.board === filterValue("board")) &&
+                  (filterValue("medium") === "all" ||
+                    record.medium === filterValue("medium")) &&
+                  (filterValue("entrancePreparation") === "all" ||
+                    record.entrancePreparation === filterValue("entrancePreparation")) &&
                 (filterValue("batchRelationship") === "all" ||
                   (filterValue("batchRelationship") === "with-batches"
                     ? relatedBatches.length > 0
@@ -2450,7 +2535,7 @@ export default function AdminPortal({
               key={record.id}
               onPress={() => selectRecord(record.id)}
               selected={selected(record.id)}
-              subtitle={`${record.accountState} · ${record.currentClass || record.email || "Student"}`}
+              subtitle={`${record.accountState} · ${record.currentClass || record.email || "Student"} · ${data.courses.find(({ id }) => id === record.primaryCourseId)?.name ?? "No primary course"}`}
               title={record.displayName}
             />
           ));
@@ -2480,7 +2565,14 @@ export default function AdminPortal({
             key={record.id}
             onPress={() => selectRecord(record.id)}
             selected={selected(record.id)}
-            subtitle={`${record.category || "Course"} · ${record.code || "No code"}`}
+            subtitle={[
+              record.academicClass,
+              record.board,
+              record.medium,
+              formatCourseFeeSchedule(record),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
             title={record.name}
           />
         ));
@@ -2528,21 +2620,9 @@ export default function AdminPortal({
 
   function renderSelectedDetails() {
     if (!data || !service || !selectedId) return null;
-    const panelActions = (
-      edit = true,
-      remove?: () => void,
-      removeLabel = "record",
-      afterDelete?: () => Promise<void>,
-    ) => (
+    const panelActions = () => (
       <View style={styles.actionRow}>
-        {edit && <ActionButton label="Edit" onPress={startEdit} tone="secondary" />}
-        {remove && (
-          <ActionButton
-            label="Delete"
-            onPress={() => confirmDelete(remove, removeLabel, afterDelete)}
-            tone="danger"
-          />
-        )}
+        <ActionButton label="Edit" onPress={startEdit} tone="secondary" />
       </View>
     );
 
@@ -2611,17 +2691,16 @@ export default function AdminPortal({
                 }
               />
             )}
-            {panelActions(
-              true,
-              () => service.inquiries.delete(record.id),
-              "enquiry",
-            )}
+            {panelActions()}
           </View>
         );
       }
       case "students": {
         const student = data.students.find(({ id }) => id === selectedId);
         if (!student) return null;
+        const primaryCourse = data.courses.find(
+          ({ id }) => id === student.primaryCourseId,
+        );
         const fees = service.fees.listForStudent(student.id);
         const openFeeForm = () => {
           setDraft({});
@@ -2647,6 +2726,17 @@ export default function AdminPortal({
               {student.educationBoard || "Board not set"}
             </Text>
             <Text style={styles.detailText}>
+              Teaching language: {student.medium || "Not set"}
+            </Text>
+            <Text style={styles.detailText}>
+              Primary course: {primaryCourse?.name || "Not selected"}
+            </Text>
+            {primaryCourse ? (
+              <Text style={styles.detailText}>
+                Course fee schedule: {formatCourseFeeSchedule(primaryCourse)}
+              </Text>
+            ) : null}
+            <Text style={styles.detailText}>
               {student.gender || "Gender not set"} ·{" "}
               {student.dateOfBirth || "Date of birth not set"}
             </Text>
@@ -2660,11 +2750,7 @@ export default function AdminPortal({
                 {guardian.isPrimaryContact ? " · Primary" : ""}
               </Text>
             ))}
-            {panelActions(
-              true,
-              () => service.students.delete(student.id),
-              "student",
-            )}
+            {panelActions()}
             <View style={styles.sectionDivider} />
             <View style={styles.sectionHeadingRow}>
               <Text style={styles.sectionTitle}>Fees</Text>
@@ -2782,16 +2868,7 @@ export default function AdminPortal({
             {teacher.biography ? (
               <Text style={styles.detailText}>{teacher.biography}</Text>
             ) : null}
-            {panelActions(
-              true,
-              () => service.teachers.delete(teacher.id),
-              "teacher",
-              () =>
-                removeTeacherPasswordVerifier(
-                  createMobileCredentialStorage(),
-                  teacher.id,
-                ),
-            )}
+            {panelActions()}
             <View style={styles.sectionDivider} />
             <Text style={styles.sectionTitle}>Batch assignments</Text>
             {data.batches.map((batch) => {
@@ -2831,11 +2908,20 @@ export default function AdminPortal({
       case "batches": {
         const batch = data.batches.find(({ id }) => id === selectedId);
         if (!batch) return null;
+        const batchCourse = data.courses.find(
+          ({ id }) => id === batch.courseId,
+        );
         return (
           <View style={styles.detailCard}>
             <Text style={styles.sectionTitle}>Batch details</Text>
             <Text style={styles.detailText}>
-              Course: {data.courses.find(({ id }) => id === batch.courseId)?.name ?? "—"}
+              Course: {batchCourse?.name ?? "—"}
+            </Text>
+            <Text style={styles.detailText}>
+              Course fee schedule:{" "}
+              {batchCourse
+                ? formatCourseFeeSchedule(batchCourse)
+                : "No course selected"}
             </Text>
             <Text style={styles.detailText}>
               Code: {batch.code || "—"} · Capacity: {batch.capacity}
@@ -2847,11 +2933,7 @@ export default function AdminPortal({
             {batch.description ? (
               <Text style={styles.detailText}>{batch.description}</Text>
             ) : null}
-            {panelActions(
-              true,
-              () => service.batches.delete(batch.id),
-              "batch",
-            )}
+            {panelActions()}
             <View style={styles.sectionDivider} />
             <Text style={styles.sectionTitle}>Enroll students</Text>
             {data.students.map((student) => {
@@ -2927,19 +3009,29 @@ export default function AdminPortal({
           <View style={styles.detailCard}>
             <Text style={styles.sectionTitle}>Course details</Text>
             <Text style={styles.detailText}>
-              {course.category || "Course"} · {course.duration || "Duration not set"}
+              {course.academicClass || "Class not set"} ·{" "}
+              {course.board || "Board not set"} · {course.medium || "Medium not set"}
             </Text>
             <Text style={styles.detailText}>
+              Stream / category: {course.category || "—"}
+            </Text>
+            <Text style={styles.detailText}>
+              Entrance preparation: {course.entrancePreparation || "Not set"}
+            </Text>
+            <Text style={styles.detailText}>
+              Subjects: {course.subjects?.join(", ") || "Not set"}
+            </Text>
+            <Text style={styles.detailText}>
+              Fee schedule: {formatCourseFeeSchedule(course)}
+            </Text>
+            <Text style={styles.detailText}>
+              Duration: {course.duration || "Not set"} ·{" "}
               Code: {course.code || "—"} · {course.sessionCount} sessions
             </Text>
             {course.description ? (
               <Text style={styles.detailText}>{course.description}</Text>
             ) : null}
-            {panelActions(
-              true,
-              () => service.courses.delete(course.id),
-              "course",
-            )}
+            {panelActions()}
             <View style={styles.sectionDivider} />
             <Text style={styles.sectionTitle}>Related batches</Text>
             {data.batches.filter(({ courseId }) => courseId === course.id).length
@@ -3069,11 +3161,7 @@ export default function AdminPortal({
             {exam.instructions ? (
               <Text style={styles.detailText}>{exam.instructions}</Text>
             ) : null}
-            {panelActions(
-              true,
-              () => service.exams.delete(exam.id),
-              "exam",
-            )}
+            {panelActions()}
           </View>
         );
       }
@@ -3098,18 +3186,7 @@ export default function AdminPortal({
             ) : (
               <Text style={styles.emptyText}>No exams use this type yet.</Text>
             )}
-            {panelActions(
-              true,
-              linkedExams.length === 0
-                ? () => service.examTypes.delete(examType.id)
-                : undefined,
-              "exam type",
-            )}
-            {linkedExams.length > 0 ? (
-              <Text style={styles.detailText}>
-                This type cannot be deleted while exams reference it.
-              </Text>
-            ) : null}
+            {panelActions()}
           </View>
         );
       }
@@ -3131,6 +3208,15 @@ export default function AdminPortal({
           guardianCount,
         )
       : [];
+  const formSelectedCourseId =
+    activeModule === "students"
+      ? draft.primaryCourseId ?? ""
+      : activeModule === "batches"
+        ? draft.courseId ?? ""
+        : "";
+  const formSelectedCourse = data?.courses.find(
+    ({ id }) => id === formSelectedCourseId,
+  );
   const recordCount = data
     ? activeModule === "inquiries"
       ? data.inquiries.length
@@ -4320,6 +4406,28 @@ export default function AdminPortal({
                       value={draft[field.key] ?? ""}
                     />
                   ))}
+                  {(activeModule === "students" || activeModule === "batches") &&
+                  formSelectedCourse ? (
+                    <View style={styles.detailCard}>
+                      <Text style={styles.fieldLabel}>Course fee schedule</Text>
+                      <Text style={styles.detailText}>
+                        {formatCourseFeeSchedule(formSelectedCourse)}
+                      </Text>
+                      {formSelectedCourse.subjects?.length ? (
+                        <Text style={styles.detailText}>
+                          Subjects: {formSelectedCourse.subjects.join(", ")}
+                        </Text>
+                      ) : null}
+                      {formSelectedCourse.duration ? (
+                        <Text style={styles.detailText}>
+                          Duration: {formSelectedCourse.duration}
+                        </Text>
+                      ) : null}
+                      <Text style={styles.detailText}>
+                        Informational only; no fee record is created.
+                      </Text>
+                    </View>
+                  ) : null}
                   {activeModule === "teachers" ? (
                     <Text style={styles.detailText}>
                       Teachers sign in with their email. Passwords require 12–128

@@ -89,7 +89,7 @@ export default function AdminResults() {
 
   const selectedExam = exams.find(({ id }) => id === selectedExamId);
   const courseName = (courseId: string) =>
-    courses.find(({ id }) => id === courseId)?.name ?? "Course";
+    courses.find(({ id }) => id === courseId)?.name ?? "Academic class";
   const batchName = (batchId: string | null) =>
     batches.find(({ id }) => id === batchId)?.name ?? "No Batch";
   const examName = (exam: ExamRecord) =>

@@ -70,6 +70,14 @@ test("Admin result drafts publish only to the matching Student without changing 
     { examId: exam.id, studentId: otherStudent.id },
     { examId: exam.id, studentId: enrollment.studentId },
   ]);
+  assert.throws(
+    () => service.students.delete(otherStudent.id),
+    /Remove related records before deleting this Student/,
+  );
+  assert.throws(
+    () => service.students.delete(enrollment.studentId),
+    /Remove related records before deleting this Student/,
+  );
   assert.equal(storage.getItem(ADMIN_DATA_STORAGE_KEY), existingAdminData);
   assert.throws(
     () => service.examResults.saveDraft({
@@ -114,5 +122,34 @@ test("result entry rejects marks over the Exam maximum and Students outside its 
       marksObtained: 10,
     }),
     /active Student enrolled/,
+  );
+});
+
+test("Batch deletion rejects Exams even when the Batch has no other relationships", () => {
+  const service = createAdminDataService(createMemoryStorage());
+  const course = service.courses.list()[0];
+  assert.ok(course);
+  const batch = service.batches.create({
+    name: "Delete Guard Test Batch",
+    courseId: course.id,
+    code: "DELETE-GUARD",
+    description: "",
+    startDate: "2026-12-01",
+    endDate: "2026-12-31",
+    capacity: 10,
+  });
+  const examType = service.examTypes.create({ name: "Delete Guard Test" });
+  service.exams.create({
+    examTypeId: examType.id,
+    batchId: batch.id,
+    courseId: course.id,
+    name: "Batch Delete Guard Test",
+    examDate: "2026-12-15",
+    totalMarks: 100,
+  });
+
+  assert.throws(
+    () => service.batches.delete(batch.id),
+    /Remove related assignments, enrollments, attendance sessions, and Exams/,
   );
 });

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import type { TeacherRecord } from "@coaching-erp/shared";
 
 import {
   buildTeacherDashboardSummary,
@@ -21,7 +22,6 @@ import {
   filterTeacherMyStudents,
   getTeacherTimetableDateKey,
   getTeacherTimetableDates,
-  loadTeacherProfileName,
   loadTeacherDemoWorkspace,
   saveTeacherAttendance,
   shiftTeacherTimetableDate,
@@ -34,6 +34,13 @@ import {
   type TeacherTimetableView,
 } from "../../lib/teacher-data";
 import type { TeacherModule } from "../../lib/teacher-modules";
+import { createBrowserAdminDataService } from "../../lib/admin-data";
+import {
+  getTeacherAttendanceForDate,
+  markTeacherSelfAttendance,
+  type TeacherAdminAttendance,
+  type TeacherWorkStatus,
+} from "../../lib/teacher-management";
 import { useActiveTeacherIdentity } from "./TeacherIdentityContext";
 import TeacherModuleIcon from "./TeacherModuleIcon";
 import styles from "./teacher.module.css";
@@ -75,6 +82,18 @@ function getTodayKey() {
   return getTeacherTimetableDateKey(new Date());
 }
 
+function getPreferredAttendanceSessionId(
+  sessions: Array<{ id: string; date: string }>,
+) {
+  const today = getTodayKey();
+  return (
+    sessions.find((session) => session.date === today)?.id ??
+    sessions.find((session) => session.date > today)?.id ??
+    sessions[sessions.length - 1]?.id ??
+    ""
+  );
+}
+
 function formatTimetableDay(value: string) {
   const date = new Date(`${value}T00:00:00`);
   return new Intl.DateTimeFormat("en", {
@@ -87,7 +106,7 @@ function formatTimetableDay(value: string) {
 export default function TeacherWorkspace({ module }: TeacherWorkspaceProps) {
   const { id: teacherId } = useActiveTeacherIdentity();
   const [workspace, setWorkspace] = useState<TeacherDemoWorkspace | null>(null);
-  const [profileName, setProfileName] = useState("");
+  const [teacherProfile, setTeacherProfile] = useState<TeacherRecord | null>(null);
   const [loadError, setLoadError] = useState("");
   const [loading, setLoading] = useState(module.access !== "blocked");
   const [refreshKey, setRefreshKey] = useState(0);
@@ -103,7 +122,7 @@ export default function TeacherWorkspace({ module }: TeacherWorkspaceProps) {
     setLoading(true);
     try {
       if (module.slug === "my-profile") {
-        setProfileName(loadTeacherProfileName(teacherId));
+        setTeacherProfile(createBrowserAdminDataService().teachers.get(teacherId));
         setWorkspace(null);
       } else {
         setWorkspace(loadTeacherDemoWorkspace(teacherId));
@@ -164,7 +183,7 @@ export default function TeacherWorkspace({ module }: TeacherWorkspaceProps) {
         ) : loadError ? (
           <div className={styles.errorPanel} role="alert">{loadError}</div>
         ) : (
-          <ProfilePage name={profileName} />
+          teacherProfile ? <ProfilePage teacher={teacherProfile} onSaved={setTeacherProfile} /> : <div className={styles.errorPanel}>Your teacher profile could not be loaded.</div>
         )
       ) : loading ? (
         <div className={styles.panel} role="status">Loading assigned demo data…</div>
@@ -176,6 +195,7 @@ export default function TeacherWorkspace({ module }: TeacherWorkspaceProps) {
         <ModuleContent
           key={module.slug}
           module={module}
+          teacherId={teacherId}
           workspace={workspace}
           onDataChanged={() => setRefreshKey((key) => key + 1)}
         />
@@ -186,16 +206,18 @@ export default function TeacherWorkspace({ module }: TeacherWorkspaceProps) {
 
 function ModuleContent({
   module,
+  teacherId,
   workspace,
   onDataChanged,
 }: {
   module: TeacherModule;
+  teacherId: string;
   workspace: TeacherDemoWorkspace;
   onDataChanged: () => void;
 }) {
   switch (module.slug) {
     case "dashboard":
-      return <Dashboard workspace={workspace} />;
+      return <Dashboard teacherId={teacherId} workspace={workspace} />;
     case "my-batches":
       return <BatchesPage workspace={workspace} />;
     case "my-students":
@@ -204,6 +226,8 @@ function ModuleContent({
       return <TimetablePage workspace={workspace} />;
     case "my-courses":
       return <CoursesPage workspace={workspace} />;
+    case "my-courses-materials":
+      return <CoursesMaterialsPage workspace={workspace} />;
     case "course-content":
       return <CourseContentPage workspace={workspace} />;
     case "attendance":
@@ -216,6 +240,8 @@ function ModuleContent({
       return <AssignmentsPage workspace={workspace} />;
     case "project-evaluation":
       return <ProjectEvaluationPage workspace={workspace} />;
+    case "doubt-management":
+      return <DoubtsMessagesPage />;
     case "tests-exams":
       return <ExamsPage workspace={workspace} />;
     default:
@@ -223,7 +249,134 @@ function ModuleContent({
   }
 }
 
-function Dashboard({ workspace }: { workspace: TeacherDemoWorkspace }) {
+function TeacherSelfAttendance({ teacherId }: { teacherId: string }) {
+  const [now, setNow] = useState(() => new Date());
+  const [attendance, setAttendance] = useState<TeacherAdminAttendance | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [message, setMessage] = useState("");
+  const today = getTeacherTimetableDateKey(now);
+
+  useEffect(() => {
+    const refreshDate = () => setNow(new Date());
+    window.addEventListener("focus", refreshDate);
+    const interval = window.setInterval(refreshDate, 60_000);
+    return () => {
+      window.removeEventListener("focus", refreshDate);
+      window.clearInterval(interval);
+    };
+  }, []);
+
+  useEffect(() => {
+    setLoading(true);
+    setLoadError("");
+    setError("");
+    setMessage("");
+    try {
+      setAttendance(getTeacherAttendanceForDate(teacherId, today));
+    } catch (loadError) {
+      setAttendance(null);
+      setLoadError(messageFromError(loadError));
+    } finally {
+      setLoading(false);
+    }
+  }, [teacherId, today]);
+
+  function recordAttendance(status: Extract<TeacherWorkStatus, "present" | "absent">) {
+    const markedAt = new Date();
+    setNow(markedAt);
+    setSaving(true);
+    setError("");
+    setMessage("");
+    try {
+      const result = markTeacherSelfAttendance(teacherId, status, markedAt);
+      setAttendance(result.attendance);
+      if (result.alreadyRecorded) {
+        setMessage("Attendance was already recorded today; the existing mark was kept.");
+      }
+    } catch (saveError) {
+      setError(messageFromError(saveError));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const todayLabel = new Intl.DateTimeFormat("en", {
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  }).format(now);
+  const statusLabel = attendance
+    ? attendance.status === "present"
+      ? "Present"
+      : attendance.status === "absent"
+        ? "Absent"
+        : "On leave"
+    : "";
+  const markedAt = attendance?.markedAt ? new Date(attendance.markedAt) : null;
+  const recordedTime = markedAt && Number.isFinite(markedAt.getTime())
+    ? new Intl.DateTimeFormat("en", { hour: "numeric", minute: "2-digit" }).format(markedAt)
+    : "";
+
+  return (
+    <section aria-label="Teacher attendance" className={styles.panel}>
+      <PanelHeader title="Teacher Attendance" subtitle={todayLabel} />
+      {loading ? (
+        <p className={styles.teacherAttendanceMessage}>Loading today's attendance...</p>
+      ) : loadError ? (
+        <p className={styles.teacherAttendanceError} role="alert">{loadError}</p>
+      ) : attendance ? (
+        <div className={styles.teacherAttendance}>
+          <div className={styles.teacherAttendanceStatus} data-status={attendance.status}>
+            <span>Today's status</span>
+            <strong>{statusLabel}</strong>
+          </div>
+          <p className={styles.teacherAttendanceMessage}>
+            {recordedTime ? `First marked at ${recordedTime}` : "Already recorded for today."}
+          </p>
+          <p className={styles.teacherAttendanceMessage}>This mark cannot be changed by you today.</p>
+        </div>
+      ) : (
+        <div className={styles.teacherAttendance}>
+          <p className={styles.teacherAttendanceMessage}>Mark your attendance for today. You can record it once.</p>
+          <div className={styles.teacherAttendanceActions}>
+            <button
+              className={styles.teacherAttendanceButton}
+              data-status="present"
+              disabled={saving}
+              onClick={() => recordAttendance("present")}
+              type="button"
+            >
+              Present
+            </button>
+            <button
+              className={styles.teacherAttendanceButton}
+              data-status="absent"
+              disabled={saving}
+              onClick={() => recordAttendance("absent")}
+              type="button"
+            >
+              Absent
+            </button>
+          </div>
+        </div>
+      )}
+      {message ? <p className={styles.teacherAttendanceMessage} role="status">{message}</p> : null}
+      {error ? <p className={styles.teacherAttendanceError} role="alert">{error}</p> : null}
+    </section>
+  );
+}
+
+function Dashboard({
+  workspace,
+  teacherId,
+}: {
+  workspace: TeacherDemoWorkspace;
+  teacherId: string;
+}) {
   const summary = buildTeacherDashboardSummary(workspace);
   const kpis = [
     {
@@ -231,7 +384,7 @@ function Dashboard({ workspace }: { workspace: TeacherDemoWorkspace }) {
       label: "Assigned courses",
       value: workspace.courses.length,
       detail: "Linked to your assigned batches",
-      href: "/teacher/my-courses",
+      href: "/teacher/my-courses-materials",
     },
     {
       icon: "students" as const,
@@ -244,9 +397,11 @@ function Dashboard({ workspace }: { workspace: TeacherDemoWorkspace }) {
       icon: "calendar" as const,
       label: "Today's classes",
       value: summary.todaySessions.length,
-      detail: summary.todaySessions[0]
-        ? `Next at ${formatTime(summary.todaySessions[0].startTime)}`
-        : "No sessions scheduled",
+      detail: summary.nextTodaySession
+        ? `Next at ${formatTime(summary.nextTodaySession.startTime)}`
+        : summary.todaySessions.length
+          ? "No later classes today"
+          : "No sessions scheduled",
       href: "/teacher/my-timetable",
     },
     {
@@ -279,6 +434,8 @@ function Dashboard({ workspace }: { workspace: TeacherDemoWorkspace }) {
       </div>
 
       <div className={styles.dashboardGrid}>
+        <TeacherSelfAttendance teacherId={teacherId} />
+
         <section className={styles.panel}>
           <PanelHeader title="Attendance overview" subtitle="Assigned-batch marks only" />
           <div className={styles.dashboardAttendance}>
@@ -702,38 +859,109 @@ function BatchesPage({ workspace }: { workspace: TeacherDemoWorkspace }) {
   );
 }
 
+function AttendanceMeter({
+  percentage,
+  present,
+  absent,
+}: {
+  percentage: number | null;
+  present: number;
+  absent: number;
+}) {
+  return (
+    <div className={styles.attendanceMeter}>
+      <div className={styles.attendanceMeterHeader}>
+        <strong>{percentage === null ? "—" : `${percentage}%`}</strong>
+      </div>
+      <div
+        aria-label={percentage === null ? "No attendance marks yet" : `${present} present, ${absent} absent`}
+        className={styles.attendanceCountSummary}
+      >
+        {percentage === null ? (
+          <span className={styles.attendanceNoMarks}>No marks yet</span>
+        ) : (
+          <>
+            <span className={styles.attendancePresentCount}><strong>{present}</strong> present</span>
+            <span className={styles.attendanceAbsentCount}><strong>{absent}</strong> absent</span>
+          </>
+        )}
+      </div>
+      <div
+        aria-label={percentage === null ? "Attendance not recorded" : `Attendance ${percentage}%`}
+        aria-valuemax={100}
+        aria-valuemin={0}
+        aria-valuenow={percentage ?? 0}
+        className={styles.attendanceMeterTrack}
+        role="meter"
+      >
+        <span style={{ width: `${percentage ?? 0}%` }} />
+      </div>
+    </div>
+  );
+}
+
 function StudentsPage({ workspace }: { workspace: TeacherDemoWorkspace }) {
   const [search, setSearch] = useState("");
   const [batchFilter, setBatchFilter] = useState("");
   const [courseFilter, setCourseFilter] = useState("");
-  const [selectedStudentId, setSelectedStudentId] = useState("");
+  const [selectedRosterKey, setSelectedRosterKey] = useState("");
   const [view, setView] = useState<"table" | "grid">("table");
-  const roster = filterTeacherMyStudents(workspace);
-  const filtered = filterTeacherMyStudents(workspace, {
+  const groupRoster = (entries: ReturnType<typeof filterTeacherMyStudents>) => {
+    const groups = new Map<string, typeof entries>();
+    for (const entry of entries) groups.set(entry.studentId, [...(groups.get(entry.studentId) ?? []), entry]);
+    return [...groups.values()].map((records) => ({
+      ...records[0],
+      batchIds: [...new Set(records.map(({ batchId }) => batchId))],
+      batchNames: [...new Set(records.map(({ batchName }) => batchName))],
+      courseNames: [...new Set(records.map(({ courseName }) => courseName))],
+    }));
+  };
+  const roster = groupRoster(filterTeacherMyStudents(workspace));
+  const filtered = groupRoster(filterTeacherMyStudents(workspace, {
     search,
     batchId: batchFilter,
     courseId: courseFilter,
-  });
-  const selectedStudent = filtered.find((student) => student.studentId === selectedStudentId);
+  }));
+  const uniqueStudentCount = roster.length;
+  const rosterKey = (student: (typeof roster)[number]) => student.studentId;
+  const selectedStudent = filtered.find((student) => rosterKey(student) === selectedRosterKey);
+  const hasActiveFilters = Boolean(search.trim() || batchFilter || courseFilter);
+  const attendanceFor = (studentId: string, batchIds: string[]) => {
+    const sessionsById = new Map(workspace.sessions.map((session) => [session.id, session]));
+    const records = workspace.attendance
+      .filter((record) => record.studentId === studentId && batchIds.includes(sessionsById.get(record.sessionId)?.batchId ?? ""))
+      .map((record) => ({ record, session: sessionsById.get(record.sessionId) }))
+      .sort((left, right) => (right.session?.date ?? "").localeCompare(left.session?.date ?? ""));
+    const present = records.filter(({ record }) => record.status === "present").length;
+    return { records, present, absent: records.length - present, percentage: records.length ? Math.round((present / records.length) * 100) : null };
+  };
   const clearFilters = () => {
     setSearch("");
     setBatchFilter("");
     setCourseFilter("");
-    setSelectedStudentId("");
+    setSelectedRosterKey("");
   };
 
   return (
     <div className={styles.page}>
       <div className={styles.studentSummary}>
-        <KpiCard icon="students" label="Assigned learners" value={roster.length} detail="Anonymized roster only" />
+        <KpiCard icon="students" label="Assigned learners" value={uniqueStudentCount} detail="Across your assigned batches" />
         <KpiCard icon="course" label="Linked courses" value={workspace.courses.length} detail="From assigned batches" />
         <KpiCard icon="calendar" label="Assigned batches" value={workspace.batches.length} detail="Current teaching scope" />
-        <KpiCard icon="attendance" label="Profile access" value="Safe" detail="Sensitive student details hidden" />
+        <KpiCard icon="attendance" label="Attendance marks" value={workspace.attendance.length} detail="Records in assigned batches" />
       </div>
-      <section className={styles.panel}>
-      <PanelHeader title="My Students" subtitle={`${filtered.length} of ${roster.length} anonymized assigned learners`} />
-      <div className={styles.filterBar}>
-        <SearchField label="Search anonymized roster" value={search} onChange={setSearch} placeholder="Search learner, course, or batch..." />
+      <section className={`${styles.panel} ${styles.studentRosterPanel}`}>
+      <PanelHeader title="My Students" subtitle={`${filtered.length} of ${roster.length} assigned students`} />
+      <div className={styles.studentFilters}>
+        <div className={styles.studentFiltersHeading}>
+          <div>
+            <strong>Find your students</strong>
+            <span>Search and filter the roster in your assigned batches.</span>
+          </div>
+          <span className={styles.studentScopeBadge}>{workspace.batches.length} assigned batches</span>
+        </div>
+      <div className={`${styles.filterBar} ${styles.studentFilterBar}`}>
+        <SearchField label="Search assigned students" value={search} onChange={setSearch} placeholder="Search learner, class, course, or batch..." />
         <label className={styles.selectLabel}>
           <span className={styles.srOnly}>Filter by assigned batch</span>
           <select onChange={(event) => setBatchFilter(event.currentTarget.value)} value={batchFilter}>
@@ -748,12 +976,16 @@ function StudentsPage({ workspace }: { workspace: TeacherDemoWorkspace }) {
             {workspace.courses.map((course) => <option key={course.id} value={course.id}>{course.name}</option>)}
           </select>
         </label>
-        <button className={styles.secondaryButton} onClick={clearFilters} type="button">
+        <button className={styles.secondaryButton} disabled={!hasActiveFilters} onClick={clearFilters} type="button">
           Clear filters
         </button>
       </div>
-      <div className={styles.recordsToolbar}>
-        <span>{filtered.length} assigned learner{filtered.length === 1 ? "" : "s"}</span>
+      </div>
+      <div className={styles.studentRosterToolbar}>
+        <div className={styles.studentRosterCount} aria-live="polite">
+          <strong>{filtered.length} student{filtered.length === 1 ? "" : "s"}</strong>
+          <span>{hasActiveFilters ? "matching your filters" : "in your assigned roster"}</span>
+        </div>
         <div aria-label="Student record layout" className={styles.viewControls}>
           <button
             aria-pressed={view === "table"}
@@ -776,66 +1008,114 @@ function StudentsPage({ workspace }: { workspace: TeacherDemoWorkspace }) {
       {filtered.length ? (
         view === "table" ? (
           <DataTable
-            columns={["Learner", "Course", "Batch"]}
+            columns={["Learner", "Class · board · medium", "Course", "Batch", "Attendance"]}
             emptyTitle="No learners in this scope"
-            emptyDetail="Only anonymized roster entries from assigned batches are displayed."
-            rows={filtered.map((student) => [
+            emptyDetail="Students appear here when they are enrolled in one of your assigned batches."
+            rows={filtered.map((student) => {
+              const key = rosterKey(student);
+              const attendance = attendanceFor(student.studentId, student.batchIds);
+              return [
               <button
-                aria-label={`View safe profile for ${student.label}`}
-                aria-pressed={selectedStudentId === student.studentId}
+                aria-label={`View academic and attendance details for ${student.label}`}
+                aria-pressed={selectedRosterKey === key}
                 className={styles.tableRowButton}
-                key="learner"
-                onClick={() => setSelectedStudentId(student.studentId)}
+                key={key}
+                onClick={() => setSelectedRosterKey(key)}
                 type="button"
               >
-                <strong>{student.label}</strong>
+                <span aria-hidden="true" className={styles.studentAvatar}>{student.label.split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase()}</span>
+                <span className={styles.studentIdentityCopy}>
+                  <strong>{student.label}</strong>
+                  {student.admissionNumber && <small>{student.admissionNumber}</small>}
+                </span>
               </button>,
-              student.courseName,
-              student.batchName,
-            ])}
+              [student.currentClass, student.educationBoard, student.medium].filter(Boolean).join(" · ") || "Academic details not added",
+              student.courseNames.join("; "),
+              student.batchNames.join("; "),
+              <AttendanceMeter absent={attendance.absent} present={attendance.present} percentage={attendance.percentage} />,
+            ];
+            })}
           />
         ) : (
           <div className={styles.studentGrid}>
-            {filtered.map((student) => (
-              <article className={styles.studentCard} key={student.studentId}>
+            {filtered.map((student) => {
+              const key = rosterKey(student);
+              const attendance = attendanceFor(student.studentId, student.batchIds);
+              return <article className={styles.studentCard} key={key}>
                 <button
-                  aria-label={`View safe profile for ${student.label}`}
-                  aria-pressed={selectedStudentId === student.studentId}
-                  className={selectedStudentId === student.studentId ? styles.studentCardSelected : styles.studentCardButton}
-                  onClick={() => setSelectedStudentId(student.studentId)}
+                  aria-label={`View academic and attendance details for ${student.label}`}
+                  aria-pressed={selectedRosterKey === key}
+                  className={selectedRosterKey === key ? styles.studentCardSelected : styles.studentCardButton}
+                  onClick={() => setSelectedRosterKey(key)}
                   type="button"
                 >
-                  <span className={styles.studentCardTitle}>{student.label}</span>
-                  <span>{student.courseName}</span>
-                  <small>{student.batchName}</small>
-                  <span className={styles.studentCardAction}>View safe profile</span>
+                  <span className={styles.studentCardIdentity}>
+                    <span aria-hidden="true" className={styles.studentAvatar}>{student.label.split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase()}</span>
+                    <span><strong className={styles.studentCardTitle}>{student.label}</strong>{student.admissionNumber && <small>{student.admissionNumber}</small>}</span>
+                  </span>
+                  <span className={styles.studentCardAcademic}>{[student.currentClass, student.educationBoard, student.medium].filter(Boolean).join(" · ") || "Class details not added"}</span>
+                  <span className={styles.studentCardMeta}><small>COURSE</small>{student.courseNames.join("; ")}</span>
+                  <span className={styles.studentCardMeta}><small>BATCH</small>{student.batchNames.join("; ")}</span>
+                  <AttendanceMeter absent={attendance.absent} present={attendance.present} percentage={attendance.percentage} />
+                  <span className={styles.studentCardAction}>Open student summary <span aria-hidden="true">→</span></span>
                 </button>
-              </article>
-            ))}
+              </article>;
+            })}
           </div>
         )
       ) : (
         <EmptyState
           title={roster.length ? "No learners match these filters" : "No learners in this scope"}
-          detail="Only anonymized roster entries from assigned batches are displayed."
+          detail="Try another search or choose a different assigned batch or course."
         />
       )}
       {selectedStudent && (
-        <section aria-label="Selected safe student profile" className={styles.selectedDetail}>
-          <PanelHeader title={selectedStudent.label} subtitle="Anonymized assigned-roster entry" />
-          <div className={styles.detailGrid}>
-            <DetailItem label="Course" value={selectedStudent.courseName} />
-            <DetailItem label="Assigned batch" value={selectedStudent.batchName} />
+        <section aria-label="Selected student academic summary" className={styles.selectedDetail}>
+          <div className={styles.studentProfileHero}>
+            <span aria-hidden="true" className={`${styles.studentAvatar} ${styles.studentProfileAvatar}`}>{selectedStudent.label.split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase()}</span>
+            <div>
+              <span className={styles.studentProfileEyebrow}>ASSIGNED STUDENT</span>
+              <h3>{selectedStudent.label}</h3>
+              <p>{selectedStudent.admissionNumber || "Admission number not provided"}</p>
+            </div>
+            <span className={styles.studentScopeBadge}>Read only</span>
           </div>
-          <p className={styles.panelFootnote}>
-            This safe profile includes assigned course and batch only. Student IDs, names, contact details, attendance status, fees, and account information are hidden.
-          </p>
+          {(() => {
+            const attendance = attendanceFor(selectedStudent.studentId, selectedStudent.batchIds);
+            return <>
+          <div className={styles.detailGrid}>
+            <DetailItem label="Class · board · medium" value={[selectedStudent.currentClass, selectedStudent.educationBoard, selectedStudent.medium].filter(Boolean).join(" · ") || "Not provided"} />
+            <DetailItem label="Course" value={selectedStudent.courseNames.join("; ")} />
+            <DetailItem label="Assigned batches" value={selectedStudent.batchNames.join("; ")} />
+            <DetailItem label="Attendance rate" value={attendance.percentage === null ? "No attendance recorded" : `${attendance.percentage}%`} />
+            <DetailItem label="Present sessions" value={String(attendance.present)} />
+            <DetailItem label="Absent sessions" value={String(attendance.absent)} />
+          </div>
+          <h3 className={styles.sectionHeading}>Recent attendance</h3>
+          <p className={styles.studentAttendanceNote}>Attendance percentage is calculated from marked sessions in the selected assigned batches.</p>
+          {attendance.records.length ? (
+            <DataTable
+              columns={["Date", "Session", "Status"]}
+              emptyTitle="No attendance history"
+              emptyDetail="Attendance records will appear after a session is marked."
+              rows={attendance.records.slice(0, 8).map(({ record, session }) => [
+                session ? formatDate(session.date) : "Session unavailable",
+                session?.topic || "Class session",
+                <span className={record.status === "present" ? styles.statusSuccess : styles.statusWarning} key={record.id}>{record.status === "present" ? "Present" : "Absent"}</span>,
+              ])}
+            />
+          ) : (
+            <p className={styles.panelFootnote}>Attendance has not been marked for this student in this batch yet.</p>
+          )}
           <div className={styles.detailActions}>
             <Link className={styles.secondaryButton} href="/teacher/my-batches">View assigned batches</Link>
-            <button className={styles.secondaryButton} onClick={() => setSelectedStudentId("")} type="button">
+            <Link className={styles.secondaryButton} href="/teacher/attendance">Open attendance</Link>
+            <button className={styles.secondaryButton} onClick={() => setSelectedRosterKey("")} type="button">
               Close profile
             </button>
           </div>
+            </>;
+          })()}
         </section>
       )}
       </section>
@@ -996,6 +1276,20 @@ function TimetablePage({ workspace }: { workspace: TeacherDemoWorkspace }) {
       )}
       <p className={styles.panelFootnote}>Only existing session dates and times are shown. No sessions can be created or edited here.</p>
     </section>
+  );
+}
+
+function CoursesMaterialsPage({ workspace }: { workspace: TeacherDemoWorkspace }) {
+  const [activeTab, setActiveTab] = useState<"courses" | "content" | "materials">("courses");
+  return (
+    <div className={styles.stack}>
+      <div aria-label="Courses and materials views" className={styles.moduleTabs} role="tablist">
+        <button aria-selected={activeTab === "courses"} className={activeTab === "courses" ? styles.moduleTabActive : styles.moduleTab} onClick={() => setActiveTab("courses")} role="tab" type="button">My Courses</button>
+        <button aria-selected={activeTab === "content"} className={activeTab === "content" ? styles.moduleTabActive : styles.moduleTab} onClick={() => setActiveTab("content")} role="tab" type="button">Syllabus &amp; Notes</button>
+        <button aria-selected={activeTab === "materials"} className={activeTab === "materials" ? styles.moduleTabActive : styles.moduleTab} onClick={() => setActiveTab("materials")} role="tab" type="button">Study Materials</button>
+      </div>
+      {activeTab === "courses" ? <CoursesPage workspace={workspace} /> : activeTab === "content" ? <CourseContentPage workspace={workspace} /> : <StudyMaterialsPage workspace={workspace} />}
+    </div>
   );
 }
 
@@ -1344,7 +1638,9 @@ function AttendancePage({
   onDataChanged: () => void;
 }) {
   const { id: teacherId } = useActiveTeacherIdentity();
-  const [sessionId, setSessionId] = useState(workspace.sessions[0]?.id ?? "");
+  const [sessionId, setSessionId] = useState(() =>
+    getPreferredAttendanceSessionId(filterTeacherAttendanceSessions(workspace)),
+  );
   const [courseFilter, setCourseFilter] = useState("");
   const [batchFilter, setBatchFilter] = useState("");
   const [monthFilter, setMonthFilter] = useState("");
@@ -1390,7 +1686,7 @@ function AttendancePage({
 
   useEffect(() => {
     if (!sessions.some((item) => item.id === sessionId)) {
-      setSessionId(sessions[0]?.id ?? "");
+      setSessionId(getPreferredAttendanceSessionId(sessions));
     }
   }, [sessionId, sessions]);
 
@@ -2620,33 +2916,93 @@ function NotificationsPage() {
   );
 }
 
-function ProfilePage({ name }: { name: string }) {
-  const initials = name.split(/\s+/).map((part) => part[0] ?? "").slice(0, 2).join("").toUpperCase();
+function DoubtsMessagesPage() {
+  return (
+    <div className={styles.stack}>
+      <div className={styles.studentSummary}>
+        <KpiCard icon="students" label="Open questions" value="0" detail="From your assigned batches" />
+        <KpiCard icon="calendar" label="Awaiting reply" value="0" detail="Questions needing your response" />
+        <KpiCard icon="course" label="Resolved" value="0" detail="Answered student questions" />
+      </div>
+      <section className={styles.panel}>
+        <PanelHeader title="Doubts & Messages" subtitle="Student questions from your assigned batches" />
+        <EmptyState title="No student questions yet" detail="Questions submitted for your assigned courses will appear here." />
+      </section>
+    </div>
+  );
+}
+
+function ProfilePage({ teacher, onSaved }: { teacher: TeacherRecord; onSaved: (teacher: TeacherRecord) => void }) {
+  const [isEditing, setIsEditing] = useState(false);
+  const [displayName, setDisplayName] = useState(teacher.displayName);
+  const [phone, setPhone] = useState(teacher.phone);
+  const [specialization, setSpecialization] = useState(teacher.specialization);
+  const [biography, setBiography] = useState(teacher.biography);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+  const initials = teacher.displayName.split(/\s+/).map((part) => part[0] ?? "").slice(0, 2).join("").toUpperCase();
+
+  function saveProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!displayName.trim()) {
+      setError("Enter your name.");
+      return;
+    }
+    try {
+      const updated = createBrowserAdminDataService().teachers.update(teacher.id, {
+        displayName: displayName.trim(),
+        phone: phone.trim(),
+        specialization: specialization.trim(),
+        biography: biography.trim(),
+      });
+      onSaved(updated);
+      setIsEditing(false);
+      setError("");
+      setSaved(true);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Profile could not be saved locally.");
+    }
+  }
+
   return (
     <div className={styles.stack}>
       <section className={styles.profileHero}>
         <span className={styles.profileLargeAvatar}>{initials}</span>
         <div>
           <span className={styles.tag}>Basic profile</span>
-          <h2>{name}</h2>
-          <p>Only your own display name is available under the current permission baseline.</p>
+          <h2>{teacher.displayName}</h2>
+          <p>Manage your contact details and teaching profile.</p>
         </div>
         <button
-          aria-describedby="profile-edit-note"
           className={styles.secondaryButton}
-          disabled
+          onClick={() => { setIsEditing((editing) => !editing); setError(""); setSaved(false); }}
+          type="button"
         >
-          Edit profile
+          {isEditing ? "Cancel editing" : "Edit profile"}
         </button>
       </section>
       <section className={styles.panel}>
-        <PanelHeader title="Profile information" subtitle="Read-only demo profile" />
-        <div className={styles.profileGrid}>
-          <ProfileField label="Display name" value={name} />
-        </div>
-        <p className={styles.panelFootnote} id="profile-edit-note">
-          Other personal and account fields, and profile editing, remain unavailable pending approval.
-        </p>
+        <PanelHeader title="Profile information" subtitle="Your changes are saved in this browser." />
+        {isEditing ? <form className={styles.profileEditForm} onSubmit={saveProfile}>
+          <label className={styles.formField}><span>Display name</span><input required maxLength={120} value={displayName} onChange={(event) => setDisplayName(event.target.value)} /></label>
+          <label className={styles.formField}><span>Email address</span><input readOnly value={teacher.email} /><small>Login email is managed by the administrator.</small></label>
+          <label className={styles.formField}><span>Phone number</span><input autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} /></label>
+          <label className={styles.formField}><span>Specialization</span><input value={specialization} onChange={(event) => setSpecialization(event.target.value)} /></label>
+          <label className={styles.formField}><span>About</span><textarea rows={4} maxLength={1000} value={biography} onChange={(event) => setBiography(event.target.value)} /></label>
+          {error && <p className={styles.errorPanel} role="alert">{error}</p>}
+          <div className={styles.profileFormActions}><button className={styles.primaryButton} type="submit">Save profile</button></div>
+        </form> : <>
+          {saved && <p className={styles.successPanel} role="status">Profile updated successfully.</p>}
+          <div className={styles.profileGrid}>
+            <ProfileField label="Display name" value={teacher.displayName} />
+            <ProfileField label="Email address" value={teacher.email} />
+            <ProfileField label="Phone number" value={teacher.phone || "Not provided"} />
+            <ProfileField label="Employee ID" value={teacher.employeeId || "Not assigned"} />
+            <ProfileField label="Employment type" value={teacher.employmentType || "Not set"} />
+            <ProfileField label="Specialization" value={teacher.specialization || "Not set"} />
+            <ProfileField label="About" value={teacher.biography || "Not provided"} />
+          </div>
+        </>}
       </section>
     </div>
   );

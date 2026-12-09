@@ -16,6 +16,8 @@ export interface WebPortalSession extends VerifiedPortalUser {
 }
 
 const LOCAL_ADMIN_DEMO_SESSION_KEY = "coaching-erp-local-admin-demo-session";
+const LOCAL_TEACHER_DEMO_SESSION_KEY = "coaching-erp-local-teacher-demo-session";
+const LOCAL_STUDENT_DEMO_SESSION_KEY = "coaching-erp-local-student-demo-session";
 
 function getLocalAdminDemoConfig():
   | { email: string; password: string }
@@ -43,16 +45,98 @@ function getLocalAdminDemoSession(): WebPortalSession | null {
   };
 }
 
+function getLocalStudentDemoConfig():
+  | { email: string; password: string }
+  | null {
+  if (process.env.NODE_ENV !== "development") return null;
+
+  const email = process.env.NEXT_PUBLIC_DEMO_STUDENT_EMAIL?.trim();
+  const password = process.env.NEXT_PUBLIC_DEMO_STUDENT_PASSWORD?.trim();
+  if (!email || !password) return null;
+
+  return { email, password };
+}
+
+function getLocalTeacherDemoConfig(): { email: string; password: string } | null {
+  if (process.env.NODE_ENV !== "development") return null;
+  const email = process.env.NEXT_PUBLIC_DEMO_TEACHER_EMAIL?.trim();
+  const password = process.env.NEXT_PUBLIC_DEMO_TEACHER_PASSWORD?.trim();
+  if (!email || !password) return null;
+  return { email, password };
+}
+
+function resolveLocalTeacherIdentity(email: string): WebPortalSession {
+  const service = createBrowserAdminDataService();
+  const matches = service.teachers.list().filter((teacher) =>
+    teacher.id === "22222222-2222-4222-8222-222222222221" ||
+    teacher.displayName.trim() === "Riya Teacher",
+  );
+  if (matches.length !== 1 || matches[0]?.accountState !== "active") {
+    throw new Error("The local demo Teacher profile is unavailable or inactive.");
+  }
+  return { id: matches[0].id, email, role: "teacher", teacherId: matches[0].id };
+}
+
+function getLocalTeacherDemoSession(): WebPortalSession | null {
+  if (typeof window === "undefined" || !getLocalTeacherDemoConfig()) return null;
+  if (window.sessionStorage.getItem(LOCAL_TEACHER_DEMO_SESSION_KEY) !== "active") return null;
+  const config = getLocalTeacherDemoConfig();
+  return config ? resolveLocalTeacherIdentity(config.email) : null;
+}
+
+async function getLocalStudentDemoSession(): Promise<WebPortalSession | null> {
+  if (typeof window === "undefined") return null;
+  if (!getLocalStudentDemoConfig()) return null;
+  if (window.sessionStorage.getItem(LOCAL_STUDENT_DEMO_SESSION_KEY) !== "active") {
+    return null;
+  }
+
+  const email = getLocalStudentDemoConfig()?.email;
+  if (!email) return null;
+
+  return resolveLocalIdentity({
+    id: "local-student-demo",
+    email,
+    role: "student",
+  });
+}
+
+async function signInLocalStudentDemo(
+  email: string,
+  password: string,
+): Promise<WebPortalSession | null> {
+  const config = getLocalStudentDemoConfig();
+  if (!config) return null;
+  if (email.trim().toLowerCase() !== config.email.toLowerCase()) return null;
+  if (password !== config.password) {
+    throw new Error("Invalid local Student demo credentials.");
+  }
+
+  window.sessionStorage.setItem(LOCAL_STUDENT_DEMO_SESSION_KEY, "active");
+  return resolveLocalIdentity({
+    id: "local-student-demo",
+    email: config.email,
+    role: "student",
+  });
+}
+
+async function signInLocalTeacherDemo(email: string, password: string): Promise<WebPortalSession | null> {
+  const config = getLocalTeacherDemoConfig();
+  if (!config || email.trim().toLowerCase() !== config.email.toLowerCase()) return null;
+  if (password !== config.password) throw new Error("Invalid local Teacher demo credentials.");
+  const session = resolveLocalTeacherIdentity(config.email);
+  window.sessionStorage.setItem(LOCAL_TEACHER_DEMO_SESSION_KEY, "active");
+  return session;
+}
+
 async function signInLocalAdminDemo(
   email: string,
   password: string,
 ): Promise<WebPortalSession | null> {
   const config = getLocalAdminDemoConfig();
   if (!config) return null;
-  if (
-    email.trim().toLowerCase() !== config.email.toLowerCase() ||
-    password !== config.password
-  ) {
+  if (email.trim().toLowerCase() !== config.email.toLowerCase()) return null;
+  if (password !== config.password) {
     throw new Error("Invalid local Admin demo credentials.");
   }
 
@@ -128,6 +212,10 @@ async function resolveLocalIdentity(
 export async function getCurrentPortalSession(): Promise<WebPortalSession | null> {
   const localDemoSession = getLocalAdminDemoSession();
   if (localDemoSession) return localDemoSession;
+  const localTeacherDemoSession = getLocalTeacherDemoSession();
+  if (localTeacherDemoSession) return localTeacherDemoSession;
+  const localStudentDemoSession = await getLocalStudentDemoSession();
+  if (localStudentDemoSession) return localStudentDemoSession;
 
   const user = await getCurrentVerifiedPortalUser(getSupabaseClient());
   return user ? resolveLocalIdentity(user) : null;
@@ -139,6 +227,10 @@ export async function signInPortalUser(
 ): Promise<WebPortalSession> {
   const localDemoSession = await signInLocalAdminDemo(email, password);
   if (localDemoSession) return localDemoSession;
+  const localTeacherDemoSession = await signInLocalTeacherDemo(email, password);
+  if (localTeacherDemoSession) return localTeacherDemoSession;
+  const localStudentDemoSession = await signInLocalStudentDemo(email, password);
+  if (localStudentDemoSession) return localStudentDemoSession;
 
   const user = await signInWithVerifiedPortalRole(
     getSupabaseClient(),
@@ -153,8 +245,16 @@ export async function signOutPortalUser(): Promise<void> {
     const isLocalAdminDemo = window.sessionStorage.getItem(
       LOCAL_ADMIN_DEMO_SESSION_KEY,
     ) === "active";
+    const isLocalStudentDemo = window.sessionStorage.getItem(
+      LOCAL_STUDENT_DEMO_SESSION_KEY,
+    ) === "active";
+    const isLocalTeacherDemo = window.sessionStorage.getItem(
+      LOCAL_TEACHER_DEMO_SESSION_KEY,
+    ) === "active";
     window.sessionStorage.removeItem(LOCAL_ADMIN_DEMO_SESSION_KEY);
-    if (isLocalAdminDemo) return;
+    window.sessionStorage.removeItem(LOCAL_TEACHER_DEMO_SESSION_KEY);
+    window.sessionStorage.removeItem(LOCAL_STUDENT_DEMO_SESSION_KEY);
+    if (isLocalAdminDemo || isLocalTeacherDemo || isLocalStudentDemo) return;
   }
 
   const { error } = await getSupabaseClient().auth.signOut();

@@ -1,5 +1,5 @@
-import AdminAttendance from "../../../components/admin/AdminAttendance";
+import AdminStudentAttendanceDashboard from "../../../components/admin/AdminStudentAttendanceDashboard";
 
 export default function AdminAttendancePage() {
-  return <AdminAttendance />;
+  return <AdminStudentAttendanceDashboard />;
 }

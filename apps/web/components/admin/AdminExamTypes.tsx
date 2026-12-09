@@ -19,8 +19,7 @@ type ExamTypeForm = Pick<
 type ExamTypeDialog =
   | { kind: "add" }
   | { kind: "edit"; examType: ExamTypeRecord }
-  | { kind: "details"; examType: ExamTypeRecord }
-  | { kind: "delete"; examType: ExamTypeRecord };
+  | { kind: "details"; examType: ExamTypeRecord };
 
 function getErrorMessage(error: unknown) {
   if (error instanceof AdminDataError || error instanceof Error) {
@@ -37,16 +36,12 @@ function formatDate(value: string) {
 
 function ExamTypeActions({
   examType,
-  canDelete,
   onDetails,
   onEdit,
-  onDelete,
 }: {
   examType: ExamTypeRecord;
-  canDelete: boolean;
   onDetails: (examType: ExamTypeRecord) => void;
   onEdit: (examType: ExamTypeRecord) => void;
-  onDelete: (examType: ExamTypeRecord) => void;
 }) {
   return (
     <div className={styles.rowActions}>
@@ -65,20 +60,6 @@ function ExamTypeActions({
         type="button"
       >
         Edit
-      </button>
-      <button
-        aria-label={`Delete ${examType.name}`}
-        className={styles.dangerTextButton}
-        disabled={!canDelete}
-        onClick={() => onDelete(examType)}
-        title={
-          canDelete
-            ? undefined
-            : "This Exam Type is used by Exams and cannot be deleted."
-        }
-        type="button"
-      >
-        Delete
       </button>
     </div>
   );
@@ -162,10 +143,8 @@ export default function AdminExamTypes() {
     })
     .sort((left, right) => left.name.localeCompare(right.name));
 
-  const canDeleteExamType = (examTypeId: string) =>
-    !exams.some((exam) => exam.examTypeId === examTypeId);
   const linkedExamTypes = examTypes.filter(
-    (examType) => !canDeleteExamType(examType.id),
+    (examType) => relatedExams(examType.id).length > 0,
   ).length;
   const detailsExams =
     dialog?.kind === "details" ? relatedExams(dialog.examType.id) : [];
@@ -226,22 +205,6 @@ export default function AdminExamTypes() {
         service.examTypes.update(dialog.examType.id, input);
         setSuccessMessage("Exam Type updated.");
       }
-      reloadData();
-      setDialog(null);
-    } catch (error) {
-      setDialogError(getErrorMessage(error));
-    } finally {
-      setIsSaving(false);
-    }
-  }
-
-  function handleDelete() {
-    if (dialog?.kind !== "delete") return;
-    setIsSaving(true);
-    setDialogError("");
-    try {
-      createBrowserAdminDataService().examTypes.delete(dialog.examType.id);
-      setSuccessMessage("Exam Type deleted.");
       reloadData();
       setDialog(null);
     } catch (error) {
@@ -387,11 +350,7 @@ export default function AdminExamTypes() {
                         </td>
                         <td>
                           <ExamTypeActions
-                            canDelete={canDeleteExamType(examType.id)}
                             examType={examType}
-                            onDelete={(record) =>
-                              openDialog({ kind: "delete", examType: record })
-                            }
                             onDetails={(record) =>
                               openDialog({ kind: "details", examType: record })
                             }
@@ -429,11 +388,7 @@ export default function AdminExamTypes() {
                       Exams: {linkedExams.length}
                     </span>
                     <ExamTypeActions
-                      canDelete={canDeleteExamType(examType.id)}
                       examType={examType}
-                      onDelete={(record) =>
-                        openDialog({ kind: "delete", examType: record })
-                      }
                       onDetails={(record) =>
                         openDialog({ kind: "details", examType: record })
                       }
@@ -477,9 +432,7 @@ export default function AdminExamTypes() {
                     ? "Add Exam Type"
                     : dialog.kind === "edit"
                       ? "Edit Exam Type"
-                      : dialog.kind === "details"
-                        ? "Exam Type details"
-                        : "Delete Exam Type"}
+                      : "Exam Type details"}
                 </h2>
               </div>
               <button
@@ -640,46 +593,9 @@ export default function AdminExamTypes() {
                     </ul>
                   )}
                 </section>
-                {detailsExams.length > 0 && (
-                  <p className={styles.note}>
-                    This type cannot be deleted while Exams reference it.
-                  </p>
-                )}
               </div>
             )}
 
-            {dialog.kind === "delete" && (
-              <div className={styles.confirmContent}>
-                <p>
-                  Delete the Exam Type &quot;{dialog.examType.name}&quot;?
-                </p>
-                {dialogError && (
-                  <p className={styles.dialogError} role="alert">
-                    {dialogError}
-                  </p>
-                )}
-                <div className={styles.dialogActions}>
-                  <button
-                    className={styles.secondaryButton}
-                    disabled={isSaving}
-                    onClick={closeDialog}
-                    type="button"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    className={styles.dangerButton}
-                    disabled={
-                      isSaving || !canDeleteExamType(dialog.examType.id)
-                    }
-                    onClick={handleDelete}
-                    type="button"
-                  >
-                    {isSaving ? "Working…" : "Delete Exam Type"}
-                  </button>
-                </div>
-              </div>
-            )}
           </div>
         )}
       </dialog>

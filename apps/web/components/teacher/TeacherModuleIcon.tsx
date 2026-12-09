@@ -39,6 +39,7 @@ export default function TeacherModuleIcon({ slug }: { slug: string }) {
       );
       break;
     case "my-courses":
+    case "my-courses-materials":
       shape = (
         <>
           <path d="m2.5 9 9.5-5 9.5 5-9.5 5-9.5-5Z" />

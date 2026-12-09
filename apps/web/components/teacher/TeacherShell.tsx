@@ -288,14 +288,6 @@ export default function TeacherShell({ children }: { children: ReactNode }) {
                 </div>
               )}
             </div>
-            <Link
-              aria-label="Notifications"
-              className={styles.iconButton}
-              href="/teacher/notifications"
-              title="Notifications"
-            >
-              <BellIcon />
-            </Link>
             <button
               aria-label="Sign out"
               className={styles.identitySwitch}
@@ -355,14 +347,6 @@ function SearchIcon() {
     <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
       <circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" strokeWidth="1.7" />
       <path d="m16 16 4.2 4.2" stroke="currentColor" strokeLinecap="round" strokeWidth="1.7" />
-    </svg>
-  );
-}
-
-function BellIcon() {
-  return (
-    <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
-      <path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.6" />
     </svg>
   );
 }
