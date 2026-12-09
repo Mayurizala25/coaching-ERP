@@ -81,12 +81,6 @@ export const TEACHER_MODULES: TeacherModule[] = [
     accessNote: "Submitted evidence, scores, and rubrics are withheld.",
   },
   {
-    slug: "tests-exams",
-    label: "Tests & Exams",
-    description: "Scheduled exam metadata for your assigned batches.",
-    access: "allowed",
-  },
-  {
     slug: "fees-receipts",
     label: "Fees & Receipts",
     description: "Student fee and payment data are restricted.",

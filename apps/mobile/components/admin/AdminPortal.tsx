@@ -211,9 +211,7 @@ const modules: Array<{ id: ModuleId; label: string; icon: AdminIconName }> = [
   { id: "batches", label: "Batches", icon: "albums-outline" },
   { id: "courses", label: "Courses", icon: "library-outline" },
   { id: "attendance", label: "Attendance", icon: "calendar-outline" },
-  { id: "exams", label: "Exams", icon: "document-text-outline" },
   { id: "results", label: "Results", icon: "bar-chart-outline" },
-  { id: "examTypes", label: "Exam Types", icon: "pricetag-outline" },
 ];
 
 const inquiryStatuses: InquiryStatus[] = [

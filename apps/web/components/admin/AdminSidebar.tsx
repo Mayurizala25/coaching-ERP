@@ -39,9 +39,7 @@ const navigationGroups: Array<{
         href: "/admin/attendance",
         icon: "academic",
       },
-      { label: "Exams", href: "/admin/exams", icon: "exams" },
       { label: "Results", href: "/admin/results", icon: "results" },
-      { label: "Exam Types", href: "/admin/exam-types", icon: "examTypes" },
     ],
   },
   {
