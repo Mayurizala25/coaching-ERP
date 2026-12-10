@@ -136,7 +136,7 @@ export default function StudentMyTimetablePage() {
             session.studentId,
             storage,
             new Date(),
-            false,
+            true,
           ),
         );
       } catch (caught) {
@@ -471,7 +471,10 @@ export default function StudentMyTimetablePage() {
                                   {formatTime(classItem.endTime)}
                                 </span>
                                 <strong>{classItem.subject}</strong>
-                                <span>{classItem.batchName}</span>
+                                <span>
+                                  {classItem.batchName}
+                                  {classItem.isDemo ? " · Sample schedule" : ""}
+                                </span>
                                 <span
                                   className={styles.timetableStatus}
                                   data-status={classItem.status}

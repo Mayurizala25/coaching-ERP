@@ -91,14 +91,19 @@ bundled but not interacted with on a device/emulator.
 | Tests & Exams `/student/tests-exams` | PASS read-only route check | Previously loaded in the authorized Student demo session. |
 | My Results `/student/my-results` | PASS read-only route check | Previously loaded in the authorized Student demo session. |
 | Fees & Receipts `/student/fees-receipts` | PASS read-only route check | Previously loaded in the authorized Student demo session. |
-| Notifications `/student/notifications` | PASS read-only route check | Previously loaded in the authorized Student demo session. |
+| Notifications | PASS via dashboard bell | Standalone `/student/notifications` route was removed in the 2026-12-10 Student navigation audit as a duplicate of the published-result notification popover. |
 | My Profile `/student/my-profile` | PASS read-only route check | Previously loaded in the authorized Student demo session. |
 | Website navigation/responsiveness | PASS, limited scope | 13 Student routes loaded, 12 sidebar links navigated, and 39 tested viewport combinations had no horizontal overflow. Admin/Teacher routes redirected to the Student dashboard. |
 | Fresh login/logout and Student write actions | BLOCKED | No credential was provided for a new authentication cycle; no write permission or disposable Student fixture was approved. |
 | Expo Student screens | BLOCKED | No device/emulator interaction was performed. |
 
 The Student results above are carried forward from the prior authorized
-read-only session; they are not a fresh login test in this continuation.
+read-only session; they are not a fresh login test in this continuation. The
+Student navigation inventory has since been simplified: the redundant
+Upcoming classes sidebar shortcut was removed (the dashboard section and
+timetable remain), and the duplicate Notifications page was removed while
+preserving the header bell and notification data. Tests & Exams is now listed
+directly in Website and Expo navigation.
 
 ## Step 3 Fresh Student Login/Logout — 2026-12-08 11:32 +05:30
 

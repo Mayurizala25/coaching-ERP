@@ -22,7 +22,6 @@ export type StudentPortalPage =
   | "notes"
   | "results"
   | "fees"
-  | "notifications"
   | "profile";
 
 type StudentIconName = React.ComponentProps<typeof Ionicons>["name"];
@@ -39,10 +38,10 @@ const navigationItems: {
   { page: "timetable", label: "My Timetable", icon: "calendar-outline" },
   { page: "assignments", label: "Assignments", icon: "document-text-outline" },
   { page: "liveClasses", label: "Live Classes", icon: "videocam-outline" },
+  { page: "tests", label: "Tests & Exams", icon: "clipboard-outline" },
   { page: "notes", label: "Notes & Downloads", icon: "download-outline" },
   { page: "results", label: "Test Results", icon: "document-text-outline" },
   { page: "fees", label: "Fees & Receipts", icon: "wallet-outline" },
-  { page: "notifications", label: "Notifications", icon: "notifications-outline" },
   { page: "profile", label: "My Profile", icon: "person-outline" },
 ];
 

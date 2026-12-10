@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   buildStudentDashboardData,
@@ -16,7 +16,9 @@ import {
 } from "../../../lib/portal-auth";
 import { getStudentNavigation } from "../../../lib/student-navigation";
 import StudentNavigationIcon from "../../../components/student/StudentNavigationIcon";
+import StudentAssignmentDemo from "../../../components/student/StudentAssignmentDemo";
 import styles from "../dashboard/student-foundation.module.css";
+import type { StudentAssignmentScope } from "../../../lib/teacher-assignments";
 
 const navigation = getStudentNavigation();
 
@@ -125,6 +127,16 @@ export default function StudentAssignmentsPage() {
   const selectedAssignment =
     filteredAssignments.find(({ id }) => id === selectedAssignmentId) ??
     filteredAssignments[0];
+  const studentDemoScope = useMemo<StudentAssignmentScope>(() => ({
+    courses: dashboard?.courses.map(({ course }) => ({
+      id: course.id,
+      name: course.name,
+      subjects: course.subjects,
+    })) ?? [],
+    batches: dashboard?.courses.flatMap(({ course, batches }) =>
+      batches.map((batch) => ({ id: batch.id, name: batch.name, courseId: course.id })),
+    ) ?? [],
+  }), [dashboard]);
 
   function clearFilters() {
     setSearch("");
@@ -260,8 +272,7 @@ export default function StudentAssignmentsPage() {
                   <p className={styles.eyebrow}>YOUR ASSIGNMENTS</p>
                   <h1>Assignments</h1>
                   <p className={styles.pageDescription}>
-                    Review assignment details recorded for your enrolled courses.
-                    Submission and grading actions are not available here.
+                    View class work, download instructions, and submit completed files for your enrolled batches.
                   </p>
                 </div>
                 <Link className={styles.courseDashboardLink} href="/student/dashboard">
@@ -269,6 +280,15 @@ export default function StudentAssignmentsPage() {
                 </Link>
               </div>
 
+              <StudentAssignmentDemo
+                admissionNumber={dashboard.student.admissionNumber}
+                scope={studentDemoScope}
+                studentId={dashboard.student.id}
+                studentName={dashboard.student.displayName}
+              />
+
+              <details className={styles.legacyAssignmentDetails}>
+                <summary>Older recorded assignment history</summary>
               <section aria-label="Assignment summary" className={styles.courseSummary}>
                 <div>
                   <p className={styles.sectionEyebrow}>ASSIGNMENT RECORDS</p>
@@ -454,6 +474,7 @@ export default function StudentAssignmentsPage() {
               <footer className={styles.footer}>
                 Assignment data is read-only and scoped to your Student enrollments.
               </footer>
+              </details>
             </>
           ) : error ? (
             <section aria-labelledby="assignments-error-title" className={styles.statusCard}>

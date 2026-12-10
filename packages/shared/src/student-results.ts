@@ -71,8 +71,14 @@ export function buildStudentResults(
           const course = dashboard.courses.find(
             ({ course: item }) => item.name === "Mathematics",
           );
+          const teacherBatchIds = new Set(
+            service.teacherBatchAssignments.list().map(({ batchId }) => batchId),
+          );
           const batch = course?.batches.find(
-            ({ code }) => code === DEMO_STUDENT_BATCH_CODE,
+            ({ id, code }) =>
+              !teacherBatchIds.has(id) &&
+              (code === DEMO_STUDENT_BATCH_CODE ||
+                code.startsWith(`${DEMO_STUDENT_BATCH_CODE}-`)),
           );
           if (!course || !batch) return [];
           return DEMO_RESULTS.map((result) => {

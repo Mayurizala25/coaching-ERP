@@ -217,7 +217,7 @@ export default function StudentPortalDashboard({
     setIsNotesOpen(page === "notes");
     setIsResultsOpen(page === "results");
     setIsFeesOpen(page === "fees");
-    setIsNotificationsOpen(page === "notifications");
+    setIsNotificationsOpen(false);
   }
 
   if (isCoursesOpen) {

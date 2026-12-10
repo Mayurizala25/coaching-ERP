@@ -75,8 +75,35 @@ and their workflows are OPEN.
 | My Projects | `/student/my-projects` | OPEN — not implemented |
 | Certificates | `/student/certificates` | OPEN — not implemented |
 | Announcements | `/student/announcements` | OPEN — not implemented |
-| Notifications | `/student/notifications` | OPEN — not implemented |
+| Notifications | Dashboard/header bell popover | Standalone Notification Center removed in the 2026-12-10 navigation audit because it duplicated the same published-result notices available from the bell; the bell and its result-notice behavior remain |
 | My Profile | `/student/my-profile` | Read-only Website + Expo view implemented under D0-26; editing is blocked pending an approved editable-field allowlist |
+
+## Student portal navigation audit — 2026-12-10
+
+Compared the Student destinations with current Admin and Teacher workflows.
+Students retain Dashboard, Courses, Batches, Timetable, Attendance,
+Assignments, Live Classes, Tests & Exams, Test Results, Notes & Downloads,
+Fees & Receipts, Announcements, Notifications, and My Profile. Courses and
+Batches remain separate because course learning content and batch enrollment
+details serve different tasks. Tests & Exams and Test Results remain separate
+because scheduled assessment metadata and published marks are different
+records.
+
+- Removed the standalone Upcoming classes navigation destination. It was a
+  dashboard anchor already covered by the dedicated timetable page; the
+  dashboard section remains available.
+- Removed the standalone Notifications page. It repeated the published-result
+  notices already available from the dashboard/header notification control.
+  The control remains available on Website and Expo; no notification or result
+  data was deleted.
+- Added the existing Tests & Exams page to Website and Expo Student navigation
+  so the implemented exam workflow is reachable.
+- Kept the Announcements dashboard anchor because it is the only Student
+  announcement surface; it is not a duplicate standalone route.
+
+This audit changed route and navigation presentation only. It did not modify
+Student records, enrollments, stored announcements, notifications, fees,
+attendance, assignments, or exam results.
 
 ## Phase 3 Step 2 — Student Batches, Timetable & Tests (D0-37)
 

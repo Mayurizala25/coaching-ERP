@@ -6,7 +6,9 @@ import { useRouter } from "next/navigation";
 import {
   buildStudentDashboardData,
   filterStudentCourses,
+  buildStudentResources,
   type StudentDashboardData,
+  type StudentResource,
 } from "@coaching-erp/shared";
 
 import { createBrowserAdminDataService } from "../../../lib/admin-data";
@@ -107,6 +109,14 @@ export default function StudentMyCoursesPage() {
   const selectedBatch =
     selectedCourse?.batches.find((batch) => batch.id === selectedBatchId) ??
     selectedCourse?.batches[0];
+  const selectedResources =
+    dashboard && selectedCourse && selectedBatch
+      ? buildStudentResources(
+          dashboard.student,
+          selectedCourse.course,
+          selectedBatch,
+        )
+      : [];
   const enrolledBatchCount =
     dashboard?.courses.reduce((total, item) => total + item.batches.length, 0) ?? 0;
 
@@ -445,11 +455,29 @@ export default function StudentMyCoursesPage() {
                           </button>
                         ))}
                       </div>
-                      <EmptyState>
-                        {contentTab === "modules"
-                          ? "Course modules and lessons are not available in the Student learning records yet."
-                          : "No Student-accessible learning resources are present for this course and batch in the local records."}
-                      </EmptyState>
+                      {contentTab === "modules" ? (
+                        <EmptyState>
+                          Course modules and lessons are not available in the Student learning records yet.
+                        </EmptyState>
+                      ) : selectedResources.length ? (
+                        <div className={styles.resourceList}>
+                          {selectedResources.map((resource) => (
+                            <CourseResourceCard key={resource.id} resource={resource} />
+                          ))}
+                        </div>
+                      ) : (
+                        <EmptyState>
+                          No Student-accessible learning resources are present for this course and batch in the local records.
+                        </EmptyState>
+                      )}
+                      {contentTab === "resources" && selectedResources.length > 0 ? (
+                        <Link
+                          className={styles.courseDashboardLink}
+                          href="/student/study-materials"
+                        >
+                          View all notes and downloads
+                        </Link>
+                      ) : null}
                       <p className={styles.courseProgressNote}>
                         Course progress is not shown because lesson completion data is not available.
                       </p>
@@ -491,6 +519,35 @@ function CourseFact({ label, value }: { label: string; value: string }) {
       <span>{label}</span>
       <strong>{value}</strong>
     </div>
+  );
+}
+
+function CourseResourceCard({ resource }: { resource: StudentResource }) {
+  return (
+    <article className={styles.resourceCard}>
+      <div className={styles.resourceCardMain}>
+        <span aria-hidden="true" className={styles.resourceMark}>PDF</span>
+        <div className={styles.resourceCopy}>
+          <strong>{resource.name}</strong>
+          <span>
+            {resource.subject} / {resource.chapter} / {resource.topic}
+          </span>
+          <small>
+            {resource.type} · {resource.size}
+            {resource.isDemo ? " · Demo resource" : ""}
+          </small>
+        </div>
+      </div>
+      <div className={styles.resourceActions}>
+        <a
+          className={styles.resourceDownloadButton}
+          download
+          href={resource.webPath}
+        >
+          Download
+        </a>
+      </div>
+    </article>
   );
 }
 

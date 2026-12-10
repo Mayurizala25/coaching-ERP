@@ -246,7 +246,7 @@ export interface TeacherDemoWorkspace {
   teacherId: string;
   teacherName: string;
   batches: TeacherBatchView[];
-  courses: Pick<CourseRecord, "id" | "name" | "code" | "category" | "duration">[];
+  courses: Pick<CourseRecord, "id" | "name" | "code" | "category" | "duration" | "subjects">[];
   courseContentModules: TeacherCourseContentModule[];
   studyMaterials: TeacherStudyMaterialMetadata[];
   roster: TeacherRosterEntry[];
@@ -1237,12 +1237,13 @@ function getTeacherScope(service: AdminDataService, teacherId: string) {
     teacherName: teacher.displayName,
     assignedBatchIds,
     batches: batchesView,
-    courses: courses.map(({ id, name, code, category, duration }) => ({
+    courses: courses.map(({ id, name, code, category, duration, subjects }) => ({
       id,
       name,
       code,
       category,
       duration,
+      subjects: subjects ?? [],
     })),
     courseContentModules,
     studyMaterials,
