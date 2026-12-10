@@ -126,6 +126,7 @@ type ThemePalette = {
   surface: string;
   surfaceMuted: string;
   surfaceAccent: string;
+  surfaceActive: string;
   text: string;
   textStrong: string;
   textSecondary: string;
@@ -150,7 +151,8 @@ const palettes: Record<AdminTheme, ThemePalette> = {
     sidebar: "#111a2b",
     surface: "#1e293b",
     surfaceMuted: "#172235",
-    surfaceAccent: "#303650",
+    surfaceAccent: "#273449",
+    surfaceActive: "#303650",
     text: "#e2e8f0",
     textStrong: "#f8fafc",
     textSecondary: "#cbd5e1",
@@ -172,23 +174,24 @@ const palettes: Record<AdminTheme, ThemePalette> = {
     background: "#f3f6fb",
     sidebar: "#ffffff",
     surface: "#ffffff",
-    surfaceMuted: "#f8fafc",
+    surfaceMuted: "#f1f5f9",
     surfaceAccent: "#eef2ff",
-    text: "#334155",
-    textStrong: "#172033",
-    textSecondary: "#475467",
-    textMuted: "#667085",
-    border: "#e5eaf1",
-    borderStrong: "#d0d5dd",
+    surfaceActive: "#e2e8f0",
+    text: "#111827",
+    textStrong: "#1f2937",
+    textSecondary: "#334155",
+    textMuted: "#475569",
+    border: "#d7deea",
+    borderStrong: "#cbd5e1",
     primary: "#4f46e5",
     primaryText: "#ffffff",
-    primarySoft: "#eef2ff",
-    dangerBackground: "#fef3f2",
-    dangerText: "#b42318",
-    successBackground: "#ecfdf3",
-    successText: "#027a48",
-    warningBackground: "#fffaeb",
-    warningText: "#b54708",
+    primarySoft: "#e0e7ff",
+    dangerBackground: "#fee2e2",
+    dangerText: "#b91c1c",
+    successBackground: "#dcfce7",
+    successText: "#166534",
+    warningBackground: "#fef3c7",
+    warningText: "#92400e",
     overlay: "rgba(15, 23, 42, 0.48)",
   },
 };
@@ -210,9 +213,11 @@ const modules: Array<{ id: ModuleId; label: string; icon: AdminIconName }> = [
   { id: "students", label: "Students", icon: "people-outline" },
   { id: "teachers", label: "Teachers", icon: "person-outline" },
   { id: "batches", label: "Batches", icon: "albums-outline" },
-  { id: "courses", label: "Courses", icon: "library-outline" },
-  { id: "attendance", label: "Attendance", icon: "calendar-outline" },
+  { id: "courses", label: "Academic Classes", icon: "book-outline" },
+  { id: "attendance", label: "Student Attendance", icon: "calendar-outline" },
+  { id: "exams", label: "Exams", icon: "document-text-outline" },
   { id: "results", label: "Results", icon: "bar-chart-outline" },
+  { id: "examTypes", label: "Exam Types", icon: "list-outline" },
 ];
 
 const inquiryStatuses: InquiryStatus[] = [
@@ -241,8 +246,8 @@ const quickActions: Array<{
     create: true,
   },
   {
-    label: "Mark Attendance",
-    description: "Choose a session to mark",
+    label: "Review Attendance",
+    description: "View monthly student records",
     module: "attendance",
     create: false,
   },
@@ -2714,6 +2719,7 @@ export default function AdminPortal({
             {student.photoDataUrl ? (
               <Image
                 accessibilityLabel={`${student.displayName} profile photo`}
+                resizeMode="cover"
                 source={{ uri: student.photoDataUrl }}
                 style={styles.profilePhotoDetail}
               />
@@ -2850,6 +2856,7 @@ export default function AdminPortal({
             {teacher.photoDataUrl ? (
               <Image
                 accessibilityLabel={`${teacher.displayName} profile photo`}
+                resizeMode="cover"
                 source={{ uri: teacher.photoDataUrl }}
                 style={styles.profilePhotoDetail}
               />
@@ -3265,7 +3272,7 @@ export default function AdminPortal({
     students: "Student",
     teachers: "Teacher",
     batches: "Batch",
-    courses: "Course",
+    courses: "Academic Class",
     attendance: "Attendance session",
     exams: "Exam",
     examTypes: "Exam Type",
@@ -3277,7 +3284,7 @@ export default function AdminPortal({
     students: "Manage student profiles, enrollments, and fees.",
     teachers: "Manage teacher profiles and their assigned batches.",
     batches: "Organize courses, teacher assignments, and enrolled students.",
-    courses: "Manage the courses offered by your institute.",
+    courses: "Manage the academic classes offered by your institute.",
     attendance: "Track attendance sessions and student participation.",
     exams: "Manage exams and schedules.",
     results: "Enter draft marks and publish results to eligible Students.",
@@ -3386,8 +3393,14 @@ export default function AdminPortal({
             <Ionicons color={palette.textSecondary} name="menu-outline" size={21} />
           </Pressable>
           <View style={styles.searchWrap}>
+            <Ionicons
+              color={palette.textMuted}
+              name="search-outline"
+              size={17}
+              style={styles.searchIcon}
+            />
             <TextInput
-              accessibilityLabel="Search students, batches, and courses"
+              accessibilityLabel="Search students, batches, and academic classes"
               onBlur={() => {
                 if (!globalSearch.trim()) setGlobalSearchOpen(false);
               }}
@@ -3402,7 +3415,7 @@ export default function AdminPortal({
                 navigate(result.module);
                 setSelectedId(result.id);
               }}
-              placeholder="Search..."
+              placeholder="Search students, batches, academic classes..."
               placeholderTextColor={palette.textMuted}
               returnKeyType="search"
               style={styles.searchInput}
@@ -3474,14 +3487,14 @@ export default function AdminPortal({
           contentContainerStyle={styles.pageContent}
           keyboardShouldPersistTaps="handled"
         >
+        {activeModule !== "dashboard" ? (
           <View style={styles.pageHeading}>
             <View>
               <Text style={styles.eyebrow}>ADMINISTRATION</Text>
               <Text style={styles.pageTitle}>{title}</Text>
               <Text style={styles.headerSubtitle}>{descriptions[activeModule]}</Text>
             </View>
-            {activeModule !== "dashboard" &&
-              activeModule !== "attendance" &&
+            {activeModule !== "attendance" &&
               activeModule !== "results" &&
               (activeModule !== "students" || !feeMode) && (
                 <ActionButton
@@ -3503,6 +3516,7 @@ export default function AdminPortal({
               />
             )}
           </View>
+        ) : null}
 
           {(portal.error || error) && (
             <View
@@ -3570,7 +3584,8 @@ export default function AdminPortal({
             <View>
               <View style={styles.welcomeCard}>
                 <Text style={styles.welcomeTitle}>
-                  {getGreeting()}, Admin!
+                  {getGreeting()}, <Text style={{ color: palette.primary }}>Admin!</Text>{" "}
+                  <Text>👋</Text>
                 </Text>
                 <Text style={styles.welcomeText}>
                   Here's what's happening with your tuition center today.
@@ -3582,35 +3597,90 @@ export default function AdminPortal({
                     label: "Total Students",
                     value: String(data.students.length),
                     note: `${data.students.filter(({ accountState }) => accountState === "active").length} active`,
+                    icon: "people-outline" as const,
                   },
                   {
                     label: "Active Batches",
                     value: String(activeBatches.length),
                     note: `${batchesStartingThisWeek} starting this week`,
+                    icon: "calendar-outline" as const,
                   },
                   {
-                    label: "Courses",
+                    label: "Academic classes",
                     value: String(data.courses.length),
-                    note: "Total courses",
+                    note: "Class offerings",
+                    icon: "book-outline" as const,
                   },
                   {
                     label: "This Month Revenue",
                     value: `₹${monthRevenue}`,
                     note: "All fees collected",
+                    icon: "cash-outline" as const,
                   },
                 ].map((metric) => (
                   <View key={metric.label} style={styles.metricCard}>
+                    <View style={styles.metricIcon}>
+                      <Ionicons color={palette.primary} name={metric.icon} size={18} />
+                    </View>
                     <Text style={styles.metricLabel}>{metric.label}</Text>
                     <Text style={styles.metricValue}>{metric.value}</Text>
                     <Text style={styles.metricNote}>{metric.note}</Text>
                   </View>
                 ))}
               </View>
+              <Text style={styles.sectionTitle}>Quick Actions</Text>
+              <View style={styles.quickActions}>
+                {quickActions.map(({ label, description, module, create, intent }) => (
+                  <Pressable
+                    key={label}
+                    accessibilityRole="button"
+                    onPress={() => {
+                      if (intent === "fee-picker") {
+                        setFeeStudentPickerOpen(true);
+                        return;
+                      }
+                      if (intent === "batch-report") {
+                        navigate("batches");
+                        setIsBatchReportVisible(true);
+                        return;
+                      }
+                      navigate(module, create);
+                    }}
+                    style={styles.quickActionCard}
+                  >
+                    <View style={styles.quickActionIcon}>
+                      <Ionicons
+                        color={palette.primary}
+                        name={
+                          intent === "fee-picker"
+                            ? "card-outline"
+                            : intent === "batch-report"
+                              ? "bar-chart-outline"
+                              : module === "students"
+                                ? "person-add-outline"
+                                : module === "attendance"
+                                  ? "calendar-outline"
+                                  : module === "batches"
+                                    ? "albums-outline"
+                                    : "card-outline"
+                        }
+                        size={19}
+                      />
+                    </View>
+                    <View style={styles.quickActionCopy}>
+                      <Text numberOfLines={1} style={styles.quickActionTitle}>{label}</Text>
+                      <Text numberOfLines={1} style={styles.quickActionDescription}>
+                        {description}
+                      </Text>
+                    </View>
+                  </Pressable>
+                ))}
+              </View>
               <View style={styles.summaryGrid}>
                 <View style={styles.summaryCard}>
                   <Text style={styles.summaryTitle}>Fee Collection</Text>
                   <Text style={styles.summaryNote}>
-                    All recorded fee records
+                    All recorded fee entries
                   </Text>
                   <View style={styles.summaryValues}>
                     {(["paid", "unpaid"] as const).map((status) => {
@@ -3635,7 +3705,7 @@ export default function AdminPortal({
                 <View style={styles.summaryCard}>
                   <Text style={styles.summaryTitle}>Attendance Summary</Text>
                   <Text style={styles.summaryNote}>
-                    All recorded marks; unmarked sessions excluded
+                    All recorded marks; unmarked sessions are excluded
                   </Text>
                   <View style={styles.summaryValues}>
                     {[
@@ -3674,7 +3744,7 @@ export default function AdminPortal({
                     "short",
                     true,
                   )}
-                  {" · Current account state"}
+                  {" · Grouped by current account state"}
                 </Text>
                 {hasAdmissions ? (
                   <>
@@ -3747,9 +3817,9 @@ export default function AdminPortal({
                       </View>
                     </ScrollView>
                     <Text style={styles.admissionsNote}>
-                      Only valid, explicit Join Dates through today are counted.
-                      Students without a Join Date are excluded; zero means no
-                      matching stored Student records.
+                      Only Students with a valid, explicit Join Date through today are
+                      counted. Status is current account state; zero means no matching
+                      stored Student records.
                     </Text>
                   </>
                 ) : (
@@ -3758,54 +3828,6 @@ export default function AdminPortal({
                     12 months.
                   </Text>
                 )}
-              </View>
-              <Text style={styles.sectionTitle}>Quick Actions</Text>
-              <View style={styles.quickActions}>
-                {quickActions.map(({ label, description, module, create, intent }) => (
-                  <Pressable
-                    key={label}
-                    accessibilityRole="button"
-                    onPress={() => {
-                      if (intent === "fee-picker") {
-                        setFeeStudentPickerOpen(true);
-                        return;
-                      }
-                      if (intent === "batch-report") {
-                        navigate("batches");
-                        setIsBatchReportVisible(true);
-                        return;
-                      }
-                      navigate(module, create);
-                    }}
-                    style={styles.quickActionCard}
-                  >
-                    <View style={styles.quickActionIcon}>
-                      <Ionicons
-                        color={palette.primary}
-                        name={
-                          intent === "fee-picker"
-                            ? "card-outline"
-                            : intent === "batch-report"
-                              ? "bar-chart-outline"
-                              : module === "students"
-                            ? "person-add-outline"
-                            : module === "attendance"
-                              ? "calendar-outline"
-                              : module === "batches"
-                                ? "albums-outline"
-                                : "card-outline"
-                        }
-                        size={19}
-                      />
-                    </View>
-                    <View style={styles.quickActionCopy}>
-                      <Text style={styles.quickActionTitle}>{label}</Text>
-                      <Text style={styles.quickActionDescription}>
-                        {description}
-                      </Text>
-                    </View>
-                  </Pressable>
-                ))}
               </View>
               <View style={styles.sectionHeadingRow}>
                 <Text style={styles.sectionTitle}>Recent Enquiries</Text>
@@ -3816,20 +3838,61 @@ export default function AdminPortal({
                   tone="secondary"
                 />
               </View>
+              <Text style={styles.dashboardSectionSubtitle}>
+                Latest enquiries from prospective students
+              </Text>
               {recentInquiries.length === 0 ? (
                 <Text style={styles.emptyText}>No enquiries recorded yet.</Text>
               ) : (
                 recentInquiries.map((record) => (
-                    <RecordCard
+                  <Pressable
+                      accessibilityRole="button"
                       key={record.id}
                       onPress={() => {
                         navigate("inquiries");
                         setSelectedId(record.id);
                       }}
-                      selected={false}
-                      subtitle={`${record.phone || record.email || "—"} · ${statusLabel(record.status)} · ${formatRelativeDate(record.createdAt)}`}
-                      title={record.contactName}
-                    />
+                      style={styles.dashboardInquiryRow}
+                    >
+                      <View style={styles.dashboardInquiryAvatar}>
+                        <Text style={styles.dashboardInquiryInitial}>
+                          {record.contactName.slice(0, 1).toUpperCase()}
+                        </Text>
+                      </View>
+                      <View style={styles.dashboardInquiryCopy}>
+                        <Text numberOfLines={1} style={styles.recordTitle}>
+                          {record.contactName}
+                        </Text>
+                        <Text numberOfLines={1} style={styles.recordSubtitle}>
+                          {record.phone || record.email || "—"}
+                        </Text>
+                      </View>
+                      <View style={styles.dashboardInquiryMeta}>
+                        <View
+                          style={[
+                            styles.dashboardInquiryStatus,
+                            record.studentId
+                              ? styles.dashboardInquiryStatusLinked
+                              : styles.dashboardInquiryStatusUnlinked,
+                          ]}
+                        >
+                          <Text
+                            numberOfLines={1}
+                            style={[
+                              styles.dashboardInquiryStatusText,
+                              record.studentId
+                                ? styles.dashboardInquiryStatusTextLinked
+                                : styles.dashboardInquiryStatusTextUnlinked,
+                            ]}
+                          >
+                            {record.status.replaceAll("-", "_").toUpperCase()}
+                          </Text>
+                        </View>
+                        <Text style={styles.dashboardInquiryDate}>
+                          {formatRelativeDate(record.createdAt)}
+                        </Text>
+                      </View>
+                    </Pressable>
                   ))
               )}
               <View style={styles.sectionHeadingRow}>
@@ -3841,6 +3904,9 @@ export default function AdminPortal({
                   tone="secondary"
                 />
               </View>
+              <Text style={styles.dashboardSectionSubtitle}>
+                Classes scheduled for today
+              </Text>
               {todaysSchedule.length ? (
                 todaysSchedule.map((session) => (
                   <RecordCard
@@ -3850,14 +3916,25 @@ export default function AdminPortal({
                       setSelectedId(session.id);
                     }}
                     selected={false}
-                    subtitle={`${session.startTime || "Time not set"} · ${data.batches.find(({ id }) => id === session.batchId)?.name ?? "Unknown batch"}`}
-                    title={session.topic || "Class session"}
+                    subtitle={`${session.startTime || "Time not set"} · Attendance session`}
+                    title={data.batches.find(({ id }) => id === session.batchId)?.name ?? "Unknown batch"}
                   />
                 ))
               ) : (
-                <Text style={styles.emptyText}>
-                  No classes scheduled for today.
-                </Text>
+                <View style={styles.dashboardScheduleEmpty}>
+                  <Ionicons color={palette.textMuted} name="time-outline" size={24} />
+                  <Text style={styles.dashboardScheduleEmptyText}>
+                    No classes scheduled for today
+                  </Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => navigate("attendance")}
+                  >
+                    <Text style={styles.dashboardScheduleLink}>
+                      Review student attendance →
+                    </Text>
+                  </Pressable>
+                </View>
               )}
             </View>
           ) : activeModule !== "dashboard" && data ? (
@@ -4091,7 +4168,7 @@ export default function AdminPortal({
           <View style={styles.drawerPanel}>
             <View style={styles.drawerHeader}>
               <View style={styles.brandMark}>
-                <Ionicons color={palette.primaryText} name="school-outline" size={21} />
+                <Ionicons color={palette.primaryText} name="book-outline" size={21} />
               </View>
               <View>
                 <Text style={styles.brandName}>Coaching ERP</Text>
@@ -4325,6 +4402,7 @@ export default function AdminPortal({
                           {draft.photoDataUrl ? (
                             <Image
                               accessibilityLabel="Selected profile photo preview"
+                              resizeMode="cover"
                               source={{ uri: draft.photoDataUrl }}
                               style={styles.profilePhotoPreview}
                             />
@@ -4684,7 +4762,8 @@ function createStyles(palette: ThemePalette) {
       justifyContent: "center",
       width: 38,
     },
-    searchWrap: { flex: 1, minWidth: 60 },
+    searchWrap: { flex: 1, minWidth: 60, position: "relative" },
+    searchIcon: { left: 10, position: "absolute", top: 11, zIndex: 1 },
     searchInput: {
       backgroundColor: palette.surfaceMuted,
       borderColor: palette.border,
@@ -4693,7 +4772,8 @@ function createStyles(palette: ThemePalette) {
       color: palette.text,
       fontSize: 13,
       height: 38,
-      paddingHorizontal: 10,
+      paddingLeft: 34,
+      paddingRight: 10,
     },
     dateTimeFieldRow: { alignItems: "center", flexDirection: "row", gap: 6 },
     dateTimeInput: {
@@ -4807,7 +4887,12 @@ function createStyles(palette: ThemePalette) {
       minHeight: 42,
       paddingHorizontal: 11,
     },
-    drawerNavItemActive: { backgroundColor: palette.surfaceAccent },
+    drawerNavItemActive: {
+      backgroundColor: palette.surfaceActive,
+      borderLeftColor: palette.primary,
+      borderLeftWidth: 3,
+      paddingLeft: 8,
+    },
     drawerNavIcon: { width: 20 },
     drawerNavText: { color: palette.textSecondary, fontSize: 13, fontWeight: "600" },
     drawerNavTextActive: { color: palette.primary, fontWeight: "700" },
@@ -4834,16 +4919,14 @@ function createStyles(palette: ThemePalette) {
       textTransform: "uppercase",
     },
     pageTitle: { color: palette.textStrong, fontSize: 25, fontWeight: "700", marginTop: 3 },
-    welcomeCard: {
-      backgroundColor: palette.primarySoft,
-      borderColor: palette.border,
-      borderRadius: 14,
-      borderWidth: 1,
-      marginBottom: 16,
-      padding: 16,
+    welcomeCard: { marginBottom: 18, paddingHorizontal: 0, paddingVertical: 2 },
+    welcomeTitle: {
+      color: palette.textStrong,
+      fontSize: 27,
+      fontWeight: "600",
+      letterSpacing: -0.5,
     },
-    welcomeTitle: { color: palette.textStrong, fontSize: 18, fontWeight: "800" },
-    welcomeText: { color: palette.textSecondary, fontSize: 13, lineHeight: 19, marginTop: 7 },
+    welcomeText: { color: palette.textMuted, fontSize: 14, lineHeight: 21, marginTop: 6 },
     metrics: {
       flexDirection: "row",
       flexWrap: "wrap",
@@ -4853,16 +4936,28 @@ function createStyles(palette: ThemePalette) {
     metricCard: {
       backgroundColor: palette.surface,
       borderColor: palette.border,
-      borderRadius: 12,
+      borderRadius: 14,
       borderWidth: 1,
       marginBottom: 10,
-      minHeight: 94,
-      padding: 14,
+      minHeight: 118,
+      padding: 16,
+      position: "relative",
       width: "48%",
     },
-    metricLabel: { color: palette.textMuted, fontSize: 11 },
-    metricValue: { color: palette.textStrong, fontSize: 23, fontWeight: "800", marginTop: 8 },
-    metricNote: { color: palette.textMuted, fontSize: 10, marginTop: 5 },
+    metricIcon: {
+      alignItems: "center",
+      backgroundColor: palette.surfaceAccent,
+      borderRadius: 10,
+      height: 34,
+      justifyContent: "center",
+      position: "absolute",
+      right: 12,
+      top: 12,
+      width: 34,
+    },
+    metricLabel: { color: palette.textMuted, fontSize: 12, marginRight: 34, minHeight: 30 },
+    metricValue: { color: palette.textStrong, fontSize: 25, fontWeight: "700", marginTop: 4 },
+    metricNote: { color: palette.textMuted, fontSize: 11, marginTop: 5 },
     summaryGrid: { gap: 10, marginBottom: 16 },
     summaryCard: {
       backgroundColor: palette.surface,
@@ -4957,6 +5052,12 @@ function createStyles(palette: ThemePalette) {
       textAlign: "center",
     },
     sectionTitle: { color: palette.textStrong, fontSize: 15, fontWeight: "700" },
+    dashboardSectionSubtitle: {
+      color: palette.textMuted,
+      fontSize: 11,
+      marginBottom: 10,
+      marginTop: -4,
+    },
     quickActions: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginVertical: 12 },
     quickActionCard: {
       alignItems: "center",
@@ -4966,14 +5067,14 @@ function createStyles(palette: ThemePalette) {
       borderWidth: 1,
       flexDirection: "row",
       gap: 11,
-      minHeight: 65,
-      paddingHorizontal: 12,
-      paddingVertical: 10,
-      width: "100%",
+      minHeight: 72,
+      paddingHorizontal: 10,
+      paddingVertical: 9,
+      width: "48%",
     },
     quickActionIcon: {
       alignItems: "center",
-      backgroundColor: palette.primarySoft,
+      backgroundColor: palette.surfaceAccent,
       borderRadius: 9,
       height: 38,
       justifyContent: "center",
@@ -4982,6 +5083,60 @@ function createStyles(palette: ThemePalette) {
     quickActionCopy: { flex: 1 },
     quickActionTitle: { color: palette.textStrong, fontSize: 13, fontWeight: "700" },
     quickActionDescription: { color: palette.textMuted, fontSize: 11, marginTop: 3 },
+    dashboardInquiryRow: {
+      alignItems: "center",
+      backgroundColor: palette.surfaceMuted,
+      borderColor: palette.border,
+      borderRadius: 10,
+      borderWidth: 1,
+      flexDirection: "row",
+      gap: 9,
+      marginBottom: 8,
+      minHeight: 56,
+      paddingHorizontal: 9,
+      paddingVertical: 7,
+    },
+    dashboardInquiryAvatar: {
+      alignItems: "center",
+      backgroundColor: palette.surfaceAccent,
+      borderColor: palette.borderStrong,
+      borderRadius: 18,
+      borderWidth: 1,
+      height: 32,
+      justifyContent: "center",
+      width: 32,
+    },
+    dashboardInquiryInitial: { color: palette.primary, fontSize: 12, fontWeight: "700" },
+    dashboardInquiryCopy: { flex: 1, minWidth: 0 },
+    dashboardInquiryMeta: { alignItems: "flex-end", gap: 4, maxWidth: 112 },
+    dashboardInquiryStatus: {
+      borderRadius: 999,
+      borderWidth: 1,
+      maxWidth: 112,
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+    },
+    dashboardInquiryStatusLinked: {
+      backgroundColor: palette.successBackground,
+      borderColor: palette.successText,
+    },
+    dashboardInquiryStatusUnlinked: {
+      backgroundColor: palette.surfaceAccent,
+      borderColor: palette.borderStrong,
+    },
+    dashboardInquiryStatusText: { fontSize: 8, fontWeight: "700" },
+    dashboardInquiryStatusTextLinked: { color: palette.successText },
+    dashboardInquiryStatusTextUnlinked: { color: palette.textSecondary },
+    dashboardInquiryDate: { color: palette.textMuted, fontSize: 10 },
+    dashboardScheduleEmpty: {
+      alignItems: "center",
+      gap: 8,
+      justifyContent: "center",
+      minHeight: 120,
+      paddingVertical: 16,
+    },
+    dashboardScheduleEmptyText: { color: palette.textSecondary, fontSize: 13, fontWeight: "600" },
+    dashboardScheduleLink: { color: palette.primary, fontSize: 12, fontWeight: "600" },
     sectionHeadingRow: {
       alignItems: "center",
       flexDirection: "row",
@@ -5054,7 +5209,7 @@ function createStyles(palette: ThemePalette) {
     profilePhotoPreview: {
       backgroundColor: palette.surfaceMuted,
       borderColor: palette.border,
-      borderRadius: 10,
+      borderRadius: 40,
       borderWidth: 1,
       height: 80,
       width: 80,
@@ -5063,7 +5218,7 @@ function createStyles(palette: ThemePalette) {
       alignItems: "center",
       backgroundColor: palette.surfaceMuted,
       borderColor: palette.border,
-      borderRadius: 10,
+      borderRadius: 40,
       borderStyle: "dashed",
       borderWidth: 1,
       height: 80,

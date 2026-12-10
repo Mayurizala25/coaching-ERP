@@ -12,9 +12,12 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
-  DEMO_ACCOUNT_EMAILS,
   validateLocalEmail,
 } from "@coaching-erp/shared";
+import {
+  getMobileDemoAccountEmails,
+  type MobilePortalRole,
+} from "../../lib/portal-auth";
 
 export default function LocalLoginScreen({
   error,
@@ -31,6 +34,7 @@ export default function LocalLoginScreen({
   const [formError, setFormError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submissionLock = useRef(false);
+  const demoAccountEmails = getMobileDemoAccountEmails();
 
   async function submitCredentials(userId: string, submittedPassword: string) {
     if (submissionLock.current) return;
@@ -65,8 +69,8 @@ export default function LocalLoginScreen({
     await submitCredentials(email, password);
   }
 
-  function fillDemoCredentials(role: keyof typeof DEMO_ACCOUNT_EMAILS) {
-    setEmail(DEMO_ACCOUNT_EMAILS[role]);
+  function fillDemoCredentials(role: MobilePortalRole) {
+    setEmail(demoAccountEmails[role]);
     setPassword("");
     setShowPassword(false);
     setFormError("");
