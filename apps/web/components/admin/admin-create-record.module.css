@@ -254,9 +254,68 @@
   font-size: 12px;
 }
 
+.stepper span {
+  padding: 7px 10px;
+  border: 1px solid var(--admin-border);
+  border-radius: 999px;
+  background: var(--admin-surface-muted);
+}
+
 .stepper span[aria-current="step"] {
   color: var(--admin-primary);
   font-weight: 700;
+  border-color: var(--admin-primary);
+  background: var(--admin-surface);
+}
+
+.batchOptions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.batchOption {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--admin-border);
+  border-radius: 8px;
+  background: var(--admin-surface-muted);
+  cursor: pointer;
+}
+
+.batchOption input {
+  margin-top: 3px;
+  accent-color: var(--admin-primary);
+}
+
+.batchOption span {
+  display: grid;
+  gap: 4px;
+}
+
+.batchOption strong {
+  font-size: 13px;
+}
+
+.batchOption small {
+  color: var(--admin-muted);
+}
+
+.paymentHistory {
+  display: grid;
+  gap: 5px;
+  margin: 10px 0;
+  padding-left: 20px;
+  color: var(--admin-muted);
+  font-size: 12px;
+}
+
+.paymentEntry {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
 }
 
 .guardianList {
@@ -315,6 +374,10 @@
   }
 
   .fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .paymentEntry {
     grid-template-columns: minmax(0, 1fr);
   }
 

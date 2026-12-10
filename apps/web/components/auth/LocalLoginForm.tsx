@@ -55,7 +55,17 @@ export default function LocalLoginForm() {
 
   function fillDemoCredentials(role: keyof typeof DEMO_ACCOUNT_EMAILS) {
     setEmail(DEMO_ACCOUNT_EMAILS[role]);
-    setPassword("");
+    const password =
+      role === "admin"
+        ? process.env.NEXT_PUBLIC_DEMO_ADMIN_PASSWORD
+        : role === "student"
+          ? process.env.NEXT_PUBLIC_DEMO_STUDENT_PASSWORD
+          : process.env.NEXT_PUBLIC_DEMO_TEACHER_PASSWORD;
+    if (password?.trim()) {
+      setPassword(password.trim());
+    } else {
+      setPassword("");
+    }
     setShowPassword(false);
     setErrors({});
   }
@@ -198,7 +208,7 @@ export default function LocalLoginForm() {
         <div className={styles.demoPanelHeader}>
           <div>
             <h2 className={styles.demoHeading}>Demo accounts</h2>
-            <p>Choose a role to fill its email. Passwords are never prefilled.</p>
+            <p>Choose a role to fill its local demo credentials.</p>
           </div>
           <span className={styles.roleCount}>03 ROLES</span>
         </div>

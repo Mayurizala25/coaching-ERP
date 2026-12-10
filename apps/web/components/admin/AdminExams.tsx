@@ -17,8 +17,7 @@ import styles from "./admin-exams.module.css";
 type ExamDialog =
   | { kind: "add" }
   | { kind: "edit"; exam: ExamRecord }
-  | { kind: "details"; exam: ExamRecord }
-  | { kind: "delete"; exam: ExamRecord };
+  | { kind: "details"; exam: ExamRecord };
 type ExamStatusTab = "all" | "scheduled" | "ongoing" | "completed";
 
 function getErrorMessage(error: unknown) {
@@ -52,17 +51,13 @@ function getExamStatus(exam: ExamRecord, now: Date): Exclude<ExamStatusTab, "all
 function ExamActions({
   exam,
   label,
-  canDelete,
   onDetails,
   onEdit,
-  onDelete,
 }: {
   exam: ExamRecord;
   label: string;
-  canDelete: boolean;
   onDetails: (exam: ExamRecord) => void;
   onEdit: (exam: ExamRecord) => void;
-  onDelete: (exam: ExamRecord) => void;
 }) {
   return (
     <div className={styles.rowActions}>
@@ -81,20 +76,6 @@ function ExamActions({
         type="button"
       >
         Edit
-      </button>
-      <button
-        aria-label={`Delete ${label}`}
-        className={styles.dangerTextButton}
-        disabled={!canDelete}
-        onClick={() => onDelete(exam)}
-        title={
-          canDelete
-            ? undefined
-            : "This Exam has result references and cannot be deleted."
-        }
-        type="button"
-      >
-        Delete
       </button>
     </div>
   );
@@ -210,7 +191,6 @@ export default function AdminExams() {
     })
     .sort((left, right) => right.createdAt.localeCompare(left.createdAt));
 
-  const canDeleteExam = (examId: string) => resultCount(examId) === 0;
   const examsWithResults = exams.filter(
     (exam) => resultCount(exam.id) > 0,
   ).length;
@@ -288,22 +268,6 @@ export default function AdminExams() {
     }
   }
 
-  function handleDelete() {
-    if (dialog?.kind !== "delete") return;
-    setIsSaving(true);
-    setDialogError("");
-    try {
-      createBrowserAdminDataService().exams.delete(dialog.exam.id);
-      setSuccessMessage("Exam deleted.");
-      reloadData();
-      setDialog(null);
-    } catch (error) {
-      setDialogError(getErrorMessage(error));
-    } finally {
-      setIsSaving(false);
-    }
-  }
-
   return (
     <div className={styles.page}>
       <header className={styles.pageHeading}>
@@ -321,7 +285,7 @@ export default function AdminExams() {
           title={
             hasReferences
               ? undefined
-              : "Add an Exam Type and Course before creating Exams."
+              : "Add an Exam Type and Academic Class before creating Exams."
           }
           type="button"
         >
@@ -344,7 +308,7 @@ export default function AdminExams() {
         <p className={styles.infoBanner}>
           Create an{" "}
           <a href="/admin/exam-types">Exam Type</a> and a{" "}
-          <a href="/admin/courses">Course</a> before adding Exams.
+          <a href="/admin/courses">Academic Class</a> before adding Exams.
         </p>
       )}
 
@@ -455,7 +419,7 @@ export default function AdminExams() {
                 <thead>
                   <tr>
                     <th scope="col">Exam</th>
-                    <th scope="col">Course</th>
+                    <th scope="col">Academic class</th>
                     <th scope="col">Batch</th>
                     <th scope="col">Date &amp; time</th>
                     <th scope="col">Marks</th>
@@ -491,12 +455,8 @@ export default function AdminExams() {
                       <td>{resultCount(exam.id)}</td>
                       <td>
                         <ExamActions
-                          canDelete={canDeleteExam(exam.id)}
                           exam={exam}
                           label={examLabel(exam)}
-                          onDelete={(record) =>
-                            openDialog({ kind: "delete", exam: record })
-                          }
                           onDetails={(record) =>
                             openDialog({ kind: "details", exam: record })
                           }
@@ -524,7 +484,7 @@ export default function AdminExams() {
                     Batch: {batchName(exam.batchId)}
                   </span>
                   <span className={styles.mobileMeta}>
-                    Course: {courseName(exam.courseId)}
+                    Academic class: {courseName(exam.courseId)}
                   </span>
                   <span className={styles.mobileMeta}>
                     {exam.examDate
@@ -532,12 +492,8 @@ export default function AdminExams() {
                       : "Not scheduled"}
                   </span>
                   <ExamActions
-                    canDelete={canDeleteExam(exam.id)}
                     exam={exam}
                     label={examLabel(exam)}
-                    onDelete={(record) =>
-                      openDialog({ kind: "delete", exam: record })
-                    }
                     onDetails={(record) =>
                       openDialog({ kind: "details", exam: record })
                     }
@@ -580,9 +536,7 @@ export default function AdminExams() {
                     ? "Add Exam"
                     : dialog.kind === "edit"
                       ? "Edit Exam"
-                      : dialog.kind === "details"
-                        ? "Exam details"
-                        : "Delete Exam"}
+                      : "Exam details"}
                 </h2>
               </div>
               <button
@@ -608,14 +562,14 @@ export default function AdminExams() {
                   />
                 </label>
                 <label className={styles.formField}>
-                  <span>Course</span>
+                  <span>Academic class</span>
                   <select
                     onChange={(event) =>
                       setExamForm((current) => ({ ...current, courseId: event.target.value }))
                     }
                     value={examForm.courseId}
                   >
-                    <option value="">Select a course</option>
+                    <option value="">Select an academic class</option>
                     {courses.map((course) => (
                       <option key={course.id} value={course.id}>{course.name}</option>
                     ))}
@@ -790,7 +744,7 @@ export default function AdminExams() {
                   <dd>{examTypeName(dialog.exam.examTypeId)}</dd>
                 </div>
                 <div>
-                  <dt>Course</dt>
+                  <dt>Academic class</dt>
                   <dd>{courseName(dialog.exam.courseId)}</dd>
                 </div>
                 <div>
@@ -836,42 +790,6 @@ export default function AdminExams() {
               </dl>
             )}
 
-            {dialog.kind === "delete" && (
-              <div className={styles.confirmContent}>
-                <p>
-                  Delete this Exam for {examTypeName(dialog.exam.examTypeId)} in{" "}
-                  {batchName(dialog.exam.batchId)}?
-                </p>
-                {!canDeleteExam(dialog.exam.id) && (
-                  <p className={styles.note}>
-                    This Exam has result records and cannot be deleted.
-                  </p>
-                )}
-                {dialogError && (
-                  <p className={styles.dialogError} role="alert">
-                    {dialogError}
-                  </p>
-                )}
-                <div className={styles.dialogActions}>
-                  <button
-                    className={styles.secondaryButton}
-                    disabled={isSaving}
-                    onClick={closeDialog}
-                    type="button"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    className={styles.dangerButton}
-                    disabled={isSaving || !canDeleteExam(dialog.exam.id)}
-                    onClick={handleDelete}
-                    type="button"
-                  >
-                    {isSaving ? "Working…" : "Delete Exam"}
-                  </button>
-                </div>
-              </div>
-            )}
           </div>
         )}
       </dialog>

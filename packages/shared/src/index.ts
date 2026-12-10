@@ -1,6 +1,7 @@
 export { designTokens } from "./design-tokens";
 export type { DesignTokens } from "./design-tokens";
 export * from "./admin-data";
+export * from "./course-options";
 export * from "./admin-admissions-trend";
 export * from "./admin-dashboard-summary";
 export * from "./admin-batch-report";

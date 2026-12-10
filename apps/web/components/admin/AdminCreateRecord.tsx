@@ -2,14 +2,26 @@
 
 import {
   AdminDataError,
+  buildAcademicClassCode,
+  COURSE_BOARD_SUGGESTIONS,
+  COURSE_CLASS_OPTIONS,
+  COURSE_LANGUAGE_SUGGESTIONS,
+  COURSE_STREAM_SUGGESTIONS,
+  formatAcademicClassName,
   createPasswordVerifier,
   generateBatchCode,
+  formatCourseFeeSchedule,
+  validateAcademicClassDetails,
   normalizeLocalUserId,
   saveTeacherPasswordVerifier,
   type InquiryStatus,
+  type AccountState,
   type StudentGuardianRecord,
   type CourseRecord,
   type BatchRecord,
+  type FeePlanFrequency,
+  type FeePaymentMethod,
+  type FeeRecord,
   type ExamTypeRecord,
   validateLocalPassword,
 } from "@coaching-erp/shared";
@@ -60,12 +72,12 @@ const routeInfo: Record<
   },
   batch: {
     title: "Add Batch",
-    description: "Create a batch for a course.",
+    description: "Create a batch for an academic class.",
     list: "/admin/batches",
   },
   course: {
-    title: "Add Course",
-    description: "Add a course to the course catalog.",
+    title: "Add Academic Class",
+    description: "Create a class offering and set its fee schedule.",
     list: "/admin/courses",
   },
   exam: {
@@ -85,6 +97,34 @@ const emptyGuardian = (): StudentGuardianRecord => ({
   isPrimaryContact: true,
   canPickup: false,
 });
+
+type FeePlanDraft = {
+  description: string;
+  amount: string;
+  discount: string;
+  dueDate: string;
+  planFrequency: FeePlanFrequency;
+  advanceAmount: string;
+  paymentMethod: FeePaymentMethod;
+};
+
+const emptyFeePlan: FeePlanDraft = {
+  description: "",
+  amount: "",
+  discount: "0",
+  dueDate: "",
+  planFrequency: "monthly",
+  advanceAmount: "",
+  paymentMethod: "upi",
+};
+
+function formatMoney(amount: number) {
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 2,
+  }).format(amount);
+}
 
 const inquiryStatuses: Array<{ value: InquiryStatus; label: string }> = [
   { value: "new", label: "New" },
@@ -118,7 +158,7 @@ export default function AdminCreateRecord({
 }) {
   const router = useRouter();
   const page = routeInfo[kind];
-  const [values, setValues] = useState<Record<string, string>>({});
+  const [values, setValues] = useState<Record<string, string>>({ accountState: "invited" });
   const [courses, setCourses] = useState<CourseRecord[]>([]);
   const [batches, setBatches] = useState<BatchRecord[]>([]);
   const [inquirySources, setInquirySources] = useState<string[]>([]);
@@ -129,6 +169,12 @@ export default function AdminCreateRecord({
   const [photoDataUrl, setPhotoDataUrl] = useState("");
   const [isReadingPhoto, setIsReadingPhoto] = useState(false);
   const [studentStep, setStudentStep] = useState(1);
+  const [selectedBatchIds, setSelectedBatchIds] = useState<string[]>([]);
+  const [studentFeeRecords, setStudentFeeRecords] = useState<FeeRecord[]>([]);
+  const [editingFeeId, setEditingFeeId] = useState("");
+  const [feePlan, setFeePlan] = useState<FeePlanDraft>(emptyFeePlan);
+  const [feePaymentDrafts, setFeePaymentDrafts] = useState<Record<string, string>>({});
+  const [feePaymentMethod, setFeePaymentMethod] = useState<FeePaymentMethod>("upi");
   const [batchCodeCustomized, setBatchCodeCustomized] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [formError, setFormError] = useState("");
@@ -159,6 +205,8 @@ export default function AdminCreateRecord({
             guardianRelation: record.guardianRelation,
             school: record.school,
             grade: record.grade,
+            board: record.board,
+            medium: record.medium,
             source: record.source,
             preferredBatchTiming: [record.preferredBatch, record.preferredTiming]
               .filter(Boolean)
@@ -175,7 +223,9 @@ export default function AdminCreateRecord({
           setValues({
             firstName,
             lastName: lastNames.join(" "),
+            admissionNumber: record.admissionNumber,
             email: record.email,
+            accountState: record.accountState,
             phone: record.phone,
             dateOfBirth: record.dateOfBirth,
             gender: record.gender,
@@ -187,6 +237,9 @@ export default function AdminCreateRecord({
             currentSchool: record.currentSchool,
             currentClass: record.currentClass,
             educationBoard: record.educationBoard,
+            medium: record.medium,
+            academicStream: record.academicStream ?? "",
+            primaryCourseId: record.primaryCourseId ?? "",
             joinDate: record.joinDate,
             employeeId: record.employeeId,
             employmentType: record.employmentType,
@@ -199,6 +252,26 @@ export default function AdminCreateRecord({
             setGuardians(
               record.guardians.length ? record.guardians : [emptyGuardian()],
             );
+            setSelectedBatchIds(
+              service.enrollments.list()
+                .filter(({ studentId }) => studentId === record.id)
+                .map(({ batchId }) => batchId),
+            );
+            const feeRecords = service.fees.listForStudent(record.id);
+            setStudentFeeRecords(feeRecords);
+            const latestFee = feeRecords.slice().sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0];
+            if (latestFee) {
+              setEditingFeeId(latestFee.id);
+              setFeePlan({
+                description: latestFee.description,
+                amount: latestFee.amount,
+                discount: latestFee.discount,
+                dueDate: latestFee.dueDate,
+                planFrequency: latestFee.planFrequency,
+                advanceAmount: "",
+                paymentMethod: "upi",
+              });
+            }
           }
         } else if (kind === "batch") {
           const record = service.batches.get(recordId);
@@ -218,6 +291,13 @@ export default function AdminCreateRecord({
             name: record.name,
             code: record.code,
             category: record.category,
+            academicClass: record.academicClass ?? "",
+            board: record.board ?? "",
+            medium: record.medium ?? "",
+            entrancePreparation: record.entrancePreparation ?? "",
+            subjects: (record.subjects ?? []).join(", "),
+            monthlyFee: record.monthlyFee === undefined ? "" : String(record.monthlyFee),
+            yearlyFee: record.yearlyFee === undefined ? "" : String(record.yearlyFee),
             duration: record.duration,
             description: record.description,
             sessionCount: String(record.sessionCount),
@@ -341,7 +421,14 @@ export default function AdminCreateRecord({
     label: string,
     type = "text",
     required = false,
-    options?: { maxLength?: number; min?: number; max?: number },
+    options?: {
+      maxLength?: number;
+      min?: number;
+      max?: number;
+      step?: number | "any";
+      list?: string;
+      suggestions?: readonly string[];
+    },
   ) {
     return (
       <label className={styles.field} key={key}>
@@ -373,13 +460,22 @@ export default function AdminCreateRecord({
           maxLength={options?.maxLength}
           max={options?.max}
           min={options?.min}
+          step={options?.step}
           inputMode={key === "pincode" ? "numeric" : undefined}
+          list={options?.list}
           name={key}
           onChange={(event) => setValue(key, event.target.value)}
           required={required}
           type={type}
           value={values[key] ?? ""}
         />
+        {options?.list && options.suggestions && (
+          <datalist id={options.list}>
+            {options.suggestions.map((suggestion) => (
+              <option key={suggestion} value={suggestion} />
+            ))}
+          </datalist>
+        )}
       </label>
     );
   }
@@ -403,6 +499,9 @@ export default function AdminCreateRecord({
           value={values[key] ?? ""}
         >
           <option value="">Select {label.toLocaleLowerCase()}</option>
+          {values[key] && !options.some(({ value }) => value === values[key]) && (
+            <option value={values[key]}>{values[key]} (existing)</option>
+          )}
           {options.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
@@ -410,6 +509,32 @@ export default function AdminCreateRecord({
           ))}
         </select>
       </label>
+    );
+  }
+
+  function renderCourseFeeNotice(courseId: string, context: string) {
+    const course = courses.find(({ id }) => id === courseId);
+    if (!course) return null;
+    const academicDetails = [
+      course.academicClass,
+      course.board,
+      course.medium,
+      course.category,
+    ].filter(Boolean);
+
+    return (
+      <div aria-live="polite" className={styles.note}>
+        <strong>{course.name}</strong>
+        <div>{formatCourseFeeSchedule(course)}</div>
+        {academicDetails.length > 0 && <div>{academicDetails.join(" · ")}</div>}
+        {course.subjects?.length ? (
+          <div>Subjects: {course.subjects.join(", ")}</div>
+        ) : null}
+        <small>
+          Current class rates for {context} are informational; no fee record is
+          created automatically.
+        </small>
+      </div>
     );
   }
 
@@ -455,6 +580,7 @@ export default function AdminCreateRecord({
           ? [
               ["currentClass", "Select the current class."],
               ["educationBoard", "Select the education board."],
+              ["medium", "Select the language of instruction."],
             ]
           : [];
     for (const [key, message] of requiredFields) {
@@ -484,6 +610,37 @@ export default function AdminCreateRecord({
     ) {
       setFormError("Enter each guardian's name, relation, and phone, and select a primary contact.");
       return false;
+    }
+    if (step === 4) {
+      const amount = Number(feePlan.amount || 0);
+      const discount = Number(feePlan.discount || 0);
+      const advance = Number(feePlan.advanceAmount || 0);
+      if (Boolean(feePlan.description.trim()) !== Boolean(feePlan.amount.trim())) {
+        setFormError("Enter both a fee plan name and total amount, or leave both empty.");
+        return false;
+      }
+      if (discount > amount) {
+        setFormError("The discount cannot exceed the fee amount.");
+        return false;
+      }
+      const editedFee = studentFeeRecords.find(({ id }) => id === editingFeeId);
+      const alreadyPaid = editedFee?.payments.reduce((sum, payment) => sum + Number(payment.amount), 0) ?? 0;
+      if (amount - discount < alreadyPaid) {
+        setFormError("The discounted fee total cannot be lower than payments already received.");
+        return false;
+      }
+      if (advance > Math.max(0, amount - discount - alreadyPaid)) {
+        setFormError("Advance payment cannot exceed the remaining fee balance.");
+        return false;
+      }
+      for (const fee of studentFeeRecords) {
+        const payment = Number(feePaymentDrafts[fee.id] || 0) + (fee.id === editingFeeId ? advance : 0);
+        const paid = fee.payments.reduce((sum, item) => sum + Number(item.amount), 0);
+        if (payment > Math.max(0, Number(fee.amount) - Number(fee.discount) - paid)) {
+          setFormError(`Payment cannot exceed the remaining balance for ${fee.description}.`);
+          return false;
+        }
+      }
     }
     setFormError("");
     return true;
@@ -519,14 +676,26 @@ export default function AdminCreateRecord({
 
   function handleStudentNext() {
     if (validateStudentStep(studentStep)) {
-      setStudentStep((current) => Math.min(current + 1, 3));
+      setStudentStep((current) => Math.min(current + 1, 4));
     }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (kind === "student" && !validateStudentStep(3)) return;
+    if (kind === "student" && !validateStudentStep(4)) return;
     setFormError("");
+    if (kind === "course") {
+      const validationError = validateAcademicClassDetails({
+        academicClass: values.academicClass ?? "",
+        category: values.category ?? "",
+        board: values.board ?? "",
+        medium: values.medium ?? "",
+      });
+      if (validationError) {
+        setFormError(validationError);
+        return;
+      }
+    }
     if (kind === "teacher") {
       const password = values.password ?? "";
       const confirmation = values.confirmPassword ?? "";
@@ -555,6 +724,7 @@ export default function AdminCreateRecord({
         const inquiryInput = {
           contactName: values.contactName?.trim() ?? "",
           email: values.email?.trim() ?? "",
+          admissionNumber: values.admissionNumber?.trim() ?? "",
           phone: values.phone ?? "",
           gender: values.gender ?? "",
           guardianName: values.guardianName ?? "",
@@ -563,6 +733,9 @@ export default function AdminCreateRecord({
           guardianRelation: values.guardianRelation ?? "",
           school: values.school ?? "",
           grade: values.grade ?? "",
+          board: values.board?.trim() ?? "",
+          medium: values.medium ?? "",
+          academicStream: values.academicStream ?? "",
           source: values.source ?? "",
           preferredBatch: values.preferredBatchTiming ?? "",
           preferredTiming: "",
@@ -579,6 +752,8 @@ export default function AdminCreateRecord({
         const studentInput = {
           displayName: `${values.firstName?.trim() ?? ""} ${values.lastName?.trim() ?? ""}`.trim(),
           email: values.email?.trim() ?? "",
+          accountState: (values.accountState ?? "invited") as AccountState,
+          admissionNumber: values.admissionNumber?.trim() ?? "",
           phone: values.phone ?? "",
           dateOfBirth: values.dateOfBirth ?? "",
           gender: values.gender ?? "",
@@ -593,14 +768,53 @@ export default function AdminCreateRecord({
           currentSchool: values.currentSchool ?? "",
           currentClass: values.currentClass ?? "",
           educationBoard: values.educationBoard ?? "",
+          medium: values.medium ?? "",
+          academicStream: values.academicStream ?? "",
+          primaryCourseId: values.primaryCourseId ?? "",
           joinDate: values.joinDate ?? "",
           guardians,
           guardianName: primaryGuardian.name,
           guardianPhone: primaryGuardian.phone,
           guardianEmail: primaryGuardian.email,
         };
-        if (recordId) service.students.update(recordId, studentInput);
-        else service.students.create(studentInput);
+        const savedStudent = recordId
+          ? service.students.update(recordId, studentInput)
+          : service.students.create(studentInput);
+
+        const existingEnrollments = service.enrollments.list().filter(({ studentId }) => studentId === savedStudent.id);
+        for (const enrollment of existingEnrollments) {
+          if (!selectedBatchIds.includes(enrollment.batchId)) service.enrollments.delete(enrollment.id);
+        }
+        const currentBatchIds = new Set(existingEnrollments.map(({ batchId }) => batchId));
+        for (const batchId of selectedBatchIds) {
+          if (!currentBatchIds.has(batchId)) service.enrollments.create(savedStudent.id, batchId);
+        }
+
+        let activeFeeId = editingFeeId;
+        if (feePlan.description.trim() && feePlan.amount.trim()) {
+          const feeInput = {
+            description: feePlan.description.trim(),
+            amount: feePlan.amount,
+            discount: feePlan.discount || "0",
+            dueDate: feePlan.dueDate,
+            planFrequency: feePlan.planFrequency,
+          };
+          const fee = editingFeeId
+            ? service.fees.update(editingFeeId, feeInput)
+            : service.fees.create(savedStudent.id, feeInput);
+          activeFeeId = fee.id;
+        }
+        if (activeFeeId && Number(feePlan.advanceAmount) > 0) {
+          service.fees.recordPayment(activeFeeId, {
+            amount: feePlan.advanceAmount,
+            method: feePlan.paymentMethod,
+          });
+        }
+        for (const [feeId, amount] of Object.entries(feePaymentDrafts)) {
+          if (Number(amount) > 0) {
+            service.fees.recordPayment(feeId, { amount, method: feePaymentMethod });
+          }
+        }
       } else if (kind === "teacher") {
         const teacherInput = {
           displayName: `${values.firstName?.trim() ?? ""} ${values.lastName?.trim() ?? ""}`.trim(),
@@ -661,12 +875,35 @@ export default function AdminCreateRecord({
         if (recordId) service.batches.update(recordId, batchInput);
         else service.batches.create(batchInput);
       } else if (kind === "course") {
+        const academicClass = values.academicClass?.trim() ?? "";
+        const category = values.category?.trim() ?? "";
+        const board = values.board?.trim() ?? "";
+        const medium = values.medium?.trim() ?? "";
         const courseInput = {
-          name: values.name?.trim() ?? "",
-          code: values.code ?? "",
-          category: values.category ?? "",
+          name: formatAcademicClassName(
+            academicClass,
+            category,
+            board,
+            medium,
+          ),
+          code: buildAcademicClassCode(
+            academicClass,
+            category,
+            board,
+            medium,
+          ),
+          category,
+          academicClass,
+          board,
+          medium,
+          subjects: (values.subjects ?? "")
+            .split(",")
+            .map((subject) => subject.trim())
+            .filter(Boolean),
+          monthlyFee: values.monthlyFee ? Number(values.monthlyFee) : undefined,
+          yearlyFee: values.yearlyFee ? Number(values.yearlyFee) : undefined,
           duration: values.duration ?? "",
-          sessionCount: Number(values.sessionCount ?? 0),
+          sessionCount: 0,
           description: values.description ?? "",
         };
         if (recordId) service.courses.update(recordId, courseInput);
@@ -838,7 +1075,28 @@ export default function AdminCreateRecord({
               ])}
               {input("email", "Email", "email")}
               {input("school", "Current school")}
-              {input("grade", "Current class")}
+              {select(
+                "grade",
+                "Academic class",
+                COURSE_CLASS_OPTIONS.map((academicClass) => ({
+                  value: academicClass,
+                  label: academicClass,
+                })),
+                true,
+              )}
+              {input("board", "Education board", "text", true, {
+                list: "inquiry-board-suggestions",
+                suggestions: COURSE_BOARD_SUGGESTIONS,
+              })}
+              {select(
+                "medium",
+                "Language of instruction",
+                COURSE_LANGUAGE_SUGGESTIONS.map((medium) => ({
+                  value: medium,
+                  label: medium,
+                })),
+                true,
+              )}
             </>,
             "Enter the student's contact and academic details.",
           )}
@@ -883,7 +1141,7 @@ export default function AdminCreateRecord({
         return (
           <>
             <div className={styles.stepper} aria-label="Student form steps">
-              <span aria-current="step">1. Personal</span><span>2. Academic</span><span>3. Guardians</span>
+              <span aria-current="step">1. Personal</span><span>2. Academic</span><span>3. Guardians</span><span>4. Batches &amp; Fees</span>
             </div>
             {section(
               "Personal Information",
@@ -895,6 +1153,11 @@ export default function AdminCreateRecord({
                 {input("dateOfBirth", "Date of birth", "date")}
                 {input("gender", "Gender", "text", true)}
                 {input("bloodGroup", "Blood group")}
+                {select("accountState", "Account status", [
+                  { value: "invited", label: "Invited" },
+                  { value: "active", label: "Active" },
+                  { value: "suspended", label: "Suspended" },
+                ], true)}
                 {input("address", "Street address")}
                 {input("city", "City")}
                 {input("state", "State")}
@@ -909,36 +1172,144 @@ export default function AdminCreateRecord({
         return (
           <>
             <div className={styles.stepper}>
-              <span>1. Personal</span><span aria-current="step">2. Academic</span><span>3. Guardians</span>
+              <span>1. Personal</span><span aria-current="step">2. Academic</span><span>3. Guardians</span><span>4. Batches &amp; Fees</span>
             </div>
             {section(
               "Academic Information",
               <>
+                {input("admissionNumber", "Student ID / admission number")}
                 {input("currentSchool", "Current school")}
-                {input("currentClass", "Current class", "text", true)}
                 {select(
-                  "educationBoard",
-                  "Education board",
-                  ["CBSE", "ICSE", "State Board", "IB", "Cambridge", "Other"].map((item) => ({
-                    value: item,
-                    label: item,
-                  })),
-                  true,
+                  "primaryCourseId",
+                  "Primary academic class",
+                  courses.map(({ id, name }) => ({ value: id, label: name })),
                 )}
+                {renderCourseFeeNotice(values.primaryCourseId ?? "", "admission")}
+                {input("currentClass", "Standard / custom class", "text", false, {
+                  list: "student-class-suggestions",
+                  suggestions: COURSE_CLASS_OPTIONS,
+                })}
+                {input("educationBoard", "Education board", "text", true, {
+                  list: "student-board-suggestions",
+                  suggestions: COURSE_BOARD_SUGGESTIONS,
+                })}
+                {input("medium", "Medium", "text", false, {
+                  list: "student-medium-suggestions",
+                  suggestions: COURSE_LANGUAGE_SUGGESTIONS,
+                })}
+                {input("academicStream", "Category / group", "text", false, {
+                  list: "student-category-suggestions",
+                  suggestions: COURSE_STREAM_SUGGESTIONS,
+                })}
                 {input("joinDate", "Join date", "date")}
               </>,
             )}
           </>
         );
       }
-      return (
-        <>
-          <div className={styles.stepper}>
-            <span>1. Personal</span><span>2. Academic</span><span aria-current="step">3. Guardians</span>
-          </div>
-          {renderStudentGuardians()}
-        </>
-      );
+      return studentStep === 3 ? (
+          <>
+            <div className={styles.stepper} aria-label="Student form steps">
+              <span>1. Personal</span><span>2. Academic</span><span aria-current="step">3. Guardians</span><span>4. Batches &amp; Fees</span>
+            </div>
+            {renderStudentGuardians()}
+          </>
+        ) : (
+          <>
+            <div className={styles.stepper} aria-label="Student form steps">
+              <span>1. Personal</span><span>2. Academic</span><span>3. Guardians</span><span aria-current="step">4. Batches &amp; Fees</span>
+            </div>
+            {section(
+              "Batch Enrollment",
+              <>
+                <div className={`${styles.field} ${styles.fullWidth}`}>
+                  <span>Enroll student in batches</span>
+                  <div aria-label="Available batches" className={styles.batchOptions} role="group">
+                    {batches.map((batch) => {
+                      const course = courses.find(({ id }) => id === batch.courseId);
+                      return <label className={styles.batchOption} key={batch.id}><input checked={selectedBatchIds.includes(batch.id)} onChange={(event) => setSelectedBatchIds((current) => event.target.checked ? [...new Set([...current, batch.id])] : current.filter((id) => id !== batch.id))} type="checkbox" /><span><strong>{batch.name}</strong><small>{[course?.name, batch.code].filter(Boolean).join(" · ") || "No academic class assigned"}</small></span></label>;
+                    })}
+                    {!batches.length && <p className={styles.note}>Create an academic class and batch first; you can enroll the student later.</p>}
+                  </div>
+                  <small>{selectedBatchIds.length} batch{selectedBatchIds.length === 1 ? "" : "es"} selected.</small>
+                </div>
+              </>,
+              "Batch selections are saved with the student profile.",
+            )}
+            {section(
+              editingFeeId ? "Fee Plan & Advance Payment" : "Fee Plan & First Payment",
+              <>
+                {editingFeeId && <p className={`${styles.note} ${styles.fullWidth}`}>Editing the latest plan. Other plans and payment history remain in the ledger below. Leave the name and amount empty only when adding a new student without a fee plan.</p>}
+                <label className={styles.field}>
+                  <span>Fee plan name</span>
+                  <input value={feePlan.description} onChange={(event) => setFeePlan((current) => ({ ...current, description: event.target.value }))} />
+                </label>
+                <label className={styles.field}>
+                  <span>Fee amount (INR)</span>
+                  <input min="0.01" step="0.01" type="number" value={feePlan.amount} onChange={(event) => setFeePlan((current) => ({ ...current, amount: event.target.value }))} />
+                </label>
+                <label className={styles.field}>
+                  <span>Discount (INR)</span>
+                  <input min="0" step="0.01" type="number" value={feePlan.discount} onChange={(event) => setFeePlan((current) => ({ ...current, discount: event.target.value }))} />
+                </label>
+                <label className={styles.field}>
+                  <span>Payment plan</span>
+                  <select value={feePlan.planFrequency} onChange={(event) => setFeePlan((current) => ({ ...current, planFrequency: event.target.value as FeePlanFrequency }))}>
+                    <option value="monthly">Monthly</option><option value="six-month-emi">6-month EMI</option><option value="yearly">Yearly</option><option value="one-time">One-time</option>
+                  </select>
+                </label>
+                <label className={styles.field}>
+                  <span>Next due date</span>
+                  <input type="date" value={feePlan.dueDate} onChange={(event) => setFeePlan((current) => ({ ...current, dueDate: event.target.value }))} />
+                </label>
+                <label className={styles.field}>
+                  <span>{editingFeeId ? "Advance / additional payment (INR)" : "Advance payment (INR)"}</span>
+                  <input min="0" step="0.01" type="number" value={feePlan.advanceAmount} onChange={(event) => setFeePlan((current) => ({ ...current, advanceAmount: event.target.value }))} />
+                </label>
+                <label className={styles.field}>
+                  <span>Payment method</span>
+                  <select value={feePlan.paymentMethod} onChange={(event) => setFeePlan((current) => ({ ...current, paymentMethod: event.target.value as FeePaymentMethod }))}>
+                    <option value="cash">Cash</option><option value="upi">UPI</option>
+                  </select>
+                </label>
+                <div aria-live="polite" className={`${styles.note} ${styles.fullWidth}`}>
+                  <strong>Plan summary</strong>
+                  <div>Net fee: {formatMoney(Math.max(0, Number(feePlan.amount || 0) - Number(feePlan.discount || 0)))}</div>
+                  <div>Paid now: {formatMoney(Number(feePlan.advanceAmount || 0))}</div>
+                  <div>Remaining after advance: {formatMoney(Math.max(0, Number(feePlan.amount || 0) - Number(feePlan.discount || 0) - Number(feePlan.advanceAmount || 0)))}</div>
+                </div>
+                {editingFeeId && <button className={styles.secondaryButton} onClick={() => { setEditingFeeId(""); setFeePlan(emptyFeePlan); }} type="button">Add a separate fee plan</button>}
+              </>,
+              "Record actual cash or UPI payments only. An advance is recorded immediately in this browser's ledger.",
+            )}
+            {studentFeeRecords.length > 0 && section(
+              "Existing Fee Ledger & Payment History",
+              <div className={`${styles.fields} ${styles.fullWidth}`}>
+                {studentFeeRecords.map((fee) => {
+                  const paid = fee.payments.reduce((sum, payment) => sum + Number(payment.amount), 0);
+                  const balance = Math.max(0, Number(fee.amount) - Number(fee.discount) - paid);
+                  return (
+                    <article className={`${styles.note} ${styles.fullWidth}`} key={fee.id}>
+                      <strong>{fee.description} · {fee.planFrequency === "six-month-emi" ? "6-month EMI" : fee.planFrequency}</strong>
+                      <div>Total {formatMoney(Number(fee.amount) - Number(fee.discount))} · Paid {formatMoney(paid)} · Remaining {formatMoney(balance)}{fee.dueDate ? ` · Due ${fee.dueDate}` : ""}</div>
+                      {fee.payments.length ? <ul className={styles.paymentHistory}>{fee.payments.map((payment) => <li key={payment.id}>{formatMoney(Number(payment.amount))} · {payment.method.toUpperCase()} · {new Date(payment.paidAt).toLocaleDateString()} · Receipt {payment.receiptNumber}</li>)}</ul> : <small>No payments recorded yet.</small>}
+                      <button className={styles.secondaryButton} onClick={() => {
+                        setEditingFeeId(fee.id);
+                        setFeePlan({ description: fee.description, amount: fee.amount, discount: fee.discount, dueDate: fee.dueDate, planFrequency: fee.planFrequency, advanceAmount: "", paymentMethod: "upi" });
+                      }} type="button">Edit this fee plan</button>
+                      {balance > 0 && <div className={styles.paymentEntry}>
+                        <label className={styles.field}><span>Record payment</span><input min="0.01" max={balance} step="0.01" placeholder="Payment amount" type="number" value={feePaymentDrafts[fee.id] ?? ""} onChange={(event) => setFeePaymentDrafts((current) => ({ ...current, [fee.id]: event.target.value }))} /></label>
+                        <label className={styles.field}><span>Method</span><select value={feePaymentMethod} onChange={(event) => setFeePaymentMethod(event.target.value as FeePaymentMethod)}><option value="cash">Cash</option><option value="upi">UPI</option></select></label>
+                      </div>}
+                      {fee.payments.length > 0 && <button className={styles.secondaryButton} onClick={() => window.print()} type="button">Print receipt history</button>}
+                    </article>
+                  );
+                })}
+              </div>,
+              "Existing paid entries and receipt references are preserved when the student profile is edited.",
+            )}
+          </>
+        );
     }
     if (kind === "teacher") {
       return (
@@ -991,10 +1362,11 @@ export default function AdminCreateRecord({
         <>
           {select(
             "courseId",
-            "Course",
+            "Academic class",
             courses.map(({ id, name }) => ({ value: id, label: name })),
             true,
           )}
+          {renderCourseFeeNotice(values.courseId ?? "", "batch setup")}
           {input("code", "Batch code")}
           {input("name", "Batch name", "text", true)}
           {input("startDate", "Start date", "date", true)}
@@ -1006,13 +1378,28 @@ export default function AdminCreateRecord({
     }
     if (kind === "course") {
       return section(
-        "Course Information",
+        "Academic Class Information",
         <>
-          {input("name", "Course name", "text", true)}
-          {input("code", "Course code", "text", true)}
-          {select("category", "Category", [])}
-          {input("duration", "Duration (months)", "number")}
-          {input("sessionCount", "Total sessions", "number", false, { min: 0 })}
+          {input("academicClass", "Standard / custom class", "text", true, {
+            list: "create-class-standard-suggestions",
+            suggestions: COURSE_CLASS_OPTIONS,
+          })}
+          {input("category", "Category / group", "text", false, {
+            list: "create-class-category-suggestions",
+            suggestions: COURSE_STREAM_SUGGESTIONS,
+          })}
+          {input("board", "Education board", "text", false, {
+            list: "create-class-board-suggestions",
+            suggestions: COURSE_BOARD_SUGGESTIONS,
+          })}
+          {input("medium", "Medium", "text", true, {
+            list: "create-class-medium-suggestions",
+            suggestions: COURSE_LANGUAGE_SUGGESTIONS,
+          })}
+          {textarea("subjects", "Subjects (comma-separated)")}
+          {input("monthlyFee", "Monthly fee (INR)", "number", false, { min: 0, step: "any" })}
+          {input("yearlyFee", "Yearly fee (INR)", "number", false, { min: 0, step: "any" })}
+          {input("duration", "Duration (optional)")}
           {textarea("description", "Description")}
         </>,
       );
@@ -1031,7 +1418,7 @@ export default function AdminCreateRecord({
             )}
             {select(
               "courseId",
-              "Course",
+              "Academic class",
               courses.map(({ id, name }) => ({ value: id, label: name })),
               true,
             )}
@@ -1093,7 +1480,7 @@ export default function AdminCreateRecord({
                 Back
               </button>
             )}
-            {kind === "student" && studentStep < 3 ? (
+            {kind === "student" && studentStep < 4 ? (
               <button
                 className={styles.primaryButton}
                 disabled={isReadingPhoto}

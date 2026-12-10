@@ -1,3 +1,9 @@
+import {
+  DEFAULT_ACADEMIC_CLASS_PRESETS,
+  buildAcademicClassCode,
+  formatAcademicClassName,
+} from "./course-options";
+
 export type AccountState = "invited" | "active" | "suspended";
 export type UserRole = "Admin" | "Teacher" | "Student" | "Parent";
 
@@ -15,9 +21,12 @@ export interface PersonRecord {
   address: string;
   photoDataUrl: string;
   admissionNumber: string;
+  primaryCourseId?: string;
   employeeId: string;
   currentSchool: string;
   currentClass: string;
+  medium: string;
+  academicStream?: string;
   city: string;
   state: string;
   pincode: string;
@@ -64,6 +73,9 @@ export interface InquiryRecord {
   guardianRelation: string;
   school: string;
   grade: string;
+  courseInterest: string;
+  board: string;
+  medium: string;
   source: string;
   preferredBatch: string;
   preferredTiming: string;
@@ -89,6 +101,13 @@ export interface CourseRecord {
   name: string;
   code: string;
   category: string;
+  academicClass?: string;
+  board?: string;
+  medium?: string;
+  entrancePreparation?: string;
+  subjects?: string[];
+  monthlyFee?: number;
+  yearlyFee?: number;
   duration: string;
   sessionCount: number;
   description: string;
@@ -201,6 +220,16 @@ export interface AttendanceRecord {
 }
 
 export type FeeStatus = "unpaid" | "paid";
+export type FeePlanFrequency = "one-time" | "monthly" | "six-month-emi" | "yearly";
+export type FeePaymentMethod = "cash" | "upi" | "card" | "bank-transfer" | "cheque" | "other";
+
+export interface FeePaymentRecord {
+  id: string;
+  amount: string;
+  method: FeePaymentMethod;
+  paidAt: string;
+  receiptNumber: string;
+}
 
 export interface FeeRecord {
   id: string;
@@ -210,6 +239,10 @@ export interface FeeRecord {
   status: FeeStatus;
   createdAt: string;
   paidAt: string | null;
+  dueDate: string;
+  discount: string;
+  planFrequency: FeePlanFrequency;
+  payments: FeePaymentRecord[];
 }
 
 export interface AdminDataState {
@@ -255,7 +288,7 @@ export class AdminDataError extends Error {
 }
 
 export const ADMIN_DATA_STORAGE_KEY = "coaching-erp-admin-data";
-export const ADMIN_DATA_SCHEMA_VERSION = 9;
+export const ADMIN_DATA_SCHEMA_VERSION = 10;
 export const EXAM_RESULTS_STORAGE_KEY = `${ADMIN_DATA_STORAGE_KEY}:results:v1`;
 const EXAM_RESULTS_STORAGE_VERSION = 1;
 export const PROFILE_PHOTO_SIZE_LIMIT = 1024 * 1024;
@@ -273,7 +306,7 @@ export function isSupportedProfilePhotoMimeType(
 }
 
 const DEMO_TRAINING_SEED_VERSION_KEY = `${ADMIN_DATA_STORAGE_KEY}:training-seed-version`;
-const DEMO_TRAINING_SEED_VERSION = "1";
+const DEMO_TRAINING_SEED_VERSION = "5";
 const TEACHER_DASHBOARD_SEED_VERSION_KEY = `${ADMIN_DATA_STORAGE_KEY}:teacher-dashboard-seed-version`;
 const TEACHER_DASHBOARD_SEED_VERSION = "1";
 const MAX_PROFILE_PHOTO_DATA_URL_LENGTH = 1_400_000;
@@ -324,7 +357,10 @@ export type AttendanceMarkInput = Pick<
   AttendanceRecord,
   "studentId" | "status"
 >;
-export type CreateFeeRecordInput = Pick<FeeRecord, "description" | "amount">;
+export type CreateFeeRecordInput = Pick<FeeRecord, "description" | "amount"> &
+  Partial<Pick<FeeRecord, "dueDate" | "discount" | "planFrequency">>;
+export type UpdateFeeRecordInput = Partial<Pick<FeeRecord, "description" | "amount" | "dueDate" | "discount" | "planFrequency">>;
+export type RecordFeePaymentInput = Pick<FeePaymentRecord, "amount" | "method">;
 
 export interface CrudService<T, CreateInput, UpdateInput> {
   list(): T[];
@@ -395,7 +431,9 @@ export interface AdminDataService {
     list(): FeeRecord[];
     listForStudent(studentId: string): FeeRecord[];
     create(studentId: string, input: CreateFeeRecordInput): FeeRecord;
+    update(id: string, input: UpdateFeeRecordInput): FeeRecord;
     confirmPayment(id: string): FeeRecord;
+    recordPayment(id: string, input: RecordFeePaymentInput): FeeRecord;
     delete(id: string): void;
   };
 }
@@ -411,10 +449,6 @@ const demoIds = {
     "22222222-2222-4222-8222-222222222221",
     "22222222-2222-4222-8222-222222222222",
   ],
-  courses: [
-    "33333333-3333-4333-8333-333333333331",
-    "33333333-3333-4333-8333-333333333332",
-  ],
   batches: [
     "44444444-4444-4444-8444-444444444441",
     "44444444-4444-4444-8444-444444444442",
@@ -425,7 +459,41 @@ const demoIds = {
   ],
 };
 
+function createDefaultAcademicClasses(createdAt: string): CourseRecord[] {
+  return DEFAULT_ACADEMIC_CLASS_PRESETS.map((preset, index) => ({
+    id: `77777777-7777-4777-8777-${String(index + 1).padStart(12, "0")}`,
+    name: formatAcademicClassName(
+      preset.academicClass,
+      preset.category,
+      preset.board,
+      preset.medium,
+    ),
+    code: buildAcademicClassCode(
+      preset.academicClass,
+      preset.category,
+      preset.board,
+      preset.medium,
+    ),
+    category: preset.category,
+    academicClass: preset.academicClass,
+    board: preset.board,
+    medium: preset.medium,
+    subjects: [],
+    duration: "",
+    sessionCount: 0,
+    description: "",
+    createdAt,
+  }));
+}
+
 const trainingDemoIds = {
+  inquiries: [
+    "55555555-5555-4555-8555-555555555561",
+    "55555555-5555-4555-8555-555555555562",
+    "55555555-5555-4555-8555-555555555563",
+    "55555555-5555-4555-8555-555555555564",
+    "55555555-5555-4555-8555-555555555565",
+  ],
   students: [
     "11111111-1111-4111-8111-111111111114",
     "11111111-1111-4111-8111-111111111115",
@@ -440,18 +508,6 @@ const trainingDemoIds = {
     "22222222-2222-4222-8222-222222222223",
     "22222222-2222-4222-8222-222222222224",
     "22222222-2222-4222-8222-222222222225",
-  ],
-  courses: [
-    "33333333-3333-4333-8333-333333333341",
-    "33333333-3333-4333-8333-333333333342",
-    "33333333-3333-4333-8333-333333333343",
-    "33333333-3333-4333-8333-333333333344",
-    "33333333-3333-4333-8333-333333333345",
-    "33333333-3333-4333-8333-333333333346",
-    "33333333-3333-4333-8333-333333333347",
-    "33333333-3333-4333-8333-333333333348",
-    "33333333-3333-4333-8333-333333333349",
-    "33333333-3333-4333-8333-333333333350",
   ],
   batches: [
     "44444444-4444-4444-8444-444444444443",
@@ -493,6 +549,7 @@ type DemoTrainingData = Pick<
   | "batches"
   | "teacherBatchAssignments"
   | "enrollments"
+  | "inquiries"
 >;
 
 function createTrainingDemoProfile(
@@ -527,6 +584,8 @@ function createTrainingDemoProfile(
       role === "Teacher" ? `EMP-AI-2026-${String(number).padStart(3, "0")}` : "",
     currentSchool: "",
     currentClass: "",
+    medium: "",
+    academicStream: "",
     city: "",
     state: "",
     pincode: "",
@@ -578,30 +637,6 @@ function createDemoTrainingData(): DemoTrainingData {
       specialization,
     ),
   );
-  const courseDetails = [
-    ["AI Automation", "AI-AUTO", "Artificial Intelligence", "12 weeks", 24],
-    ["AI Developer", "AI-DEV", "Artificial Intelligence", "16 weeks", 32],
-    ["Graphic Design", "GRAPHIC", "Design", "12 weeks", 24],
-    ["Logo Design", "LOGO", "Design", "6 weeks", 12],
-    ["Web Design", "WEB-DES", "Design", "10 weeks", 20],
-    ["App Design", "APP-DES", "Design", "10 weeks", 20],
-    ["Python Programming", "PYTHON", "Programming", "12 weeks", 24],
-    ["UI/UX Design", "UI-UX", "Design", "10 weeks", 20],
-    ["Data Analytics", "DATA-ANA", "Data Analytics", "14 weeks", 28],
-    ["Full-Stack Web Development", "FULL-STACK", "Software Development", "16 weeks", 32],
-  ] as const;
-  const courses: CourseRecord[] = courseDetails.map(
-    ([name, code, category, duration, sessionCount], index) => ({
-      id: trainingDemoIds.courses[index],
-      name,
-      code,
-      category,
-      duration,
-      sessionCount,
-      description: `${name} training for practical AI and IT skills.`,
-      createdAt,
-    }),
-  );
   const batchNames = [
     "AI Automation Weekday",
     "AI Developer Evening",
@@ -630,17 +665,18 @@ function createDemoTrainingData(): DemoTrainingData {
   start.setDate(start.getDate() + 14);
   const end = new Date(start);
   end.setDate(end.getDate() + 84);
-  const batches: BatchRecord[] = courses.map((course, index) => ({
+  const batches: BatchRecord[] = batchNames.map((name, index) => ({
     id: trainingDemoIds.batches[index],
-    name: batchNames[index],
-    courseId: course.id,
+    name,
+    courseId: "",
     code: batchCodes[index],
-    description: `${course.name} instructor-led training batch.`,
+    description: `${name} instructor-led batch.`,
     startDate: start.toISOString().slice(0, 10),
     endDate: end.toISOString().slice(0, 10),
     capacity: 20,
     createdAt,
   }));
+  const courses: CourseRecord[] = [];
   const teacherBatchAssignments: AdminDataState["teacherBatchAssignments"] =
     batches.map((batch, index) => ({
       teacherId: teachers[index % teachers.length].id,
@@ -663,6 +699,94 @@ function createDemoTrainingData(): DemoTrainingData {
     });
   });
 
+  const inquiries: InquiryRecord[] = [
+    {
+      contactName: "Aarav Mehta",
+      email: "aarav.mehta@example.test",
+      phone: "202-555-0101",
+      guardianName: "Neha Mehta",
+      guardianPhone: "202-555-0111",
+      school: "Demo Public School",
+      grade: "Class 8",
+      board: "GSEB",
+      medium: "Gujarati",
+      courseInterest: "Mathematics",
+      source: "Website",
+      preferredBatch: "Weekday evening",
+      status: "new" as const,
+    },
+    {
+      contactName: "Kiara Shah",
+      email: "kiara.shah@example.test",
+      phone: "202-555-0102",
+      guardianName: "Ravi Shah",
+      guardianPhone: "202-555-0112",
+      school: "Demo Valley Academy",
+      grade: "Class 9",
+      board: "CBSE",
+      medium: "English",
+      courseInterest: "AI Automation",
+      source: "School referral",
+      preferredBatch: "Saturday morning",
+      status: "contacted" as const,
+    },
+    {
+      contactName: "Dev Patel",
+      email: "dev.patel@example.test",
+      phone: "202-555-0103",
+      guardianName: "Mira Patel",
+      guardianPhone: "202-555-0113",
+      school: "Demo Central School",
+      grade: "Class 10",
+      board: "ICSE",
+      medium: "Hindi",
+      courseInterest: "Python Programming",
+      source: "Walk-in",
+      preferredBatch: "Weekday afternoon",
+      status: "interested" as const,
+    },
+    {
+      contactName: "Sana Iyer",
+      email: "sana.iyer@example.test",
+      phone: "202-555-0104",
+      guardianName: "Arun Iyer",
+      guardianPhone: "202-555-0114",
+      school: "Demo International School",
+      grade: "Class 7",
+      board: "GSEB",
+      medium: "Gujarati",
+      courseInterest: "Graphic Design",
+      source: "Social media",
+      preferredBatch: "Weekend afternoon",
+      status: "demo-scheduled" as const,
+    },
+    {
+      contactName: "Rohan Das",
+      email: "rohan.das@example.test",
+      phone: "202-555-0105",
+      guardianName: "Anita Das",
+      guardianPhone: "202-555-0115",
+      school: "Demo Community School",
+      grade: "Class 11",
+      board: "CBSE",
+      medium: "Hindi",
+      courseInterest: "Full-Stack Web Development",
+      source: "Phone enquiry",
+      preferredBatch: "Weekday evening",
+      status: "negotiation" as const,
+    },
+  ].map((inquiry, index) => ({
+    id: trainingDemoIds.inquiries[index],
+    gender: "",
+    guardianEmail: "",
+    guardianRelation: "",
+    remarks: "Demo record for the admin enquiry workflow.",
+    preferredTiming: "",
+    studentId: null,
+    createdAt: new Date(Date.now() - index * 24 * 60 * 60 * 1000).toISOString(),
+    ...inquiry,
+  }));
+
   return {
     profiles: [...students, ...teachers],
     userRoles: [
@@ -681,6 +805,7 @@ function createDemoTrainingData(): DemoTrainingData {
     batches,
     teacherBatchAssignments,
     enrollments,
+    inquiries,
   };
 }
 
@@ -701,6 +826,20 @@ function mergeSeedRecords<T>(
 
 function mergeDemoTrainingData(state: AdminDataState): AdminDataState {
   const seed = createDemoTrainingData();
+  const seededInquiries = mergeSeedRecords(
+    state.inquiries,
+    seed.inquiries,
+    ({ id }) => id,
+  ).map((inquiry) => {
+    const seeded = seed.inquiries.find(({ id }) => id === inquiry.id);
+    if (!seeded) return inquiry;
+    return {
+      ...inquiry,
+      grade: inquiry.grade || seeded.grade,
+      board: inquiry.board || seeded.board,
+      medium: inquiry.medium || seeded.medium,
+    };
+  });
   return {
     ...state,
     profiles: mergeSeedRecords(state.profiles, seed.profiles, ({ id }) => id),
@@ -721,6 +860,7 @@ function mergeDemoTrainingData(state: AdminDataState): AdminDataState {
       seed.enrollments,
       ({ id }) => id,
     ),
+    inquiries: seededInquiries,
   };
 }
 
@@ -940,6 +1080,7 @@ export function createDemoAdminData(): AdminDataState {
       employeeId: "",
       currentSchool: "",
       currentClass: "",
+      medium: "",
       city: "",
       state: "",
       pincode: "",
@@ -970,6 +1111,7 @@ export function createDemoAdminData(): AdminDataState {
       employeeId: "",
       currentSchool: "",
       currentClass: "",
+      medium: "",
       city: "",
       state: "",
       pincode: "",
@@ -1000,6 +1142,7 @@ export function createDemoAdminData(): AdminDataState {
       employeeId: "",
       currentSchool: "",
       currentClass: "",
+      medium: "",
       city: "",
       state: "",
       pincode: "",
@@ -1032,6 +1175,7 @@ export function createDemoAdminData(): AdminDataState {
       employeeId: "",
       currentSchool: "",
       currentClass: "",
+      medium: "",
       city: "",
       state: "",
       pincode: "",
@@ -1062,6 +1206,7 @@ export function createDemoAdminData(): AdminDataState {
       employeeId: "",
       currentSchool: "",
       currentClass: "",
+      medium: "",
       city: "",
       state: "",
       pincode: "",
@@ -1104,6 +1249,9 @@ export function createDemoAdminData(): AdminDataState {
         guardianRelation: "",
         school: "",
         grade: "",
+        courseInterest: "",
+        board: "",
+        medium: "",
         source: "",
         preferredBatch: "",
         preferredTiming: "",
@@ -1124,6 +1272,9 @@ export function createDemoAdminData(): AdminDataState {
         guardianRelation: "",
         school: "",
         grade: "",
+        courseInterest: "",
+        board: "",
+        medium: "",
         source: "",
         preferredBatch: "",
         preferredTiming: "",
@@ -1133,33 +1284,12 @@ export function createDemoAdminData(): AdminDataState {
         createdAt: demoCreatedAt,
       },
     ],
-    courses: [
-      {
-        id: demoIds.courses[0],
-        name: "Mathematics",
-        code: "",
-        category: "",
-        duration: "",
-        sessionCount: 0,
-        description: "",
-        createdAt: demoCreatedAt,
-      },
-      {
-        id: demoIds.courses[1],
-        name: "Science",
-        code: "",
-        category: "",
-        duration: "",
-        sessionCount: 0,
-        description: "",
-        createdAt: demoCreatedAt,
-      },
-    ],
+    courses: createDefaultAcademicClasses(demoCreatedAt),
     batches: [
       {
         id: demoIds.batches[0],
         name: "Morning batch",
-        courseId: demoIds.courses[0],
+        courseId: "",
         code: "",
         description: "",
         startDate: "",
@@ -1170,7 +1300,7 @@ export function createDemoAdminData(): AdminDataState {
       {
         id: demoIds.batches[1],
         name: "Evening batch",
-        courseId: demoIds.courses[1],
+        courseId: "",
         code: "",
         description: "",
         startDate: "",
@@ -1275,8 +1405,23 @@ function optionalText(value: unknown, label: string) {
   return value.trim();
 }
 
+function optionalTextArray(value: unknown, label: string) {
+  if (value === undefined || value === null) return [];
+  return requireArray(value, label).map((item, index) =>
+    requireText(item, `${label}[${index}]`),
+  );
+}
+
 function optionalNumber(value: unknown, label: string) {
   if (value === undefined || value === null) return 0;
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+    invalid(`${label} must be a nonnegative number.`);
+  }
+  return value;
+}
+
+function optionalFeeAmount(value: unknown, label: string) {
+  if (value === undefined || value === null) return undefined;
   if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
     invalid(`${label} must be a nonnegative number.`);
   }
@@ -1433,9 +1578,12 @@ function parseProfile(value: unknown): PersonRecord {
     address: optionalText(record.address, "profile.address"),
     photoDataUrl: parseProfilePhoto(record.photoDataUrl),
     admissionNumber: optionalText(record.admissionNumber, "profile.admissionNumber"),
+    primaryCourseId: optionalText(record.primaryCourseId, "profile.primaryCourseId"),
     employeeId: optionalText(record.employeeId, "profile.employeeId"),
     currentSchool: optionalText(record.currentSchool, "profile.currentSchool"),
     currentClass: optionalText(record.currentClass, "profile.currentClass"),
+    medium: optionalText(record.medium, "profile.medium"),
+    academicStream: optionalText(record.academicStream, "profile.academicStream"),
     city: optionalText(record.city, "profile.city"),
     state: optionalText(record.state, "profile.state"),
     pincode: parsePincode(record.pincode),
@@ -1492,6 +1640,9 @@ function parseInquiry(value: unknown): InquiryRecord {
     ),
     school: optionalText(record.school, "inquiry.school"),
     grade: optionalText(record.grade, "inquiry.grade"),
+    courseInterest: optionalText(record.courseInterest, "inquiry.courseInterest"),
+    board: optionalText(record.board, "inquiry.board"),
+    medium: optionalText(record.medium, "inquiry.medium"),
     source: optionalText(record.source, "inquiry.source"),
     preferredBatch: optionalText(record.preferredBatch, "inquiry.preferredBatch"),
     preferredTiming: optionalText(record.preferredTiming, "inquiry.preferredTiming"),
@@ -1512,6 +1663,16 @@ function parseCourse(value: unknown): CourseRecord {
     name: requireText(record.name, "course.name"),
     code: optionalText(record.code, "course.code"),
     category: optionalText(record.category, "course.category"),
+    academicClass: optionalText(record.academicClass, "course.academicClass"),
+    board: optionalText(record.board, "course.board"),
+    medium: optionalText(record.medium, "course.medium"),
+    entrancePreparation: optionalText(
+      record.entrancePreparation,
+      "course.entrancePreparation",
+    ),
+    subjects: optionalTextArray(record.subjects, "course.subjects"),
+    monthlyFee: optionalFeeAmount(record.monthlyFee, "course.monthlyFee"),
+    yearlyFee: optionalFeeAmount(record.yearlyFee, "course.yearlyFee"),
     duration: optionalText(record.duration, "course.duration"),
     sessionCount: optionalNumber(record.sessionCount, "course.sessionCount"),
     description: optionalText(record.description, "course.description"),
@@ -1600,7 +1761,7 @@ function parseBatch(value: unknown): BatchRecord {
   return {
     id: requireId(record.id, "batch.id"),
     name: requireText(record.name, "batch.name"),
-    courseId: requireId(record.courseId, "batch.courseId"),
+    courseId: optionalText(record.courseId, "batch.courseId"),
     code: optionalText(record.code, "batch.code"),
     description: optionalText(record.description, "batch.description"),
     startDate: optionalDateOnly(record.startDate, "batch.startDate"),
@@ -1659,24 +1820,77 @@ function parseFeeStatus(value: unknown): FeeStatus {
   return invalid("fee.status must be unpaid or paid.");
 }
 
+function parseFeePaymentMethod(value: unknown): FeePaymentMethod {
+  if (["cash", "upi", "card", "bank-transfer", "cheque", "other"].includes(String(value))) {
+    return value as FeePaymentMethod;
+  }
+  return invalid("fee payment method is invalid.");
+}
+
+function parseFeePayment(value: unknown): FeePaymentRecord {
+  const record = requireRecord(value, "fee payment");
+  return {
+    id: requireId(record.id, "feePayment.id"),
+    amount: requireDecimalAmount(record.amount, "feePayment.amount"),
+    method: parseFeePaymentMethod(record.method),
+    paidAt: requireDate(record.paidAt, "feePayment.paidAt"),
+    receiptNumber: requireText(record.receiptNumber, "feePayment.receiptNumber"),
+  };
+}
+
 function parseFeeRecord(value: unknown): FeeRecord {
   const record = requireRecord(value, "fee record");
-  const status = parseFeeStatus(record.status);
-  const paidAt =
-    record.paidAt === null
-      ? null
-      : requireDate(record.paidAt, "fee.paidAt");
-  if ((status === "paid") !== (paidAt !== null)) {
-    invalid("A fee must have a payment date only when its status is paid.");
+  const amount = requireDecimalAmount(record.amount, "fee.amount");
+  const discount = record.discount === undefined
+    ? "0"
+    : requireDecimalAmount(record.discount, "fee.discount");
+  if (Number(discount) > Number(amount)) {
+    invalid("Fee discount cannot exceed the billed amount.");
+  }
+  const legacyStatus = parseFeeStatus(record.status);
+  const legacyPaidAt = record.paidAt === null || record.paidAt === undefined
+    ? null
+    : requireDate(record.paidAt, "fee.paidAt");
+  let payments = Array.isArray(record.payments)
+    ? record.payments.map(parseFeePayment)
+    : [];
+  if (payments.length === 0 && legacyStatus === "paid" && legacyPaidAt) {
+    payments = [{
+      id: createId(),
+      amount,
+      method: "other",
+      paidAt: legacyPaidAt,
+      receiptNumber: requireId(record.id, "fee.id"),
+    }];
+  }
+  const paid = payments.reduce((sum, payment) => sum + Number(payment.amount), 0);
+  if (paid > Number(amount) - Number(discount) + 0.005) {
+    invalid("Fee payments cannot exceed the amount after discount.");
+  }
+  const status: FeeStatus = paid + 0.005 >= Number(amount) - Number(discount)
+    ? "paid"
+    : "unpaid";
+  const paidAt = status === "paid"
+    ? payments.reduce<string | null>((latest, payment) => !latest || payment.paidAt > latest ? payment.paidAt : latest, null)
+    : null;
+  const planFrequency = record.planFrequency === undefined
+    ? "one-time"
+    : record.planFrequency;
+  if (!["one-time", "monthly", "six-month-emi", "yearly"].includes(String(planFrequency))) {
+    invalid("fee.planFrequency is invalid.");
   }
   return {
     id: requireId(record.id, "fee.id"),
     studentId: requireId(record.studentId, "fee.studentId"),
     description: requireText(record.description, "fee.description"),
-    amount: requireDecimalAmount(record.amount, "fee.amount"),
+    amount,
     status,
     createdAt: requireDate(record.createdAt, "fee.createdAt"),
     paidAt,
+    dueDate: optionalDateOnly(record.dueDate, "fee.dueDate"),
+    discount,
+    planFrequency: planFrequency as FeePlanFrequency,
+    payments,
   };
 }
 
@@ -1776,7 +1990,9 @@ function validateRelations(state: AdminDataState) {
     }
   }
   for (const batch of state.batches) {
-    if (!courseIds.has(batch.courseId)) invalid("A batch must reference an existing course.");
+    if (batch.courseId && !courseIds.has(batch.courseId)) {
+      invalid("A batch must reference an existing Academic Class.");
+    }
   }
 
   const assignmentPairs = state.teacherBatchAssignments.map(
@@ -1931,6 +2147,7 @@ function assertNoProfileReferences(
   state: AdminDataState,
   profile: PersonRecord,
   role: "Student" | "Teacher",
+  hasAdditionalReferences = false,
 ) {
   const referenced =
     role === "Student"
@@ -1942,7 +2159,8 @@ function assertNoProfileReferences(
         ) ||
         state.examResultReferences.some(
           ({ studentId }) => studentId === profile.id,
-        )
+        ) ||
+        hasAdditionalReferences
       : state.teacherBatchAssignments.some(
           ({ teacherId }) => teacherId === profile.id,
         );
@@ -1958,6 +2176,10 @@ function createPersonCrud(
   role: "Student" | "Teacher",
   read: () => AdminDataState,
   mutate: <R>(operation: (state: AdminDataState) => R) => R,
+  hasAdditionalReferences?: (
+    state: AdminDataState,
+    profile: PersonRecord,
+  ) => boolean,
 ): CrudService<PersonRecord, CreatePersonInput, UpdatePersonInput> {
   const listForRole = (state: AdminDataState) => {
     const userIds = new Set(
@@ -1966,6 +2188,18 @@ function createPersonCrud(
         .map(({ userId }) => userId),
     );
     return state.profiles.filter(({ id }) => userIds.has(id));
+  };
+  const assertPrimaryCourseExists = (
+    state: AdminDataState,
+    profile: PersonRecord,
+  ) => {
+    if (
+      role === "Student" &&
+      profile.primaryCourseId &&
+      !state.courses.some(({ id }) => id === profile.primaryCourseId)
+    ) {
+      invalid("profile.primaryCourseId must reference an existing Course.");
+    }
   };
 
   return {
@@ -1979,6 +2213,7 @@ function createPersonCrud(
           accountState: input.accountState ?? "invited",
           createdAt: new Date().toISOString(),
         });
+        assertPrimaryCourseExists(state, profile);
         if (state.profiles.some(({ id }) => id === profile.id)) {
           throw new AdminDataError("duplicate", "Profile ID already exists.");
         }
@@ -1994,6 +2229,7 @@ function createPersonCrud(
       mutate((state) => {
         const current = profileForRole(state, id, role);
         const updated = parseProfile({ ...current, ...input, id });
+        assertPrimaryCourseExists(state, updated);
         const index = state.profiles.findIndex((profile) => profile.id === id);
         state.profiles[index] = updated;
         return { ...updated };
@@ -2001,7 +2237,12 @@ function createPersonCrud(
     delete: (id) =>
       mutate((state) => {
         const profile = profileForRole(state, id, role);
-        assertNoProfileReferences(state, profile, role);
+        assertNoProfileReferences(
+          state,
+          profile,
+          role,
+          hasAdditionalReferences?.(state, profile),
+        );
         state.profiles = state.profiles.filter(({ id: profileId }) => profileId !== id);
         state.userRoles = state.userRoles.filter(({ userId }) => userId !== id);
       }),
@@ -2133,7 +2374,33 @@ export function createAdminDataService(
     }
     if (seedVersion === DEMO_TRAINING_SEED_VERSION) return state;
 
-    const seededState = mergeDemoTrainingData(state);
+    const legacyCourseIds = new Set(state.courses.map(({ id }) => id));
+    const linkedBatchCount = state.batches.filter(
+      ({ courseId }) => Boolean(courseId),
+    ).length;
+    // Replace only the exact v4 local catalog and links approved for cleanup.
+    const isApprovedLegacyCatalog =
+      seedVersion === "4" &&
+      state.courses.length === 18 &&
+      state.batches.length === 12 &&
+      linkedBatchCount === 12 &&
+      state.batches.every(({ courseId }) => legacyCourseIds.has(courseId)) &&
+      !state.profiles.some(
+        ({ primaryCourseId }) =>
+          primaryCourseId && legacyCourseIds.has(primaryCourseId),
+      ) &&
+      !state.exams.some(({ courseId }) => legacyCourseIds.has(courseId));
+    const catalogState = isApprovedLegacyCatalog
+      ? {
+          ...state,
+          courses: createDefaultAcademicClasses(demoCreatedAt),
+          batches: state.batches.map((batch) => ({
+            ...batch,
+            courseId: "",
+          })),
+        }
+      : state;
+    const seededState = mergeDemoTrainingData(catalogState);
     const hasNewRecords =
       seededState.profiles.length !== state.profiles.length ||
       seededState.userRoles.length !== state.userRoles.length ||
@@ -2142,7 +2409,19 @@ export function createAdminDataService(
       seededState.teacherBatchAssignments.length !==
         state.teacherBatchAssignments.length ||
       seededState.enrollments.length !== state.enrollments.length;
-    if (hasNewRecords) write(seededState);
+    const inquiriesWereAdded =
+      seededState.inquiries.length !== state.inquiries.length;
+    const inquiriesWereEnriched = seededState.inquiries.some((inquiry) => {
+      const existing = state.inquiries.find(({ id }) => id === inquiry.id);
+      return existing && (
+        existing.grade !== inquiry.grade ||
+        existing.board !== inquiry.board ||
+        existing.medium !== inquiry.medium
+      );
+    });
+    if (hasNewRecords || inquiriesWereAdded || inquiriesWereEnriched) {
+      write(seededState);
+    }
     markDemoTrainingSeedApplied();
     return seededState;
   };
@@ -2492,6 +2771,8 @@ export function createAdminDataService(
           : [],
         currentSchool: inquiry.school,
         currentClass: inquiry.grade,
+        educationBoard: inquiry.board,
+        medium: inquiry.medium,
         accountState: "invited",
         createdAt: new Date().toISOString(),
       });
@@ -2510,7 +2791,15 @@ export function createAdminDataService(
 
   return {
     inquiries,
-    students: createPersonCrud("Student", read, mutate),
+    students: createPersonCrud(
+      "Student",
+      read,
+      mutate,
+      (state, student) =>
+        readExamResults(state).some(
+          (result) => result.studentId === student.id,
+        ),
+    ),
     teachers: createPersonCrud("Teacher", read, mutate),
     courses: createRecordCrud(
       "courses",
@@ -2520,12 +2809,20 @@ export function createAdminDataService(
       (record, input: UpdateCourseInput) => parseCourse({ ...record, ...input }),
       (course, state) => {
         if (
+          state.profiles.some(
+            (profile) =>
+              profile.primaryCourseId === course.id &&
+              state.userRoles.some(
+                (userRole) =>
+                  userRole.userId === profile.id && userRole.role === "Student",
+              ),
+          ) ||
           state.batches.some((batch) => batch.courseId === course.id) ||
           state.exams.some((exam) => exam.courseId === course.id)
         ) {
           throw new AdminDataError(
             "relationship-conflict",
-            "Remove related batches and Exams before deleting this Course.",
+            "Remove related Students, batches, and Exams before removing this Academic Class.",
           );
         }
       },
@@ -2845,9 +3142,47 @@ export function createAdminDataService(
             status: "unpaid",
             createdAt: new Date().toISOString(),
             paidAt: null,
+            dueDate: input.dueDate ?? "",
+            discount: input.discount ?? "0",
+            planFrequency: input.planFrequency ?? "one-time",
+            payments: [],
           });
           state.feeRecords.push(fee);
           return { ...fee };
+        }),
+      update: (id, input) =>
+        mutate((state) => {
+          const fee = findById(state.feeRecords, requireId(id, "fee.id"), "Fee record");
+          const updated = parseFeeRecord({ ...fee, ...input });
+          const index = state.feeRecords.findIndex(({ id: feeId }) => feeId === fee.id);
+          state.feeRecords[index] = updated;
+          return { ...updated, payments: updated.payments.map((payment) => ({ ...payment })) };
+        }),
+      recordPayment: (id, input) =>
+        mutate((state) => {
+          const fee = findById(
+            state.feeRecords,
+            requireId(id, "fee.id"),
+            "Fee record",
+          );
+          const paymentAmount = Number(requireDecimalAmount(input.amount, "feePayment.amount"));
+          const feeBalance = Number(fee.amount) - Number(fee.discount) - fee.payments.reduce((sum, payment) => sum + Number(payment.amount), 0);
+          if (paymentAmount <= 0 || paymentAmount > feeBalance + 0.005) {
+            throw new AdminDataError("validation-failed", "Payment must be greater than zero and no more than the outstanding fee balance.");
+          }
+          const paidAt = new Date().toISOString();
+          const payment = parseFeePayment({
+            id: createId(),
+            amount: input.amount,
+            method: input.method,
+            paidAt,
+            receiptNumber: `RCP-${Date.now()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`,
+          });
+          fee.payments.push(payment);
+          const paid = fee.payments.reduce((sum, item) => sum + Number(item.amount), 0);
+          fee.status = paid + 0.005 >= Number(fee.amount) - Number(fee.discount) ? "paid" : "unpaid";
+          fee.paidAt = fee.status === "paid" ? paidAt : null;
+          return { ...fee, payments: fee.payments.map((item) => ({ ...item })) };
         }),
       confirmPayment: (id) =>
         mutate((state) => {
@@ -2862,9 +3197,18 @@ export function createAdminDataService(
               "Payment has already been recorded for this fee.",
             );
           }
+          const outstanding = Number(fee.amount) - Number(fee.discount) - fee.payments.reduce((sum, payment) => sum + Number(payment.amount), 0);
+          const paidAt = new Date().toISOString();
+          fee.payments.push(parseFeePayment({
+            id: createId(),
+            amount: outstanding.toFixed(2),
+            method: "other",
+            paidAt,
+            receiptNumber: `RCP-${Date.now()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`,
+          }));
           fee.status = "paid";
-          fee.paidAt = new Date().toISOString();
-          return { ...fee };
+          fee.paidAt = paidAt;
+          return { ...fee, payments: fee.payments.map((item) => ({ ...item })) };
         }),
       delete: (id) =>
         mutate((state) => {
@@ -2875,10 +3219,10 @@ export function createAdminDataService(
           if (index < 0) {
             throw new AdminDataError("not-found", "Fee record was not found.");
           }
-          if (state.feeRecords[index].status === "paid") {
+          if (state.feeRecords[index].payments.length > 0) {
             throw new AdminDataError(
               "relationship-conflict",
-              "Paid fee records cannot be deleted.",
+              "Fee records with payments cannot be deleted.",
             );
           }
           state.feeRecords.splice(index, 1);

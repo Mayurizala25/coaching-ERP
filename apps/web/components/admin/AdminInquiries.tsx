@@ -2,67 +2,32 @@
 
 import {
   AdminDataError,
+  COURSE_BOARD_SUGGESTIONS,
+  COURSE_CLASS_OPTIONS,
   type InquiryRecord,
 } from "@coaching-erp/shared";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { createBrowserAdminDataService } from "../../lib/admin-data";
 import styles from "./admin-inquiries.module.css";
 
 type InquiryDialog =
-  | { kind: "create" }
   | { kind: "view"; inquiry: InquiryRecord }
   | { kind: "edit"; inquiry: InquiryRecord }
-  | { kind: "delete"; inquiry: InquiryRecord }
   | { kind: "convert"; inquiry: InquiryRecord };
 
 type InquiryForm = {
   contactName: string;
-  email: string;
   phone: string;
-  gender: string;
-  guardianName: string;
-  guardianEmail: string;
-  guardianPhone: string;
-  guardianRelation: string;
-  school: string;
   grade: string;
-  source: string;
-  preferredBatchTiming: string;
-  remarks: string;
-  status: InquiryRecord["status"];
+  board: string;
 };
-
-type DateFilter = "all" | "7-days" | "30-days";
-type ConversionFilter = "all" | "not-converted" | "converted";
 
 const emptyForm: InquiryForm = {
   contactName: "",
-  email: "",
   phone: "",
-  gender: "",
-  guardianName: "",
-  guardianEmail: "",
-  guardianPhone: "",
-  guardianRelation: "",
-  school: "",
   grade: "",
-  source: "",
-  preferredBatchTiming: "",
-  remarks: "",
-  status: "new",
-};
-const inquiryStatusLabels: Record<InquiryRecord["status"], string> = {
-  new: "New",
-  contacted: "Contacted",
-  interested: "Interested",
-  "demo-scheduled": "Demo Scheduled",
-  "demo-completed": "Demo Completed",
-  negotiation: "Negotiation",
-  converted: "Converted",
-  lost: "Lost",
-  "not-interested": "Not Interested",
+  board: "",
 };
 
 function getErrorMessage(error: unknown) {
@@ -72,24 +37,16 @@ function getErrorMessage(error: unknown) {
   return "The inquiry could not be saved. Please try again.";
 }
 
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: "medium",
-  }).format(new Date(value));
-}
-
 function InquiryActions({
   inquiry,
   onView,
   onEdit,
   onConvert,
-  onDelete,
 }: {
   inquiry: InquiryRecord;
   onView: (inquiry: InquiryRecord) => void;
   onEdit: (inquiry: InquiryRecord) => void;
   onConvert: (inquiry: InquiryRecord) => void;
-  onDelete: (inquiry: InquiryRecord) => void;
 }) {
   const menuRef = useRef<HTMLDetailsElement>(null);
   const invoke = (action: (record: InquiryRecord) => void) => {
@@ -109,7 +66,7 @@ function InquiryActions({
           role="menuitem"
           type="button"
         >
-          View
+          Details
         </button>
         <button
           className={styles.actionMenuItem}
@@ -129,37 +86,20 @@ function InquiryActions({
             Convert
           </button>
         )}
-        <button
-          className={`${styles.actionMenuItem} ${styles.dangerMenuItem}`}
-          onClick={() => invoke(onDelete)}
-          role="menuitem"
-          type="button"
-        >
-          Delete
-        </button>
       </div>
     </details>
   );
 }
 
 export default function AdminInquiries() {
-  const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [inquiries, setInquiries] = useState<InquiryRecord[]>([]);
-  const [students, setStudents] = useState<
-    ReturnType<ReturnType<typeof createBrowserAdminDataService>["students"]["list"]>
-  >([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
-  const [actionError, setActionError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [search, setSearch] = useState("");
-  const [dateFilter, setDateFilter] = useState<DateFilter>("all");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [sourceFilter, setSourceFilter] = useState("all");
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const [conversionFilter, setConversionFilter] =
-    useState<ConversionFilter>("all");
+  const [classFilter, setClassFilter] = useState("all");
+  const [boardFilter, setBoardFilter] = useState("all");
   const [dialog, setDialog] = useState<InquiryDialog | null>(null);
   const [form, setForm] = useState<InquiryForm>(emptyForm);
   const [formErrors, setFormErrors] = useState<Partial<InquiryForm>>({});
@@ -169,7 +109,6 @@ export default function AdminInquiries() {
   function reloadData() {
     const service = createBrowserAdminDataService();
     setInquiries(service.inquiries.list());
-    setStudents(service.students.list());
   }
 
   useEffect(() => {
@@ -194,40 +133,22 @@ export default function AdminInquiries() {
   }, [dialog]);
 
   const searchTerm = search.trim().toLocaleLowerCase();
-  const dateThreshold =
-    dateFilter === "7-days"
-      ? Date.now() - 7 * 24 * 60 * 60 * 1000
-      : dateFilter === "30-days"
-        ? Date.now() - 30 * 24 * 60 * 60 * 1000
-        : null;
   const filteredInquiries = inquiries
     .filter((inquiry) => {
-      const converted = inquiry.studentId !== null;
-      const matchesConversion =
-        conversionFilter === "all" ||
-        (conversionFilter === "converted" && converted) ||
-        (conversionFilter === "not-converted" && !converted);
-      const matchesDate =
-        dateThreshold === null ||
-        new Date(inquiry.createdAt).getTime() >= dateThreshold;
       const matchesSearch =
         !searchTerm ||
         inquiry.contactName.toLocaleLowerCase().includes(searchTerm) ||
-        inquiry.email.toLocaleLowerCase().includes(searchTerm) ||
         inquiry.phone.toLocaleLowerCase().includes(searchTerm) ||
-        inquiry.guardianName.toLocaleLowerCase().includes(searchTerm) ||
-        inquiry.guardianPhone.toLocaleLowerCase().includes(searchTerm);
-      const matchesStatus =
-        statusFilter === "all" || inquiry.status === statusFilter;
-      const matchesSource =
-        sourceFilter === "all" || inquiry.source === sourceFilter;
-
+        inquiry.grade.toLocaleLowerCase().includes(searchTerm) ||
+        inquiry.board.toLocaleLowerCase().includes(searchTerm);
+      const matchesClass =
+        classFilter === "all" || inquiry.grade === classFilter;
+      const matchesBoard =
+        boardFilter === "all" || inquiry.board === boardFilter;
       return (
-        matchesConversion &&
-        matchesDate &&
         matchesSearch &&
-        matchesStatus &&
-        matchesSource
+        matchesClass &&
+        matchesBoard
       );
     })
     .sort(
@@ -235,9 +156,12 @@ export default function AdminInquiries() {
         new Date(right.createdAt).getTime() -
         new Date(left.createdAt).getTime(),
     );
-  const inquirySources = [
-    ...new Set(inquiries.map(({ source }) => source).filter(Boolean)),
-  ].sort();
+  const inquiryBoards = [
+    ...new Set([
+      ...COURSE_BOARD_SUGGESTIONS,
+      ...inquiries.map(({ board }) => board.trim()).filter(Boolean),
+    ]),
+  ].sort((left, right) => left.localeCompare(right));
 
   function updateFormField<K extends keyof InquiryForm>(
     field: K,
@@ -246,34 +170,20 @@ export default function AdminInquiries() {
     setForm((current) => ({ ...current, [field]: value }));
   }
 
-  function openForm(kind: "create" | "edit", inquiry?: InquiryRecord) {
-    if (kind === "create") {
-      router.push("/admin/inquiries/new");
-      return;
-    }
-    setActionError("");
+  function openForm(inquiry: InquiryRecord) {
     setSuccessMessage("");
     setDialogError("");
     setFormErrors({});
-    setForm(
-      inquiry
-        ? {
-            ...emptyForm,
-            ...inquiry,
-            preferredBatchTiming: [
-              inquiry.preferredBatch,
-              inquiry.preferredTiming,
-            ]
-              .filter(Boolean)
-              .join(" / "),
-          }
-        : emptyForm,
-    );
-    setDialog(inquiry ? { kind, inquiry } : null);
+    setForm({
+      contactName: inquiry.contactName,
+      phone: inquiry.phone,
+      grade: inquiry.grade,
+      board: inquiry.board,
+    });
+    setDialog({ kind: "edit", inquiry });
   }
 
   function openDialog(nextDialog: InquiryDialog) {
-    setActionError("");
     setSuccessMessage("");
     setDialogError("");
     setDialog(nextDialog);
@@ -289,25 +199,17 @@ export default function AdminInquiries() {
   function validateForm() {
     const errors: Partial<InquiryForm> = {};
     const contactName = form.contactName.trim();
-    const email = form.email.trim();
-
-    if (!contactName) errors.contactName = "Enter the contact name.";
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      errors.email = "Enter a valid email address.";
-    }
-    if (!form.phone.trim()) errors.phone = "Enter the student's phone number.";
-    if (!form.guardianName.trim()) errors.guardianName = "Enter the guardian's name.";
-    if (!form.guardianPhone.trim()) {
-      errors.guardianPhone = "Enter the guardian's phone number.";
-    }
-
+    if (!contactName) errors.contactName = "Enter the student name.";
+    if (!form.phone.trim()) errors.phone = "Enter the contact number.";
+    if (!form.grade) errors.grade = "Select the academic class.";
+    if (!form.board.trim()) errors.board = "Enter the education board.";
     setFormErrors(errors);
     return Object.keys(errors).length === 0;
   }
 
   function handleSave(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!dialog || (dialog.kind !== "create" && dialog.kind !== "edit")) return;
+    if (!dialog || dialog.kind !== "edit") return;
     if (!validateForm()) return;
 
     setIsSaving(true);
@@ -315,20 +217,14 @@ export default function AdminInquiries() {
     try {
       const service = createBrowserAdminDataService();
       const input = {
+        ...dialog.inquiry,
         ...form,
         contactName: form.contactName.trim(),
-        email: form.email.trim(),
-        preferredBatch: form.preferredBatchTiming,
-        preferredTiming: "",
+        phone: form.phone.trim(),
       };
 
-      if (dialog.kind === "create") {
-        service.inquiries.create(input);
-        setSuccessMessage("Inquiry added.");
-      } else {
-        service.inquiries.update(dialog.inquiry.id, input);
-        setSuccessMessage("Inquiry updated.");
-      }
+      service.inquiries.update(dialog.inquiry.id, input);
+      setSuccessMessage("Enquiry details updated.");
 
       reloadData();
       setDialog(null);
@@ -340,19 +236,14 @@ export default function AdminInquiries() {
   }
 
   function handleConfirm() {
-    if (!dialog || (dialog.kind !== "delete" && dialog.kind !== "convert")) return;
+    if (dialog?.kind !== "convert") return;
 
     setIsSaving(true);
     setDialogError("");
     try {
       const service = createBrowserAdminDataService();
-      if (dialog.kind === "delete") {
-        service.inquiries.delete(dialog.inquiry.id);
-        setSuccessMessage("Inquiry deleted.");
-      } else {
-        service.inquiries.convertToStudent(dialog.inquiry.id);
-        setSuccessMessage("Inquiry converted to a student.");
-      }
+      service.inquiries.convertToStudent(dialog.inquiry.id);
+      setSuccessMessage("Inquiry converted to a student.");
 
       reloadData();
       setDialog(null);
@@ -363,27 +254,17 @@ export default function AdminInquiries() {
     }
   }
 
-  const convertedCount = inquiries.filter(
-    (inquiry) => inquiry.studentId !== null,
-  ).length;
 
   return (
     <div className={styles.page}>
       <header className={styles.pageHeading}>
         <div>
-          <p className={styles.eyebrow}>Admin management</p>
-          <h1>Enquiries</h1>
+          <p className={styles.eyebrow}>Admissions workspace</p>
+          <h1>Student enquiries</h1>
           <p className={styles.description}>
-            Manage and track prospective student enquiries.
+            Review and update student name, class, contact number, and education board.
           </p>
         </div>
-        <button
-          className={styles.primaryButton}
-          onClick={() => openForm("create")}
-          type="button"
-        >
-          <span aria-hidden="true">+</span> Add Enquiry
-        </button>
       </header>
 
       {loadError && (
@@ -391,31 +272,11 @@ export default function AdminInquiries() {
           {loadError}
         </p>
       )}
-      {actionError && (
-        <p className={styles.errorBanner} role="alert">
-          {actionError}
-        </p>
-      )}
       {successMessage && (
         <p className={styles.successBanner} role="status">
           {successMessage}
         </p>
       )}
-
-      <section aria-label="Inquiry summary" className={styles.summaryGrid}>
-        <article className={styles.summaryCard}>
-          <span>Total inquiries</span>
-          <strong>{inquiries.length}</strong>
-        </article>
-        <article className={styles.summaryCard}>
-          <span>Not converted</span>
-          <strong>{inquiries.length - convertedCount}</strong>
-        </article>
-        <article className={styles.summaryCard}>
-          <span>Converted</span>
-          <strong>{convertedCount}</strong>
-        </article>
-      </section>
 
       <section aria-label="Inquiry records" className={styles.panel}>
         <div className={styles.toolbar}>
@@ -427,75 +288,28 @@ export default function AdminInquiries() {
             </svg>
             <input
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search by name, phone, or email"
+              placeholder="Search student name, class, contact number, or board"
               type="search"
               value={search}
             />
           </label>
-          <button
-            aria-controls="inquiry-filters"
-            aria-expanded={filtersOpen}
-            className={styles.secondaryButton}
-            onClick={() => setFiltersOpen((open) => !open)}
-            type="button"
-          >
-            Filters
-          </button>
         </div>
-        {filtersOpen && (
-          <div className={styles.filterOptions} id="inquiry-filters">
+          <div aria-label="Filter enquiries" className={styles.filterOptions}>
             <label className={styles.selectField}>
-              <span>Conversion</span>
-              <select
-                onChange={(event) =>
-                  setConversionFilter(event.target.value as ConversionFilter)
-                }
-                value={conversionFilter}
-              >
-                <option value="all">All inquiries</option>
-                <option value="not-converted">Not converted</option>
-                <option value="converted">Converted</option>
+              <span>Class</span>
+              <select onChange={(event) => setClassFilter(event.target.value)} value={classFilter}>
+                <option value="all">All classes</option>
+                {COURSE_CLASS_OPTIONS.map((grade) => <option key={grade} value={grade}>{grade}</option>)}
               </select>
             </label>
             <label className={styles.selectField}>
-              <span>Date received</span>
-              <select
-                onChange={(event) =>
-                  setDateFilter(event.target.value as DateFilter)
-                }
-                value={dateFilter}
-              >
-                <option value="all">Any time</option>
-                <option value="7-days">Last 7 days</option>
-                <option value="30-days">Last 30 days</option>
-              </select>
-            </label>
-            <label className={styles.selectField}>
-              <span>Status</span>
-              <select
-                onChange={(event) => setStatusFilter(event.target.value)}
-                value={statusFilter}
-              >
-                <option value="all">All Statuses</option>
-                {Object.entries(inquiryStatusLabels).map(([value, label]) => (
-                  <option key={value} value={value}>{label}</option>
-                ))}
-              </select>
-            </label>
-            <label className={styles.selectField}>
-              <span>Source</span>
-              <select
-                onChange={(event) => setSourceFilter(event.target.value)}
-                value={sourceFilter}
-              >
-                <option value="all">All Sources</option>
-                {inquirySources.map((source) => (
-                  <option key={source} value={source}>{source}</option>
-                ))}
+              <span>Education board</span>
+              <select onChange={(event) => setBoardFilter(event.target.value)} value={boardFilter}>
+                <option value="all">All boards</option>
+                {inquiryBoards.map((board) => <option key={board} value={board}>{board}</option>)}
               </select>
             </label>
           </div>
-        )}
 
         {isLoading ? (
           <p className={styles.emptyState} role="status">
@@ -514,7 +328,7 @@ export default function AdminInquiries() {
             </strong>
             <span>
               {inquiries.length === 0
-                ? "Add an inquiry to start managing prospective students."
+                ? "Enquiries received through your website will appear here."
                 : "Try a different search or filter."}
             </span>
           </div>
@@ -524,11 +338,10 @@ export default function AdminInquiries() {
               <table className={styles.table}>
               <thead>
                 <tr>
-                  <th scope="col">Student</th>
-                  <th scope="col">Guardian</th>
-                  <th scope="col">Source</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Date</th>
+                  <th scope="col">Student name</th>
+                  <th scope="col">Class</th>
+                  <th scope="col">Contact number</th>
+                  <th scope="col">Education board</th>
                   <th scope="col">
                     <span className={styles.srOnly}>Actions</span>
                   </th>
@@ -541,41 +354,17 @@ export default function AdminInquiries() {
                       <strong className={styles.contactName}>
                         {inquiry.contactName}
                       </strong>
-                      <div>{inquiry.phone || "—"}</div>
-                      <div>{inquiry.email || "—"}</div>
                     </td>
-                    <td>
-                      <strong>{inquiry.guardianName || "—"}</strong>
-                      <div>{inquiry.guardianPhone || "—"}</div>
-                      <div>{inquiry.guardianEmail || "—"}</div>
-                    </td>
-                    <td>{inquiry.source || "—"}</td>
-                    <td>
-                      <span
-                        className={`${styles.conversionBadge} ${
-                          inquiry.status === "converted"
-                            ? styles.convertedBadge
-                            : styles.notConvertedBadge
-                        }`}
-                      >
-                        {inquiryStatusLabels[inquiry.status]}
-                      </span>
-                    </td>
-                    <td>
-                      <time dateTime={inquiry.createdAt}>
-                        {formatDate(inquiry.createdAt)}
-                      </time>
-                    </td>
+                    <td>{inquiry.grade || "—"}</td>
+                    <td>{inquiry.phone || "—"}</td>
+                    <td>{inquiry.board || "—"}</td>
                     <td>
                       <InquiryActions
                         inquiry={inquiry}
                         onConvert={(record) =>
                           openDialog({ kind: "convert", inquiry: record })
                         }
-                        onDelete={(record) =>
-                          openDialog({ kind: "delete", inquiry: record })
-                        }
-                        onEdit={(record) => openForm("edit", record)}
+                        onEdit={openForm}
                         onView={(record) =>
                           openDialog({ kind: "view", inquiry: record })
                         }
@@ -594,33 +383,19 @@ export default function AdminInquiries() {
                       <h2 className={styles.contactName}>
                         {inquiry.contactName}
                       </h2>
-                      <span>{inquiry.phone || inquiry.email}</span>
+                      <span>{inquiry.phone || "No contact number"}</span>
                     </div>
-                    <span
-                      className={`${styles.conversionBadge} ${
-                        inquiry.status === "converted"
-                          ? styles.convertedBadge
-                          : styles.notConvertedBadge
-                      }`}
-                    >
-                      {inquiryStatusLabels[inquiry.status]}
-                    </span>
                   </div>
-                  <time
-                    className={styles.mobileDate}
-                    dateTime={inquiry.createdAt}
-                  >
-                    Received {formatDate(inquiry.createdAt)}
-                  </time>
+                  <div className={styles.mobileAcademic}>
+                    <strong>{inquiry.grade || "Class not selected"}</strong>
+                    <span>{inquiry.board || "Board not selected"}</span>
+                  </div>
                   <InquiryActions
                     inquiry={inquiry}
                     onConvert={(record) =>
                       openDialog({ kind: "convert", inquiry: record })
                     }
-                    onDelete={(record) =>
-                      openDialog({ kind: "delete", inquiry: record })
-                    }
-                    onEdit={(record) => openForm("edit", record)}
+                    onEdit={openForm}
                     onView={(record) =>
                       openDialog({ kind: "view", inquiry: record })
                     }
@@ -658,15 +433,11 @@ export default function AdminInquiries() {
               <div>
                 <p className={styles.eyebrow}>Inquiry record</p>
                 <h2 id="inquiry-dialog-title">
-                  {dialog.kind === "create"
-                    ? "Add inquiry"
-                    : dialog.kind === "edit"
-                      ? "Edit inquiry"
-                      : dialog.kind === "view"
-                        ? "Inquiry details"
-                        : dialog.kind === "convert"
-                          ? "Convert to student"
-                          : "Delete inquiry"}
+                  {dialog.kind === "edit"
+                    ? "Edit enquiry"
+                    : dialog.kind === "view"
+                      ? "Enquiry details"
+                      : "Convert to student"}
                 </h2>
               </div>
               <button
@@ -680,13 +451,14 @@ export default function AdminInquiries() {
               </button>
             </div>
 
-            {(dialog.kind === "create" || dialog.kind === "edit") && (
+            {dialog.kind === "edit" && (
               <form className={styles.form} onSubmit={handleSave} noValidate>
                 <label className={styles.formField}>
-                  <span>Contact name</span>
+                  <span>Student name</span>
                   <input
                     autoComplete="name"
                     autoFocus
+                    required
                     aria-describedby={
                       formErrors.contactName ? "contact-name-error" : undefined
                     }
@@ -697,7 +469,6 @@ export default function AdminInquiries() {
                         contactName: event.target.value,
                       }))
                     }
-                    required
                     value={form.contactName}
                   />
                   {formErrors.contactName && (
@@ -707,28 +478,7 @@ export default function AdminInquiries() {
                   )}
                 </label>
                 <label className={styles.formField}>
-                  <span>Email address</span>
-                  <input
-                    autoComplete="email"
-                    aria-describedby={formErrors.email ? "email-error" : undefined}
-                    aria-invalid={Boolean(formErrors.email)}
-                    onChange={(event) =>
-                      setForm((current) => ({
-                        ...current,
-                        email: event.target.value,
-                      }))
-                    }
-                    type="email"
-                    value={form.email}
-                  />
-                  {formErrors.email && (
-                    <small id="email-error" role="alert">
-                      {formErrors.email}
-                    </small>
-                  )}
-                </label>
-                <label className={styles.formField}>
-                  <span>Student phone</span>
+                  <span>Contact number</span>
                   <input
                     autoComplete="tel"
                     aria-describedby={formErrors.phone ? "student-phone-error" : undefined}
@@ -745,132 +495,32 @@ export default function AdminInquiries() {
                   )}
                 </label>
                 <label className={styles.formField}>
-                  <span>Gender</span>
+                  <span>Class</span>
                   <select
-                    onChange={(event) => updateFormField("gender", event.target.value)}
-                    value={form.gender}
-                  >
-                    <option value="">Select gender</option>
-                    <option value="Male">Male</option>
-                    <option value="Female">Female</option>
-                    <option value="Other">Other</option>
-                  </select>
-                </label>
-                <label className={styles.formField}>
-                  <span>Guardian name</span>
-                  <input
-                    aria-describedby={
-                      formErrors.guardianName ? "guardian-name-error" : undefined
-                    }
-                    aria-invalid={Boolean(formErrors.guardianName)}
-                    onChange={(event) => updateFormField("guardianName", event.target.value)}
-                    required
-                    value={form.guardianName}
-                  />
-                  {formErrors.guardianName && (
-                    <small id="guardian-name-error" role="alert">
-                      {formErrors.guardianName}
-                    </small>
-                  )}
-                </label>
-                <label className={styles.formField}>
-                  <span>Guardian phone</span>
-                  <input
-                    autoComplete="tel"
-                    aria-describedby={
-                      formErrors.guardianPhone ? "guardian-phone-error" : undefined
-                    }
-                    aria-invalid={Boolean(formErrors.guardianPhone)}
-                    onChange={(event) => updateFormField("guardianPhone", event.target.value)}
-                    required
-                    type="tel"
-                    value={form.guardianPhone}
-                  />
-                  {formErrors.guardianPhone && (
-                    <small id="guardian-phone-error" role="alert">
-                      {formErrors.guardianPhone}
-                    </small>
-                  )}
-                </label>
-                <label className={styles.formField}>
-                  <span>Guardian email</span>
-                  <input
-                    autoComplete="email"
-                    onChange={(event) => updateFormField("guardianEmail", event.target.value)}
-                    type="email"
-                    value={form.guardianEmail}
-                  />
-                </label>
-                <label className={styles.formField}>
-                  <span>Relation</span>
-                  <select
-                    onChange={(event) => updateFormField("guardianRelation", event.target.value)}
-                    value={form.guardianRelation}
-                  >
-                    <option value="">Select relation</option>
-                    <option value="Father">Father</option>
-                    <option value="Mother">Mother</option>
-                    <option value="Guardian">Guardian</option>
-                    <option value="Other">Other</option>
-                  </select>
-                </label>
-                <label className={styles.formField}>
-                  <span>School</span>
-                  <input
-                    onChange={(event) => updateFormField("school", event.target.value)}
-                    value={form.school}
-                  />
-                </label>
-                <label className={styles.formField}>
-                  <span>Class / grade</span>
-                  <input
+                    aria-describedby={formErrors.grade ? "class-error" : undefined}
+                    aria-invalid={Boolean(formErrors.grade)}
                     onChange={(event) => updateFormField("grade", event.target.value)}
+                    required
                     value={form.grade}
-                  />
-                </label>
-                <label className={styles.formField}>
-                  <span>Source</span>
-                  <select
-                    onChange={(event) => updateFormField("source", event.target.value)}
-                    value={form.source}
                   >
-                    <option value="">Select source</option>
-                    {inquirySources.map((source) => (
-                      <option key={source} value={source}>{source}</option>
-                    ))}
+                    <option value="">Select class</option>
+                    {form.grade && !COURSE_CLASS_OPTIONS.includes(form.grade) && <option value={form.grade}>{form.grade} (existing)</option>}
+                    {COURSE_CLASS_OPTIONS.map((grade) => <option key={grade} value={grade}>{grade}</option>)}
                   </select>
+                  {formErrors.grade && <small id="class-error" role="alert">{formErrors.grade}</small>}
                 </label>
                 <label className={styles.formField}>
-                  <span>Preferred batch / timing</span>
+                  <span>Education board</span>
                   <input
-                    onChange={(event) => updateFormField("preferredBatchTiming", event.target.value)}
-                    value={form.preferredBatchTiming}
+                    aria-describedby={formErrors.board ? "board-error" : undefined}
+                    aria-invalid={Boolean(formErrors.board)}
+                    list="inquiry-board-options"
+                    onChange={(event) => updateFormField("board", event.target.value)}
+                    required
+                    value={form.board}
                   />
-                </label>
-                <label className={styles.formField}>
-                  <span>Status</span>
-                  <select
-                    onChange={(event) =>
-                      updateFormField("status", event.target.value as InquiryRecord["status"])
-                    }
-                    value={form.status}
-                  >
-                    {Object.entries(inquiryStatusLabels).map(([value, label]) => (
-                      <option key={value} value={value}>{label}</option>
-                    ))}
-                  </select>
-                </label>
-                <label className={styles.formField}>
-                  <span>Remarks</span>
-                  <textarea
-                    maxLength={1000}
-                    onChange={(event) => updateFormField("remarks", event.target.value)}
-                    rows={3}
-                    value={form.remarks}
-                  />
-                  <small className={styles.characterCount}>
-                    {form.remarks.length}/1000
-                  </small>
+                  <datalist id="inquiry-board-options">{COURSE_BOARD_SUGGESTIONS.map((board) => <option key={board} value={board} />)}</datalist>
+                  {formErrors.board && <small id="board-error" role="alert">{formErrors.board}</small>}
                 </label>
                 {dialogError && (
                   <p className={styles.dialogError} role="alert">
@@ -891,11 +541,7 @@ export default function AdminInquiries() {
                     disabled={isSaving}
                     type="submit"
                   >
-                    {isSaving
-                      ? "Saving…"
-                      : dialog.kind === "create"
-                        ? "Add inquiry"
-                        : "Save changes"}
+                    {isSaving ? "Saving…" : "Save changes"}
                   </button>
                 </div>
               </form>
@@ -905,69 +551,21 @@ export default function AdminInquiries() {
               <div className={styles.viewContent}>
                 <dl className={styles.details}>
                   <div>
-                    <dt>Contact name</dt>
+                    <dt>Student name</dt>
                     <dd>{dialog.inquiry.contactName}</dd>
                   </div>
                   <div>
-                    <dt>Email address</dt>
-                    <dd>{dialog.inquiry.email}</dd>
-                  </div>
-                  <div>
-                    <dt>Phone</dt>
+                    <dt>Contact number</dt>
                     <dd>{dialog.inquiry.phone || "—"}</dd>
                   </div>
                   <div>
-                    <dt>Gender</dt>
-                    <dd>{dialog.inquiry.gender || "—"}</dd>
+                    <dt>Class</dt>
+                    <dd>{dialog.inquiry.grade || "—"}</dd>
                   </div>
                   <div>
-                    <dt>Guardian</dt>
-                    <dd>
-                      {dialog.inquiry.guardianName || "—"}
-                      {dialog.inquiry.guardianRelation
-                        ? ` · ${dialog.inquiry.guardianRelation}`
-                        : ""}
-                      {dialog.inquiry.guardianPhone
-                        ? ` · ${dialog.inquiry.guardianPhone}`
-                        : ""}
-                    </dd>
+                    <dt>Education board</dt>
+                    <dd>{dialog.inquiry.board || "—"}</dd>
                   </div>
-                  <div>
-                    <dt>Source</dt>
-                    <dd>{dialog.inquiry.source || "—"}</dd>
-                  </div>
-                  <div>
-                    <dt>Status</dt>
-                    <dd>{inquiryStatusLabels[dialog.inquiry.status]}</dd>
-                  </div>
-                  <div>
-                    <dt>School / class</dt>
-                    <dd>
-                      {[dialog.inquiry.school, dialog.inquiry.grade]
-                        .filter(Boolean)
-                        .join(" · ") || "—"}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Date received</dt>
-                    <dd>{formatDate(dialog.inquiry.createdAt)}</dd>
-                  </div>
-                  <div>
-                    <dt>Conversion</dt>
-                    <dd>
-                      {dialog.inquiry.studentId ? "Converted" : "Not converted"}
-                    </dd>
-                  </div>
-                  {dialog.inquiry.studentId && (
-                    <div>
-                      <dt>Linked student</dt>
-                      <dd>
-                        {students.find(
-                          ({ id }) => id === dialog.inquiry.studentId,
-                        )?.displayName ?? "Student record"}
-                      </dd>
-                    </div>
-                  )}
                 </dl>
                 <div className={styles.dialogActions}>
                   <button
@@ -979,34 +577,24 @@ export default function AdminInquiries() {
                   </button>
                   <button
                     className={styles.primaryButton}
-                    onClick={() => openForm("edit", dialog.inquiry)}
+                    onClick={() => openForm(dialog.inquiry)}
                     type="button"
                   >
-                    Edit inquiry
+                    Edit details
                   </button>
                 </div>
               </div>
             )}
 
-            {(dialog.kind === "delete" || dialog.kind === "convert") && (
+            {dialog.kind === "convert" && (
               <div className={styles.confirmContent}>
                 <p>
-                  {dialog.kind === "delete"
-                    ? `Delete the inquiry from ${dialog.inquiry.contactName}?`
-                    : `Create a student record for ${dialog.inquiry.contactName}?`}
+                  Create a student record for {dialog.inquiry.contactName}?
                 </p>
-                {dialog.kind === "delete" && dialog.inquiry.studentId && (
-                  <p className={styles.note}>
-                    The linked student record will not be deleted.
-                  </p>
-                )}
-                {dialog.kind === "convert" && (
-                  <p className={styles.note}>
-                    This creates a local demo student record using the inquiry&apos;s
-                    name and email. The conversion can be run only once for this
-                    inquiry.
-                  </p>
-                )}
+                <p className={styles.note}>
+                  This creates a student record using the enquiry&apos;s name,
+                  contact number, class, and board. It can be converted only once.
+                </p>
                 {dialogError && (
                   <p className={styles.dialogError} role="alert">
                     {dialogError}
@@ -1022,20 +610,12 @@ export default function AdminInquiries() {
                     Cancel
                   </button>
                   <button
-                    className={
-                      dialog.kind === "delete"
-                        ? styles.dangerButton
-                        : styles.primaryButton
-                    }
+                    className={styles.primaryButton}
                     disabled={isSaving}
                     onClick={handleConfirm}
                     type="button"
                   >
-                    {isSaving
-                      ? "Working…"
-                      : dialog.kind === "delete"
-                        ? "Delete inquiry"
-                        : "Convert to student"}
+                    {isSaving ? "Working…" : "Convert to student"}
                   </button>
                 </div>
               </div>

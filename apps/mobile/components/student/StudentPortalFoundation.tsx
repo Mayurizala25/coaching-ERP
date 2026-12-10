@@ -55,7 +55,6 @@ const quickLinks: {
   { id: "attendance", label: "Attendance", icon: "checkmark-done-outline" },
   { id: "classes", label: "Classes", icon: "time-outline" },
   { id: "assignments", label: "Assignments", icon: "clipboard-outline" },
-  { id: "exams", label: "Exams", icon: "document-text-outline" },
   { id: "announcements", label: "Announcements", icon: "megaphone-outline" },
 ];
 

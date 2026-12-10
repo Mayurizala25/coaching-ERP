@@ -1,5 +1,5 @@
-import AdminAttendance from "../../../../components/admin/AdminAttendance";
+import { redirect } from "next/navigation";
 
 export default function NewAttendanceSessionPage() {
-  return <AdminAttendance openNewSession />;
+  redirect("/admin/attendance");
 }

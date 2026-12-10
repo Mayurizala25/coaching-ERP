@@ -6,10 +6,10 @@ import {
   type AccountState,
   type BatchRecord,
   normalizeLocalUserId,
-  removeTeacherPasswordVerifier,
   saveTeacherPasswordVerifier,
   type TeacherBatchAssignment,
   type TeacherRecord,
+  type AttendanceSession,
   validateLocalPassword,
 } from "@coaching-erp/shared";
 import { useRouter } from "next/navigation";
@@ -23,6 +23,12 @@ import {
 
 import { createBrowserAdminDataService } from "../../lib/admin-data";
 import { createBrowserCredentialStorage } from "../../lib/local-auth";
+import {
+  emptyTeacherAdminRecord,
+  readTeacherAdminData,
+  writeTeacherAdminData,
+  type TeacherAdminData,
+} from "../../lib/teacher-management";
 import {
   PROFILE_PHOTO_SIZE_LIMIT,
   readProfilePhoto,
@@ -54,7 +60,6 @@ type TeacherDialog =
   | { kind: "add" }
   | { kind: "profile"; teacher: TeacherRecord }
   | { kind: "edit"; teacher: TeacherRecord }
-  | { kind: "delete"; teacher: TeacherRecord }
   | {
       kind: "remove-assignment";
       teacher: TeacherRecord;
@@ -103,26 +108,22 @@ function formatDate(value: string) {
 
 function TeacherActions({
   teacher,
-  canDelete,
   onProfile,
   onEdit,
-  onDelete,
 }: {
   teacher: TeacherRecord;
-  canDelete: boolean;
   onProfile: (teacher: TeacherRecord) => void;
   onEdit: (teacher: TeacherRecord) => void;
-  onDelete: (teacher: TeacherRecord) => void;
 }) {
   return (
     <div className={styles.rowActions}>
       <button
-        aria-label={`View ${teacher.displayName} profile`}
+        aria-label={`View ${teacher.displayName} details`}
         className={styles.textButton}
         onClick={() => onProfile(teacher)}
         type="button"
       >
-        Profile
+        Details
       </button>
       <button
         aria-label={`Edit ${teacher.displayName}`}
@@ -131,20 +132,6 @@ function TeacherActions({
         type="button"
       >
         Edit
-      </button>
-      <button
-        aria-label={`Delete ${teacher.displayName}`}
-        className={styles.dangerTextButton}
-        disabled={!canDelete}
-        onClick={() => onDelete(teacher)}
-        title={
-          canDelete
-            ? undefined
-            : "Remove batch assignments before deleting this teacher."
-        }
-        type="button"
-      >
-        Delete
       </button>
     </div>
   );
@@ -159,6 +146,19 @@ export default function AdminTeachers() {
     ReturnType<ReturnType<typeof createBrowserAdminDataService>["courses"]["list"]>
   >([]);
   const [assignments, setAssignments] = useState<TeacherBatchAssignment[]>([]);
+  const [sessions, setSessions] = useState<AttendanceSession[]>([]);
+  const [teacherAdminData, setTeacherAdminData] = useState<TeacherAdminData>({});
+  const [payrollAmount, setPayrollAmount] = useState("");
+  const [salaryDraft, setSalaryDraft] = useState("");
+  const [payrollType, setPayrollType] = useState<"salary" | "advance">("salary");
+  const [payrollMethod, setPayrollMethod] = useState<"cash" | "upi" | "bank-transfer">("upi");
+  const [attendanceDate, setAttendanceDate] = useState(new Date().toISOString().slice(0, 10));
+  const [attendanceStatus, setAttendanceStatus] = useState<"present" | "absent" | "leave">("present");
+  const [scheduleBatchId, setScheduleBatchId] = useState("");
+  const [scheduleDate, setScheduleDate] = useState("");
+  const [scheduleStart, setScheduleStart] = useState("");
+  const [scheduleEnd, setScheduleEnd] = useState("");
+  const [scheduleTopic, setScheduleTopic] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [search, setSearch] = useState("");
@@ -185,11 +185,13 @@ export default function AdminTeachers() {
     setBatches(service.batches.list());
     setCourses(service.courses.list());
     setAssignments(service.teacherBatchAssignments.list());
+    setSessions(service.attendanceSessions.list());
   }
 
   useEffect(() => {
     try {
       reloadData();
+      setTeacherAdminData(readTeacherAdminData());
     } catch (error) {
       setLoadError(getErrorMessage(error));
     } finally {
@@ -253,6 +255,19 @@ export default function AdminTeachers() {
           (assignment) => assignment.teacherId === dialog.teacher.id,
         )
       : [];
+  const profileAdminRecord = dialog?.kind === "profile"
+    ? teacherAdminData[dialog.teacher.id] ?? emptyTeacherAdminRecord()
+    : emptyTeacherAdminRecord();
+  const profileMonth = new Date().toISOString().slice(0, 7);
+  const profileSalaryPaid = profileAdminRecord.payments
+    .filter((payment) => payment.type === "salary" && payment.month === profileMonth)
+    .reduce((total, payment) => total + payment.amount, 0);
+  const profileAdvances = profileAdminRecord.payments
+    .filter((payment) => payment.type === "advance")
+    .reduce((total, payment) => total + payment.amount, 0);
+  const profileTimetable = sessions
+    .filter((session) => profileAssignments.some(({ batchId }) => batchId === session.batchId))
+    .sort((left, right) => `${left.date} ${left.startTime}`.localeCompare(`${right.date} ${right.startTime}`));
   const availableBatches =
     dialog?.kind === "profile"
       ? batches.filter(
@@ -262,9 +277,6 @@ export default function AdminTeachers() {
             ),
         )
       : [];
-  const canDeleteTeacher = (teacherId: string) =>
-    !assignments.some((assignment) => assignment.teacherId === teacherId);
-
   function batchLabel(batch: BatchRecord) {
     const course = courses.find(({ id }) => id === batch.courseId);
     return course ? `${batch.name} · ${course.name}` : batch.name;
@@ -447,38 +459,18 @@ export default function AdminTeachers() {
     }
   }
 
-  async function handleConfirm() {
-    if (!dialog || (dialog.kind !== "delete" && dialog.kind !== "remove-assignment")) {
-      return;
-    }
+  function handleConfirm() {
+    if (!dialog || dialog.kind !== "remove-assignment") return;
 
     setIsSaving(true);
     setDialogError("");
     try {
       const service = createBrowserAdminDataService();
-      if (dialog.kind === "delete") {
-        service.teachers.delete(dialog.teacher.id);
-        reloadData();
-        try {
-          await removeTeacherPasswordVerifier(
-            createBrowserCredentialStorage(),
-            dialog.teacher.id,
-          );
-        } catch (error) {
-          setDialog(null);
-          setSuccessMessage(
-            `Teacher deleted, but its local credential could not be cleared: ${getErrorMessage(error)}`,
-          );
-          return;
-        }
-        setSuccessMessage("Teacher deleted.");
-      } else {
-        service.teacherBatchAssignments.remove(
-          dialog.assignment.teacherId,
-          dialog.assignment.batchId,
-        );
-        setSuccessMessage("Batch assignment removed.");
-      }
+      service.teacherBatchAssignments.remove(
+        dialog.assignment.teacherId,
+        dialog.assignment.batchId,
+      );
+      setSuccessMessage("Batch assignment removed.");
 
       reloadData();
       setDialog(null);
@@ -486,6 +478,86 @@ export default function AdminTeachers() {
       setDialogError(getErrorMessage(error));
     } finally {
       setIsSaving(false);
+    }
+  }
+
+  function updateTeacherAdminRecord(teacherId: string, update: (current: ReturnType<typeof emptyTeacherAdminRecord>) => ReturnType<typeof emptyTeacherAdminRecord>) {
+    const next = { ...teacherAdminData, [teacherId]: update(teacherAdminData[teacherId] ?? emptyTeacherAdminRecord()) };
+    try {
+      writeTeacherAdminData(next);
+      setTeacherAdminData(next);
+      setDialogError("");
+      setSuccessMessage("Teacher management record saved on this device.");
+    } catch {
+      setDialogError("Could not save locally. Check browser storage and try again.");
+    }
+  }
+
+  function savePayroll(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (dialog?.kind !== "profile") return;
+    const amount = Number(payrollAmount);
+    if (!Number.isFinite(amount) || amount <= 0 || !Number.isFinite(profileAdminRecord.monthlySalary) || profileAdminRecord.monthlySalary < 0) {
+      setDialogError("Enter a valid salary or payment amount.");
+      return;
+    }
+    if (payrollType === "salary" && amount > Math.max(0, profileAdminRecord.monthlySalary - profileSalaryPaid)) {
+      setDialogError("Salary payment cannot exceed the pending amount for this month.");
+      return;
+    }
+    updateTeacherAdminRecord(dialog.teacher.id, (current) => ({
+      ...current,
+      payments: [...current.payments, { id: crypto.randomUUID(), amount, type: payrollType, method: payrollMethod, date: new Date().toISOString(), month: profileMonth }],
+    }));
+    setPayrollAmount("");
+  }
+
+  function saveSalary(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (dialog?.kind !== "profile") return;
+    const amount = Number(salaryDraft);
+    if (!Number.isFinite(amount) || amount < 0) {
+      setDialogError("Enter a valid monthly salary.");
+      return;
+    }
+    updateTeacherAdminRecord(dialog.teacher.id, (current) => ({ ...current, monthlySalary: amount }));
+    setSalaryDraft("");
+  }
+
+  function saveAttendance(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (dialog?.kind !== "profile") return;
+    updateTeacherAdminRecord(dialog.teacher.id, (current) => {
+      const previousMark = current.attendance.find((item) => item.date === attendanceDate);
+      return {
+        ...current,
+        attendance: [
+          ...current.attendance.filter((item) => item.date !== attendanceDate),
+          {
+            date: attendanceDate,
+            status: attendanceStatus,
+            note: "",
+            ...(previousMark?.markedAt ? { markedAt: previousMark.markedAt } : {}),
+          },
+        ].sort((left, right) => right.date.localeCompare(left.date)),
+      };
+    });
+  }
+
+  function saveSchedule(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (dialog?.kind !== "profile" || !scheduleBatchId || !scheduleDate || !scheduleStart || !scheduleEnd || scheduleEnd <= scheduleStart) {
+      setDialogError("Choose an assigned batch, date, and valid start and end times.");
+      return;
+    }
+    try {
+      createBrowserAdminDataService().attendanceSessions.create({ batchId: scheduleBatchId, date: scheduleDate, startTime: scheduleStart, endTime: scheduleEnd, topic: scheduleTopic.trim(), notes: "" });
+      reloadData();
+      setScheduleDate(""); setScheduleStart(""); setScheduleEnd(""); setScheduleTopic("");
+      setDialogError("");
+      setSuccessMessage("Class session added to the timetable.");
+    } catch (error) {
+      setDialogError(getErrorMessage(error));
     }
   }
 
@@ -497,6 +569,8 @@ export default function AdminTeachers() {
   ).length;
   const assignedCount = new Set(assignments.map(({ teacherId }) => teacherId))
     .size;
+  const monthlyPayrollTotal = teachers.reduce((total, teacher) => total + (teacherAdminData[teacher.id]?.monthlySalary ?? 0), 0);
+  const monthlySalaryPaidTotal = teachers.reduce((total, teacher) => total + (teacherAdminData[teacher.id]?.payments ?? []).filter((payment) => payment.type === "salary" && payment.month === profileMonth).reduce((sum, payment) => sum + payment.amount, 0), 0);
 
   return (
     <div className={styles.page}>
@@ -540,6 +614,14 @@ export default function AdminTeachers() {
         <article className={styles.summaryCard}>
           <span>Assigned to a batch</span>
           <strong>{assignedCount}</strong>
+        </article>
+        <article className={styles.summaryCard}>
+          <span>Monthly payroll</span>
+          <strong>₹{monthlyPayrollTotal.toLocaleString("en-IN")}</strong>
+        </article>
+        <article className={styles.summaryCard}>
+          <span>Pending salary</span>
+          <strong>₹{Math.max(0, monthlyPayrollTotal - monthlySalaryPaidTotal).toLocaleString("en-IN")}</strong>
         </article>
       </section>
 
@@ -675,10 +757,6 @@ export default function AdminTeachers() {
                         </td>
                         <td>
                           <TeacherActions
-                            canDelete={canDeleteTeacher(teacher.id)}
-                            onDelete={(record) =>
-                              openDialog({ kind: "delete", teacher: record })
-                            }
                             onEdit={openEdit}
                             onProfile={openProfile}
                             teacher={teacher}
@@ -734,10 +812,6 @@ export default function AdminTeachers() {
                       Joined {formatDate(teacher.joiningDate || teacher.createdAt)}
                     </time>
                     <TeacherActions
-                      canDelete={canDeleteTeacher(teacher.id)}
-                      onDelete={(record) =>
-                        openDialog({ kind: "delete", teacher: record })
-                      }
                       onEdit={openEdit}
                       onProfile={openProfile}
                       teacher={teacher}
@@ -757,7 +831,7 @@ export default function AdminTeachers() {
 
       <dialog
         aria-labelledby="teacher-dialog-title"
-        className={styles.dialog}
+        className={dialog?.kind === "profile" ? `${styles.dialog} ${styles.profileDialog}` : styles.dialog}
         onCancel={(event) => {
           if (isSaving || isReadingPhoto) {
             event.preventDefault();
@@ -782,9 +856,7 @@ export default function AdminTeachers() {
                       ? "Edit teacher"
                       : dialog.kind === "profile"
                         ? "Teacher profile"
-                        : dialog.kind === "remove-assignment"
-                          ? "Remove batch assignment"
-                          : "Delete teacher"}
+                        : "Remove batch assignment"}
                 </h2>
               </div>
               <button
@@ -938,7 +1010,13 @@ export default function AdminTeachers() {
                 {teacherFields.map(({ key, label, type }) => (
                   <label className={styles.formField} key={key}>
                     <span>{label}</span>
-                    {key === "biography" ? (
+                    {key === "employmentType" ? (
+                      <select onChange={(event) => setForm((current) => ({ ...current, employmentType: event.target.value }))} value={form.employmentType}>
+                        <option value="">Select employment type</option>
+                        {form.employmentType && !["Full Time", "Part Time", "Visiting", "Contract"].includes(form.employmentType) && <option value={form.employmentType}>{form.employmentType} (existing)</option>}
+                        <option value="Full Time">Full time</option><option value="Part Time">Part time</option><option value="Visiting">Visiting</option><option value="Contract">Contract</option>
+                      </select>
+                    ) : key === "biography" ? (
                       <textarea
                         onChange={(event) =>
                           setForm((current) => ({
@@ -1020,7 +1098,35 @@ export default function AdminTeachers() {
                     <dt>Added</dt>
                     <dd>{formatDate(dialog.teacher.createdAt)}</dd>
                   </div>
+                  <div><dt>Phone</dt><dd>{dialog.teacher.phone || "—"}</dd></div>
+                  <div><dt>Employee ID</dt><dd>{dialog.teacher.employeeId || "—"}</dd></div>
+                  <div><dt>Employment type</dt><dd>{dialog.teacher.employmentType || "—"}</dd></div>
+                  <div><dt>Joined</dt><dd>{dialog.teacher.joiningDate ? formatDate(dialog.teacher.joiningDate) : "—"}</dd></div>
+                  <div><dt>Specialization</dt><dd>{dialog.teacher.specialization || "—"}</dd></div>
+                  <div className={styles.biographyDetail}><dt>About</dt><dd>{dialog.teacher.biography || "—"}</dd></div>
                 </dl>
+
+                <section aria-labelledby="payroll-heading" className={styles.managementSection}>
+                  <div className={styles.sectionHeading}><h3 className={styles.sectionTitle} id="payroll-heading">Salary &amp; payments</h3><span className={styles.monthBadge}>{new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(new Date())}</span></div>
+                  <div className={styles.metricGrid}><article><span>Monthly salary</span><strong>₹{profileAdminRecord.monthlySalary.toLocaleString("en-IN")}</strong></article><article><span>Paid this month</span><strong>₹{profileSalaryPaid.toLocaleString("en-IN")}</strong></article><article><span>Pending</span><strong>₹{Math.max(0, profileAdminRecord.monthlySalary - profileSalaryPaid).toLocaleString("en-IN")}</strong></article><article><span>Advances recorded</span><strong>₹{profileAdvances.toLocaleString("en-IN")}</strong></article></div>
+                  <div className={styles.managementForms}>
+                    <form className={styles.inlineForm} onSubmit={saveSalary}><label className={styles.formField}><span>Monthly salary (INR)</span><input min="0" step="0.01" type="number" value={salaryDraft} onChange={(event) => setSalaryDraft(event.target.value)} placeholder={String(profileAdminRecord.monthlySalary)} /></label><button className={styles.secondaryButton} type="submit">Save salary</button></form>
+                    <form className={styles.inlineForm} onSubmit={savePayroll}><label className={styles.formField}><span>Payment amount (INR)</span><input required min="0.01" step="0.01" type="number" value={payrollAmount} onChange={(event) => setPayrollAmount(event.target.value)} placeholder="0.00" /></label><label className={styles.formField}><span>Entry</span><select value={payrollType} onChange={(event) => setPayrollType(event.target.value as "salary" | "advance")}><option value="salary">Salary payment</option><option value="advance">Advance payment</option></select></label><label className={styles.formField}><span>Method</span><select value={payrollMethod} onChange={(event) => setPayrollMethod(event.target.value as "cash" | "upi" | "bank-transfer")}><option value="cash">Cash</option><option value="upi">UPI</option><option value="bank-transfer">Bank transfer</option></select></label><button className={styles.primaryButton} type="submit">Record payment</button></form>
+                  </div>
+                  {profileAdminRecord.payments.length ? <ul className={styles.activityList}>{[...profileAdminRecord.payments].sort((left, right) => right.date.localeCompare(left.date)).map((payment) => <li key={payment.id}><span><strong>{payment.type === "salary" ? "Salary payment" : "Advance"}</strong><small>{payment.month} · {payment.method.replace("-", " ")} · {formatDate(payment.date)}</small></span><strong>₹{payment.amount.toLocaleString("en-IN")}</strong></li>)}</ul> : <p className={styles.inlineEmpty}>No salary or advance payments recorded.</p>}
+                </section>
+
+                <section aria-labelledby="attendance-heading" className={styles.managementSection}>
+                  <h3 className={styles.sectionTitle} id="attendance-heading">Attendance</h3>
+                  <form className={styles.inlineForm} onSubmit={saveAttendance}><label className={styles.formField}><span>Date</span><input required type="date" value={attendanceDate} onChange={(event) => setAttendanceDate(event.target.value)} /></label><label className={styles.formField}><span>Status</span><select value={attendanceStatus} onChange={(event) => setAttendanceStatus(event.target.value as "present" | "absent" | "leave")}><option value="present">Present</option><option value="absent">Absent</option><option value="leave">On leave</option></select></label><button className={styles.primaryButton} type="submit">Save attendance</button></form>
+                  {profileAdminRecord.attendance.length ? <ul className={styles.activityList}>{profileAdminRecord.attendance.slice(0, 8).map((entry) => <li key={entry.date}><span>{formatDate(entry.date)}</span><span className={styles.stateBadge}>{entry.status === "leave" ? "On leave" : entry.status}</span></li>)}</ul> : <p className={styles.inlineEmpty}>No attendance has been recorded.</p>}
+                </section>
+
+                <section aria-labelledby="timetable-heading" className={styles.managementSection}>
+                  <h3 className={styles.sectionTitle} id="timetable-heading">Timetable</h3>
+                  {profileAssignments.length > 0 && <form className={styles.inlineForm} onSubmit={saveSchedule}><label className={styles.formField}><span>Assigned batch</span><select required value={scheduleBatchId} onChange={(event) => setScheduleBatchId(event.target.value)}><option value="">Select batch</option>{profileAssignments.map(({ batchId }) => { const batch = batches.find(({ id }) => id === batchId); return <option key={batchId} value={batchId}>{batch?.name ?? "Batch"}</option>; })}</select></label><label className={styles.formField}><span>Date</span><input required type="date" value={scheduleDate} onChange={(event) => setScheduleDate(event.target.value)} /></label><label className={styles.formField}><span>Start time</span><input required type="time" value={scheduleStart} onChange={(event) => setScheduleStart(event.target.value)} /></label><label className={styles.formField}><span>End time</span><input required min={scheduleStart || undefined} type="time" value={scheduleEnd} onChange={(event) => setScheduleEnd(event.target.value)} /></label><label className={styles.formField}><span>Topic</span><input value={scheduleTopic} onChange={(event) => setScheduleTopic(event.target.value)} /></label><button className={styles.primaryButton} type="submit">Add to timetable</button></form>}
+                  {profileTimetable.length ? <ul className={styles.activityList}>{profileTimetable.map((session) => { const batch = batches.find(({ id }) => id === session.batchId); return <li key={session.id}><span><strong>{session.topic || "Class session"}</strong><small>{batch ? batchLabel(batch) : "Batch"}</small></span><span>{formatDate(session.date)} · {session.startTime}{session.endTime ? `–${session.endTime}` : ""}</span></li>; })}</ul> : <p className={styles.inlineEmpty}>No upcoming or recorded class sessions for assigned batches.</p>}
+                </section>
 
                 <section aria-labelledby="assignments-heading">
                   <h3 className={styles.sectionTitle} id="assignments-heading">
@@ -1136,24 +1242,14 @@ export default function AdminTeachers() {
               </div>
             )}
 
-            {(dialog.kind === "delete" ||
-              dialog.kind === "remove-assignment") && (
+            {dialog.kind === "remove-assignment" && (
               <div className={styles.confirmContent}>
                 <p>
-                  {dialog.kind === "delete"
-                    ? `Delete the teacher profile for ${dialog.teacher.displayName}?`
-                    : `Remove the batch assignment for ${
-                        batches.find(
-                          ({ id }) => id === dialog.assignment.batchId,
-                        )?.name ?? "this batch"
-                      } from ${dialog.teacher.displayName}?`}
+                  Remove the batch assignment for{" "}
+                  {batches.find(
+                    ({ id }) => id === dialog.assignment.batchId,
+                  )?.name ?? "this batch"} from {dialog.teacher.displayName}?
                 </p>
-                {dialog.kind === "delete" && (
-                  <p className={styles.note}>
-                    Teachers with batch assignments cannot be deleted. Remove
-                    assignments from this profile first.
-                  </p>
-                )}
                 {dialogError && (
                   <p className={styles.dialogError} role="alert">
                     {dialogError}
@@ -1174,11 +1270,7 @@ export default function AdminTeachers() {
                     onClick={handleConfirm}
                     type="button"
                   >
-                    {isSaving
-                      ? "Working…"
-                      : dialog.kind === "delete"
-                        ? "Delete teacher"
-                        : "Remove assignment"}
+                    {isSaving ? "Working…" : "Remove assignment"}
                   </button>
                 </div>
               </div>

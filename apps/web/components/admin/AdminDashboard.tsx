@@ -39,8 +39,8 @@ const quickActions = [
     href: "/admin/students/new",
   },
   {
-    title: "Mark Attendance",
-    description: "Open attendance sessions",
+    title: "Review Attendance",
+    description: "View monthly student records",
     icon: "attendance",
     href: "/admin/attendance",
   },
@@ -342,9 +342,9 @@ export default function AdminDashboard() {
       icon: "batches",
     },
     {
-      label: "Courses",
+      label: "Academic classes",
       value: isDataLoading ? "…" : dataError ? "—" : String(courses.length),
-      note: dataError ? "Unavailable" : "Total courses",
+      note: dataError ? "Unavailable" : "Class offerings",
       icon: "courses",
     },
     {
@@ -629,8 +629,8 @@ export default function AdminDashboard() {
             <div className={styles.scheduleEmpty}>
               <DashboardIcon className={styles.scheduleClock} name="clock" />
               <strong>No classes scheduled for today</strong>
-              <a className={styles.scheduleAction} href="/admin/attendance/new">
-                Create a session →
+              <a className={styles.scheduleAction} href="/admin/attendance">
+                Review student attendance →
               </a>
             </div>
           )}

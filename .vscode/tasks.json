@@ -1,0 +1,15 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Coaching ERP Web Dev Server",
+			"type": "shell",
+			"command": "pnpm",
+			"args": [
+				"dev:web"
+			],
+			"isBackground": true,
+			"problemMatcher": []
+		}
+	]
+}

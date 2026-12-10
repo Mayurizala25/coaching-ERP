@@ -15,6 +15,10 @@ const LIVE_CLASS_SCHEMA_VERSION = 1;
 export interface TeacherRosterEntry {
   studentId: string;
   label: string;
+  admissionNumber: string;
+  currentClass: string;
+  educationBoard: string;
+  medium: string;
   batchId: string;
   batchName: string;
   courseName: string;
@@ -706,19 +710,13 @@ export function filterTeacherMyStudents(
   workspace: TeacherDemoWorkspace,
   filters: TeacherMyStudentFilters = {},
 ): TeacherRosterEntry[] {
-  const hasTemporaryDemoRoster = workspace.roster.some(
-    (student) => student.isDashboardDemoStudent,
-  );
-  const roster = hasTemporaryDemoRoster
-    ? workspace.roster.filter((student) => student.isDashboardDemoStudent)
-    : workspace.roster;
   const query = filters.search?.trim().toLocaleLowerCase() ?? "";
   const courseIdByBatch = new Map(
     workspace.batches.map((batch) => [batch.id, batch.courseId]),
   );
 
-  return roster.filter((student) => {
-    const matchesSearch = `${student.label} ${student.batchName} ${student.courseName}`
+  return workspace.roster.filter((student) => {
+    const matchesSearch = `${student.label} ${student.currentClass} ${student.educationBoard} ${student.medium} ${student.batchName} ${student.courseName}`
       .toLocaleLowerCase()
       .includes(query);
     return (
@@ -744,6 +742,7 @@ export interface TeacherDashboardInsight {
 
 export interface TeacherDashboardSummary {
   todaySessions: TeacherSessionView[];
+  nextTodaySession: TeacherSessionView | null;
   upcomingSessions: TeacherSessionView[];
   pendingAttendance: {
     session: TeacherSessionView;
@@ -909,6 +908,8 @@ export function buildTeacherDashboardSummary(
       session.date > todayKey ||
       (session.date === todayKey && session.startTime >= currentTime),
   );
+  const nextTodaySession =
+    upcomingSessions.find((session) => session.date === todayKey) ?? null;
   const sessionById = new Map(
     workspace.sessions.map((session) => [session.id, session]),
   );
@@ -1011,6 +1012,7 @@ export function buildTeacherDashboardSummary(
 
   return {
     todaySessions,
+    nextTodaySession,
     upcomingSessions: upcomingSessions.slice(0, 4),
     pendingAttendance,
     attendance: {
@@ -1121,7 +1123,11 @@ function getTeacherScope(service: AdminDataService, teacherId: string) {
       const student = studentById.get(row.studentId);
       return {
         studentId: row.studentId,
-        label: `Learner ${String(index + 1).padStart(2, "0")}`,
+        label: student?.displayName || `Learner ${String(index + 1).padStart(2, "0")}`,
+        admissionNumber: student?.admissionNumber ?? "",
+        currentClass: student?.currentClass ?? "",
+        educationBoard: student?.educationBoard ?? "",
+        medium: student?.medium ?? "",
         batchId: row.batchId,
         batchName: batch?.name ?? "Assigned batch",
         courseName: courseById.get(batch?.courseId ?? "")?.name ?? "Assigned course",

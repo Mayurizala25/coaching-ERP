@@ -1,5 +1,5 @@
-import AdminResults from "../../../components/admin/AdminResults";
+import { notFound } from "next/navigation";
 
 export default function AdminResultsPage() {
-  return <AdminResults />;
+  notFound();
 }

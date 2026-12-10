@@ -48,8 +48,6 @@ const STUDENT_NAVIGATION: StudentNavigationItem[] = [
   { id: "timetable", label: "My Timetable", mark: "M", icon: "timetable", href: "/student/my-timetable" },
   { id: "assignments", label: "Assignments", mark: "W", icon: "assignments", href: "/student/homework-assignments" },
   { id: "liveClasses", label: "Live Classes", mark: "L", icon: "classes", href: "/student/live-classes" },
-  { id: "exams", label: "Exams", mark: "E", icon: "exams", href: "/student/dashboard#exams" },
-  { id: "tests", label: "Tests & Exams", mark: "T", icon: "exams", href: "/student/tests-exams" },
   { id: "results", label: "Test Results", mark: "R", icon: "results", href: "/student/my-results" },
   { id: "fees", label: "Fees & Receipts", mark: "₹", icon: "fees", href: "/student/fees-receipts" },
   { id: "announcements", label: "Announcements", mark: "N", icon: "announcements", href: "/student/dashboard#announcements" },

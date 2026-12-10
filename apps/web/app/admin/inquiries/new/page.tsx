@@ -1,5 +1,5 @@
-import AdminCreateRecord from "../../../../components/admin/AdminCreateRecord";
+import { redirect } from "next/navigation";
 
-export default function NewInquiryPage() {
-  return <AdminCreateRecord kind="inquiry" />;
+export default function NewInquiryPage(): never {
+  redirect("/admin/inquiries");
 }

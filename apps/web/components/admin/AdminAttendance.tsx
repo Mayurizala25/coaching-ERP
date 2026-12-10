@@ -24,6 +24,7 @@ type AttendanceDialog =
   | { kind: "create" }
   | { kind: "mark"; session: AttendanceSession };
 type AttendanceSelections = Record<string, AttendanceStatus | "">;
+type AttendanceView = "students" | "sessions";
 
 const statusLabels: Record<AttendanceStatus, string> = {
   present: "Present",
@@ -71,6 +72,8 @@ export default function AdminAttendance({
   const [batchFilter, setBatchFilter] = useState("all");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
+  const [attendanceView, setAttendanceView] =
+    useState<AttendanceView>("students");
   const [dialog, setDialog] = useState<AttendanceDialog | null>(null);
   const [form, setForm] = useState<SessionForm>({
     batchId: "",
@@ -207,6 +210,31 @@ export default function AdminAttendance({
         right.date.localeCompare(left.date) ||
         right.createdAt.localeCompare(left.createdAt),
     );
+  const filteredAttendanceRecords = records
+    .flatMap((record) => {
+      const session = sessions.find(({ id }) => id === record.sessionId);
+      const student = students.find(({ id }) => id === record.studentId);
+      return session && student ? [{ record, session, student }] : [];
+    })
+    .filter(({ session, student }) => {
+      const matchesSearch =
+        !searchTerm ||
+        student.displayName.toLocaleLowerCase().includes(searchTerm) ||
+        student.email.toLocaleLowerCase().includes(searchTerm) ||
+        batchName(session.batchId).toLocaleLowerCase().includes(searchTerm);
+      return (
+        !invalidDateRange &&
+        matchesSearch &&
+        (batchFilter === "all" || session.batchId === batchFilter) &&
+        (!dateFrom || session.date >= dateFrom) &&
+        (!dateTo || session.date <= dateTo)
+      );
+    })
+    .sort(
+      (left, right) =>
+        right.session.date.localeCompare(left.session.date) ||
+        left.student.displayName.localeCompare(right.student.displayName),
+    );
 
   const currentRoster =
     dialog?.kind === "mark" ? rosterForSession(dialog.session) : [];
@@ -314,7 +342,7 @@ export default function AdminAttendance({
           <p className={styles.eyebrow}>Academic management</p>
           <h1>Attendance</h1>
           <p className={styles.description}>
-            Create batch sessions and record attendance for enrolled students.
+            Review each student&apos;s attendance by date and batch.
           </p>
         </div>
         <button
@@ -358,7 +386,7 @@ export default function AdminAttendance({
         </article>
       </section>
 
-      <section aria-label="Attendance sessions" className={styles.panel}>
+      <section aria-label="Attendance records" className={styles.panel}>
         <div className={styles.toolbar}>
           <label className={styles.searchField}>
             <span className={styles.srOnly}>Search attendance</span>
@@ -411,9 +439,26 @@ export default function AdminAttendance({
             </div>
           </details>
         </div>
-        <div aria-label="Session views" className={styles.sessionTabs} role="tablist">
-          <button aria-selected="true" role="tab" type="button">
-            All Sessions
+        <div
+          aria-label="Attendance views"
+          className={styles.sessionTabs}
+          role="tablist"
+        >
+          <button
+            aria-selected={attendanceView === "students"}
+            onClick={() => setAttendanceView("students")}
+            role="tab"
+            type="button"
+          >
+            Student records
+          </button>
+          <button
+            aria-selected={attendanceView === "sessions"}
+            onClick={() => setAttendanceView("sessions")}
+            role="tab"
+            type="button"
+          >
+            Sessions
           </button>
         </div>
         {invalidDateRange && (
@@ -430,7 +475,20 @@ export default function AdminAttendance({
           <p className={styles.emptyState}>
             Attendance data could not be loaded from this browser.
           </p>
-        ) : filteredSessions.length === 0 ? (
+        ) : attendanceView === "students" &&
+          filteredAttendanceRecords.length === 0 ? (
+          <div className={styles.emptyState}>
+            <strong>
+              {records.length === 0
+                ? "No student attendance records yet"
+                : "No student records match these filters"}
+            </strong>
+            <span>
+              Only marked Present or Absent records appear here. Unmarked
+              students are not counted as absent.
+            </span>
+          </div>
+        ) : attendanceView === "sessions" && filteredSessions.length === 0 ? (
           <div className={styles.emptyState}>
             <strong>
               {sessions.length === 0
@@ -443,6 +501,87 @@ export default function AdminAttendance({
                 : "Try a different search, batch, or date range."}
             </span>
           </div>
+        ) : attendanceView === "students" ? (
+          <>
+            <div className={styles.tableScroll}>
+              <table className={styles.table}>
+                <thead>
+                  <tr>
+                    <th scope="col">Date</th>
+                    <th scope="col">Student</th>
+                    <th scope="col">Batch</th>
+                    <th scope="col">Attendance</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredAttendanceRecords.map(
+                    ({ record, session, student }) => (
+                      <tr key={record.id}>
+                        <td>
+                          <time dateTime={session.date}>
+                            {formatDate(session.date)}
+                          </time>
+                        </td>
+                        <td>
+                          <strong className={styles.recordName}>
+                            {student.displayName}
+                          </strong>
+                        </td>
+                        <td>{batchName(session.batchId)}</td>
+                        <td>
+                          <span
+                            className={`${styles.statusBadge} ${
+                              record.status === "present"
+                                ? styles.presentBadge
+                                : styles.absentBadge
+                            }`}
+                          >
+                            {statusLabels[record.status]}
+                          </span>
+                        </td>
+                      </tr>
+                    ),
+                  )}
+                </tbody>
+              </table>
+            </div>
+            <div
+              aria-label="Student attendance records"
+              className={styles.mobileList}
+            >
+              {filteredAttendanceRecords.map(
+                ({ record, session, student }) => (
+                  <article className={styles.mobileCard} key={record.id}>
+                    <div className={styles.mobileCardHeading}>
+                      <div>
+                        <h2 className={styles.recordName}>
+                          {student.displayName}
+                        </h2>
+                        <time
+                          className={styles.mobileMeta}
+                          dateTime={session.date}
+                        >
+                          {formatDate(session.date)}
+                        </time>
+                      </div>
+                      <span
+                        className={`${styles.statusBadge} ${
+                          record.status === "present"
+                            ? styles.presentBadge
+                            : styles.absentBadge
+                        }`}
+                      >
+                        {statusLabels[record.status]}
+                      </span>
+                    </div>
+                    <span className={styles.mobileMeta}>
+                      {batchName(session.batchId)}
+                    </span>
+                  </article>
+                ),
+              )}
+            </div>
+          </>
         ) : (
           <>
             <div className={styles.tableScroll}>
@@ -555,11 +694,17 @@ export default function AdminAttendance({
             </div>
           </>
         )}
-        {!isLoading && !loadError && filteredSessions.length > 0 && (
-          <p className={styles.resultCount}>
-            Showing {filteredSessions.length} of {sessions.length} sessions
-          </p>
-        )}
+        {!isLoading &&
+          !loadError &&
+          (attendanceView === "students"
+            ? filteredAttendanceRecords.length > 0
+            : filteredSessions.length > 0) && (
+            <p className={styles.resultCount}>
+              {attendanceView === "students"
+                ? `Showing ${filteredAttendanceRecords.length} of ${records.length} student records`
+                : `Showing ${filteredSessions.length} of ${sessions.length} sessions`}
+            </p>
+          )}
       </section>
 
       <dialog
