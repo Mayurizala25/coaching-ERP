@@ -288,7 +288,7 @@ export class AdminDataError extends Error {
 }
 
 export const ADMIN_DATA_STORAGE_KEY = "coaching-erp-admin-data";
-export const ADMIN_DATA_SCHEMA_VERSION = 10;
+export const ADMIN_DATA_SCHEMA_VERSION = 11;
 export const EXAM_RESULTS_STORAGE_KEY = `${ADMIN_DATA_STORAGE_KEY}:results:v1`;
 const EXAM_RESULTS_STORAGE_VERSION = 1;
 export const PROFILE_PHOTO_SIZE_LIMIT = 1024 * 1024;
