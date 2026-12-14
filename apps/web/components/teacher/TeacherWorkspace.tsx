@@ -9,13 +9,11 @@ import {
   createTeacherLiveClass,
   filterTeacherAttendanceSessions,
   filterTeacherMyBatches,
-  filterTeacherExams,
   filterTeacherLiveClasses,
   filterTeacherCourseContentLessons,
   filterTeacherCourseContentModules,
   filterTeacherCourseContentResources,
   filterTeacherMyCourses,
-  filterTeacherProjects,
   filterTeacherTimetableSessions,
   filterTeacherMyStudents,
   getTeacherTimetableDateKey,
@@ -264,12 +262,6 @@ function ModuleContent({
       return <LiveClassesPage workspace={workspace} onDataChanged={onDataChanged} />;
     case "assignments":
       return <AssignmentsPage teacherId={teacherId} workspace={workspace} />;
-    case "project-evaluation":
-      return <ProjectEvaluationPage workspace={workspace} />;
-    case "doubt-management":
-      return <DoubtsMessagesPage />;
-    case "tests-exams":
-      return <ExamsPage workspace={workspace} />;
     default:
       return <AccessGate module={module} />;
   }
@@ -567,7 +559,7 @@ function Dashboard({
       </div>
 
       <section className={styles.panel}>
-        <PanelHeader title="Quick actions" subtitle="Open permitted Teacher workflows" />
+        <PanelHeader title="Quick actions" subtitle="Open assigned teaching tools" />
         <div className={styles.academicShortcuts}>
           {[
             {
@@ -2723,335 +2715,6 @@ function AssignmentsPage({ workspace, teacherId }: { workspace: TeacherDemoWorks
   );
 }
 
-function ProjectEvaluationPage({ workspace }: { workspace: TeacherDemoWorkspace }) {
-  const [search, setSearch] = useState("");
-  const [courseFilter, setCourseFilter] = useState("");
-  const [batchFilter, setBatchFilter] = useState("");
-  const [monthFilter, setMonthFilter] = useState("");
-  const [selectedProjectId, setSelectedProjectId] = useState("");
-  const allProjects = useMemo(() => filterTeacherProjects(workspace), [workspace]);
-  const projects = useMemo(
-    () =>
-      filterTeacherProjects(workspace, {
-        search,
-        courseId: courseFilter,
-        batchId: batchFilter,
-        month: monthFilter,
-      }),
-    [batchFilter, courseFilter, monthFilter, search, workspace],
-  );
-  const selectedProject =
-    projects.find((project) => project.id === selectedProjectId) ?? projects[0];
-  const months = [
-    ...new Set(allProjects.map((project) => project.dueDate.slice(0, 7))),
-  ].sort((left, right) => right.localeCompare(left));
-  const filterBatches = workspace.batches.filter(
-    (batch) => !courseFilter || batch.courseId === courseFilter,
-  );
-
-  useEffect(() => {
-    setSearch("");
-    setCourseFilter("");
-    setBatchFilter("");
-    setMonthFilter("");
-    setSelectedProjectId("");
-  }, [workspace.teacherId]);
-
-  useEffect(() => {
-    if (!projects.some((project) => project.id === selectedProjectId)) {
-      setSelectedProjectId(projects[0]?.id ?? "");
-    }
-  }, [projects, selectedProjectId]);
-
-  return (
-    <section className={styles.panel}>
-      <PanelHeader
-        title="Project Evaluation"
-        subtitle={`${projects.length} of ${allProjects.length} assigned-batch projects`}
-      />
-      <div className={styles.filterBar}>
-        <SearchField
-          label="Search assigned projects"
-          onChange={setSearch}
-          placeholder="Search title, course, batch, or due date..."
-          value={search}
-        />
-        <label className={styles.selectLabel}>
-          <span className={styles.srOnly}>Filter projects by assigned course</span>
-          <select
-            onChange={(event) => {
-              setCourseFilter(event.currentTarget.value);
-              setBatchFilter("");
-            }}
-            value={courseFilter}
-          >
-            <option value="">All assigned courses</option>
-            {workspace.courses.map((course) => (
-              <option key={course.id} value={course.id}>{course.name}</option>
-            ))}
-          </select>
-        </label>
-        <label className={styles.selectLabel}>
-          <span className={styles.srOnly}>Filter projects by assigned batch</span>
-          <select
-            onChange={(event) => setBatchFilter(event.currentTarget.value)}
-            value={batchFilter}
-          >
-            <option value="">All assigned batches</option>
-            {filterBatches.map((batch) => (
-              <option key={batch.id} value={batch.id}>{batch.name}</option>
-            ))}
-          </select>
-        </label>
-        <label className={styles.selectLabel}>
-          <span className={styles.srOnly}>Filter projects by due month</span>
-          <select
-            onChange={(event) => setMonthFilter(event.currentTarget.value)}
-            value={monthFilter}
-          >
-            <option value="">All due months</option>
-            {months.map((month) => (
-              <option key={month} value={month}>{formatAttendanceMonth(month)}</option>
-            ))}
-          </select>
-        </label>
-        <button
-          className={styles.secondaryButton}
-          onClick={() => {
-            setSearch("");
-            setCourseFilter("");
-            setBatchFilter("");
-            setMonthFilter("");
-          }}
-          type="button"
-        >
-          Clear filters
-        </button>
-      </div>
-      {projects.length ? (
-        <div className={styles.contentLayout}>
-          <div aria-label="Assigned projects" className={styles.courseList} role="group">
-            {projects.map((project) => (
-              <button
-                aria-label={`View details for ${project.title}`}
-                aria-pressed={selectedProject?.id === project.id}
-                className={styles.courseSelect}
-                key={project.id}
-                onClick={() => setSelectedProjectId(project.id)}
-                type="button"
-              >
-                <BookIcon />
-                <span>
-                  <strong>{project.title}</strong>
-                  <small>
-                    {project.courseName} · {project.batchName} · Due{" "}
-                    {formatDate(project.dueDate)}
-                  </small>
-                </span>
-              </button>
-            ))}
-          </div>
-          {selectedProject && (
-            <section aria-label="Selected project details" className={styles.selectedDetail}>
-              <PanelHeader title={selectedProject.title} subtitle="Read-only assigned-batch project metadata" />
-              <span className={styles.tag}>Project</span>
-              <div className={styles.detailGrid}>
-                <DetailItem label="Course" value={selectedProject.courseName} />
-                <DetailItem label="Assigned batch" value={selectedProject.batchName} />
-                <DetailItem label="Due date" value={formatDate(selectedProject.dueDate)} />
-              </div>
-              <div className={styles.detailActions}>
-                <button
-                  className={styles.secondaryButton}
-                  disabled
-                  title="Evidence and rubric access require owner approval"
-                  type="button"
-                >
-                  Open evaluation <LockIcon />
-                </button>
-              </div>
-            </section>
-          )}
-        </div>
-      ) : (
-        <EmptyState
-          title={allProjects.length ? "No projects match these filters" : "No assigned projects"}
-          detail="Project records appear only when linked to your assigned batches."
-        />
-      )}
-      <p className={styles.panelFootnote}>
-        Submission content, evidence, grading, rubrics, uploads, edits, and
-        moderation remain unavailable pending approval.
-      </p>
-    </section>
-  );
-}
-
-function ExamsPage({ workspace }: { workspace: TeacherDemoWorkspace }) {
-  const [search, setSearch] = useState("");
-  const [courseFilter, setCourseFilter] = useState("");
-  const [batchFilter, setBatchFilter] = useState("");
-  const [monthFilter, setMonthFilter] = useState("");
-  const [selectedExamId, setSelectedExamId] = useState("");
-  const allExams = useMemo(() => filterTeacherExams(workspace), [workspace]);
-  const exams = useMemo(
-    () =>
-      filterTeacherExams(workspace, {
-        search,
-        courseId: courseFilter,
-        batchId: batchFilter,
-        month: monthFilter,
-      }),
-    [batchFilter, courseFilter, monthFilter, search, workspace],
-  );
-  const selectedExam =
-    exams.find((exam) => exam.id === selectedExamId) ?? exams[0];
-  const months = [
-    ...new Set(
-      allExams
-        .map((exam) => exam.examDate.slice(0, 7))
-        .filter(Boolean),
-    ),
-  ].sort((left, right) => right.localeCompare(left));
-  const filterBatches = workspace.batches.filter(
-    (batch) => !courseFilter || batch.courseId === courseFilter,
-  );
-
-  useEffect(() => {
-    setSearch("");
-    setCourseFilter("");
-    setBatchFilter("");
-    setMonthFilter("");
-    setSelectedExamId("");
-  }, [workspace.teacherId]);
-
-  useEffect(() => {
-    if (!exams.some((exam) => exam.id === selectedExamId)) {
-      setSelectedExamId(exams[0]?.id ?? "");
-    }
-  }, [exams, selectedExamId]);
-
-  return (
-    <section className={styles.panel}>
-      <PanelHeader
-        title="Tests & Exams"
-        subtitle={`${exams.length} of ${allExams.length} scheduled exams for assigned batches`}
-      />
-      <div className={styles.filterBar}>
-        <SearchField
-          label="Search assigned tests and exams"
-          onChange={setSearch}
-          placeholder="Search ID, exam, course, batch, or date..."
-          value={search}
-        />
-        <label className={styles.selectLabel}>
-          <span className={styles.srOnly}>Filter exams by assigned course</span>
-          <select
-            onChange={(event) => {
-              setCourseFilter(event.currentTarget.value);
-              setBatchFilter("");
-            }}
-            value={courseFilter}
-          >
-            <option value="">All assigned courses</option>
-            {workspace.courses.map((course) => (
-              <option key={course.id} value={course.id}>{course.name}</option>
-            ))}
-          </select>
-        </label>
-        <label className={styles.selectLabel}>
-          <span className={styles.srOnly}>Filter exams by assigned batch</span>
-          <select
-            onChange={(event) => setBatchFilter(event.currentTarget.value)}
-            value={batchFilter}
-          >
-            <option value="">All assigned batches</option>
-            {filterBatches.map((batch) => (
-              <option key={batch.id} value={batch.id}>{batch.name}</option>
-            ))}
-          </select>
-        </label>
-        <label className={styles.selectLabel}>
-          <span className={styles.srOnly}>Filter exams by month</span>
-          <select
-            onChange={(event) => setMonthFilter(event.currentTarget.value)}
-            value={monthFilter}
-          >
-            <option value="">All exam months</option>
-            {months.map((month) => (
-              <option key={month} value={month}>{formatAttendanceMonth(month)}</option>
-            ))}
-          </select>
-        </label>
-        <button
-          className={styles.secondaryButton}
-          onClick={() => {
-            setSearch("");
-            setCourseFilter("");
-            setBatchFilter("");
-            setMonthFilter("");
-          }}
-          type="button"
-        >
-          Clear filters
-        </button>
-      </div>
-      <div className={styles.contentLayout}>
-        <div aria-label="Assigned tests and exams" role="group">
-          <DataTable
-            columns={["Exam ID", "Exam", "Course", "Batch", "Date", "Time", "Duration", "Total marks"]}
-            emptyTitle={allExams.length ? "No exams match these filters" : "No scheduled exams for assigned batches"}
-            emptyDetail="Only existing scheduled exams linked to your assigned batches are shown."
-            rows={exams.map((exam) => [
-              exam.id,
-              <button
-                aria-label={`View details for ${exam.name}`}
-                aria-pressed={selectedExam?.id === exam.id}
-                className={styles.textButton}
-                key="name"
-                onClick={() => setSelectedExamId(exam.id)}
-                type="button"
-              >
-                {exam.name}
-              </button>,
-              exam.courseName,
-              exam.batchName,
-              formatDate(exam.examDate),
-              formatTime(exam.startTime),
-              `${exam.durationMinutes} min`,
-              exam.totalMarks,
-            ])}
-          />
-        </div>
-        {selectedExam ? (
-          <section
-            aria-label="Selected exam details"
-            className={styles.selectedDetail}
-          >
-            <PanelHeader
-              title={selectedExam.name}
-              subtitle="Read-only scheduled exam metadata"
-            />
-            <div className={styles.detailGrid}>
-              <DetailItem label="Exam ID" value={selectedExam.id} />
-              <DetailItem label="Course" value={selectedExam.courseName} />
-              <DetailItem label="Assigned batch" value={selectedExam.batchName} />
-              <DetailItem label="Exam date" value={formatDate(selectedExam.examDate)} />
-              <DetailItem label="Start time" value={formatTime(selectedExam.startTime)} />
-              <DetailItem label="Duration" value={`${selectedExam.durationMinutes} minutes`} />
-              <DetailItem label="Total marks" value={String(selectedExam.totalMarks)} />
-            </div>
-          </section>
-        ) : null}
-      </div>
-      <p className={styles.panelFootnote}>
-        Creating, editing, and publishing exams, attempts, mark entry, and
-        results remain unavailable pending approval.
-      </p>
-    </section>
-  );
-}
-
 function NotificationsPage() {
   return (
     <section className={styles.panel}>
@@ -3061,22 +2724,6 @@ function NotificationsPage() {
         detail="No safe envelope records exist in this local demo. Restricted payload details, other users' data, and mark-read actions are unavailable."
       />
     </section>
-  );
-}
-
-function DoubtsMessagesPage() {
-  return (
-    <div className={styles.stack}>
-      <div className={styles.studentSummary}>
-        <KpiCard icon="students" label="Open questions" value="0" detail="From your assigned batches" />
-        <KpiCard icon="calendar" label="Awaiting reply" value="0" detail="Questions needing your response" />
-        <KpiCard icon="course" label="Resolved" value="0" detail="Answered student questions" />
-      </div>
-      <section className={styles.panel}>
-        <PanelHeader title="Doubts & Messages" subtitle="Student questions from your assigned batches" />
-        <EmptyState title="No student questions yet" detail="Questions submitted for your assigned courses will appear here." />
-      </section>
-    </div>
   );
 }
 

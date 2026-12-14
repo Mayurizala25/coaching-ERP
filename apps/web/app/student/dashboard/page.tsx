@@ -5,8 +5,6 @@ import { useRouter } from "next/navigation";
 import {
   buildStudentDashboardData,
   buildStudentTimetableData,
-  getStudentResultNotifications,
-  type StudentResultNotification,
   type StudentDashboardData,
   type StudentTimetableClass,
 } from "@coaching-erp/shared";
@@ -18,6 +16,7 @@ import {
   signOutPortalUser,
 } from "../../../lib/portal-auth";
 import { getStudentNavigation } from "../../../lib/student-navigation";
+import { getStudentThemeStyle } from "../../../lib/portal-theme";
 import StudentNavigationIcon from "../../../components/student/StudentNavigationIcon";
 import styles from "./student-foundation.module.css";
 
@@ -87,7 +86,6 @@ export default function StudentDashboardPage() {
   const [error, setError] = useState("");
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
-  const [resultNotifications, setResultNotifications] = useState<StudentResultNotification[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -113,11 +111,6 @@ export default function StudentDashboardPage() {
         };
         setDashboard(
           buildStudentDashboardData(service, session.studentId, new Date(), storage),
-        );
-        setResultNotifications(
-          getStudentResultNotifications(
-            service.examResults.listPublishedForStudent(session.studentId),
-          ),
         );
         try {
           const timetable = buildStudentTimetableData(
@@ -160,11 +153,12 @@ export default function StudentDashboardPage() {
   const verifiedUpcomingClassCount = upcomingClasses.filter(
     ({ isDemo }) => !isDemo,
   ).length;
-  const verifiedUpcomingExamCount =
-    dashboard?.upcomingExams.filter(({ isDemo }) => !isDemo).length ?? 0;
-
   return (
-    <div className={styles.shell} data-open={isMobileOpen}>
+    <div
+      className={styles.shell}
+      data-open={isMobileOpen}
+      style={getStudentThemeStyle()}
+    >
       <a className={styles.skipLink} href="#student-main">
         Skip to dashboard
       </a>
@@ -265,16 +259,7 @@ export default function StudentDashboardPage() {
             </summary>
             <div className={styles.notificationPopover} role="status">
               <strong>Notifications</strong>
-              {resultNotifications.length ? (
-                resultNotifications.map((notification) => (
-                  <p key={notification.id}>
-                    <strong>{notification.title}</strong>: {notification.message}
-                    <small>In-app update · Available</small>
-                  </p>
-                ))
-              ) : (
-                <p>No published result updates are available.</p>
-              )}
+              <p>No notifications are available.</p>
             </div>
           </details>
           <button
@@ -381,13 +366,6 @@ export default function StudentDashboardPage() {
                   value={String(verifiedUpcomingClassCount)}
                   detail="Recorded sessions only"
                   tone="green"
-                />
-                <MetricCard
-                  icon="exams"
-                  label="Upcoming exams"
-                  value={String(verifiedUpcomingExamCount)}
-                  detail="Recorded exams only"
-                  tone="amber"
                 />
               </section>
 
@@ -546,44 +524,6 @@ export default function StudentDashboardPage() {
                   )}
                 </DashboardSection>
 
-                <DashboardSection
-                  id="exams"
-                  title="Upcoming exams"
-                  subtitle="Scheduled for your enrolled courses or batches"
-                >
-                  {dashboard.upcomingExams.length ? (
-                    <div className={styles.activityList}>
-                      {dashboard.upcomingExams.map(({ exam, courseName, batchName, isDemo }) => (
-                        <article className={styles.activityItem} key={exam.id}>
-                          <span aria-hidden="true" className={`${styles.dateBadge} ${styles.examDateBadge}`}>
-                            <strong>{exam.examDate.slice(8, 10)}</strong>
-                            <small>
-                              {new Intl.DateTimeFormat("en-IN", {
-                                month: "short",
-                              }).format(new Date(`${exam.examDate}T00:00:00`))}
-                            </small>
-                          </span>
-                          <span className={styles.activityCopy}>
-                            <strong>{exam.name}</strong>
-                            <small>
-                              {courseName}
-                              {batchName ? ` · ${batchName}` : ""}
-                              {isDemo ? " · Local demo data" : ""}
-                            </small>
-                          </span>
-                          <time className={styles.activityTime}>
-                            {formatTime(exam.startTime)}
-                          </time>
-                        </article>
-                      ))}
-                    </div>
-                  ) : (
-                    <EmptyState>
-                      No upcoming exams are scheduled for your enrolled courses.
-                    </EmptyState>
-                  )}
-                </DashboardSection>
-
               </div>
 
               <footer className={styles.footer}>
@@ -616,11 +556,11 @@ function MetricCard({
   detail,
   tone,
 }: {
-  icon: "attendance" | "courses" | "classes" | "exams";
+  icon: "attendance" | "courses" | "classes";
   label: string;
   value: string;
   detail: string;
-  tone: "purple" | "blue" | "green" | "amber";
+  tone: "purple" | "blue" | "green";
 }) {
   return (
     <article className={styles.metricCard}>

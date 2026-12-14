@@ -275,7 +275,7 @@ function openTeacherMaterialsDatabase(): Promise<IDBDatabase> {
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error ?? new Error("Unable to open material storage."));
-    request.onblocked = () => reject(new Error("Close other Coaching ERP tabs to open material storage."));
+    request.onblocked = () => reject(new Error("Close other Skillora tabs to open material storage."));
   });
 }
 

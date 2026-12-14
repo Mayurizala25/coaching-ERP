@@ -48,9 +48,7 @@
   min-height: 100vh;
   background: var(--admin-bg);
   color: var(--admin-text);
-  font-family:
-    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
-    "Segoe UI", sans-serif;
+  font-family: var(--portal-font-family);
 }
 
 .shell[data-theme="light"] {
@@ -1278,42 +1276,102 @@
 .schedulePanel {
   display: flex;
   flex-direction: column;
+  align-self: start;
+}
+
+.scheduleHeading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.scheduleDayBadge {
+  flex: 0 0 auto;
+  padding: 5px 8px;
+  border: 1px solid var(--admin-border);
+  border-radius: 999px;
+  color: var(--admin-primary);
+  background: var(--admin-surface-accent);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.06em;
 }
 
 .scheduleEmpty {
   display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
   flex: 1;
-  align-content: center;
-  justify-items: center;
-  gap: 10px;
-  padding: 16px 0 4px;
+  padding: 24px 4px 8px;
   color: var(--admin-text-secondary);
 }
 
+.scheduleIconWrap {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border: 1px solid var(--admin-border);
+  border-radius: 15px;
+  background: var(--admin-surface-accent);
+}
+
 .scheduleClock {
-  width: 24px;
-  height: 24px;
-  margin-bottom: 6px;
-  color: var(--admin-muted);
+  width: 22px;
+  height: 22px;
+  color: var(--admin-primary);
+}
+
+.scheduleEmptyCopy {
+  display: grid;
+  gap: 5px;
+}
+
+.scheduleEmptyEyebrow {
+  color: var(--admin-primary);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.08em;
 }
 
 .scheduleEmpty strong {
-  font-size: 14px;
+  font-size: 15px;
+}
+
+.scheduleEmptyCopy p {
+  margin: 0;
+  color: var(--admin-text-muted);
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .scheduleAction {
-  padding: 0;
-  border: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--admin-border);
+  border-radius: 9px;
   color: var(--admin-primary);
-  background: transparent;
+  background: var(--admin-surface-accent);
   cursor: pointer;
   font: inherit;
   font-size: 12px;
+  font-weight: 650;
   text-decoration: none;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    transform 160ms ease;
 }
 
 .scheduleAction:hover {
-  text-decoration: underline;
+  border-color: var(--admin-primary);
+  background: var(--admin-surface-subtle);
+  transform: translateY(-1px);
 }
 
 .panelEmpty {
@@ -1440,6 +1498,15 @@
     padding: 24px 20px;
   }
 
+  .pageHeading h1,
+  .content :global(header h1) {
+    font-size: 25px;
+  }
+
+  .welcome h1 {
+    font-size: 27px;
+  }
+
   .kpiGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1478,6 +1545,16 @@
   .kpiGrid {
     grid-template-columns: 1fr;
   }
+
+  .scheduleEmpty {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .scheduleAction {
+    grid-column: 2;
+    justify-self: start;
+  }
 }
 
 @media (min-width: 901px) and (max-width: 1200px) {
@@ -1511,7 +1588,7 @@
   }
 
   .content {
-    padding-inline: 16px;
+    padding: 16px 16px 36px;
   }
 
   .dashboard {
@@ -1532,7 +1609,12 @@
   .sidebar,
   .workspace,
   .navigationLink,
-  .quickAction {
+  .quickAction,
+  .scheduleAction {
     transition: none;
+  }
+
+  .scheduleAction:hover {
+    transform: none;
   }
 }

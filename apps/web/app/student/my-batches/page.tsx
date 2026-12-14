@@ -14,6 +14,7 @@ import {
   signOutPortalUser,
 } from "../../../lib/portal-auth";
 import { getStudentNavigation } from "../../../lib/student-navigation";
+import { getStudentThemeStyle } from "../../../lib/portal-theme";
 import StudentNavigationIcon from "../../../components/student/StudentNavigationIcon";
 import styles from "../dashboard/student-foundation.module.css";
 
@@ -127,7 +128,11 @@ export default function StudentMyBatchesPage() {
   const enrolledCourseCount = courses.length;
 
   return (
-    <div className={styles.shell} data-open={isMobileOpen}>
+    <div
+      className={styles.shell}
+      data-open={isMobileOpen}
+      style={getStudentThemeStyle()}
+    >
       <a className={styles.skipLink} href="#student-batches-main">
         Skip to My Batches
       </a>

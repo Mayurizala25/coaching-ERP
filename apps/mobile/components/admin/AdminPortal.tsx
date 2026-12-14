@@ -3,10 +3,12 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ComponentProps,
 } from "react";
 import {
+  Animated,
   Image,
   KeyboardAvoidingView,
   Modal,
@@ -27,6 +29,7 @@ import DateTimePicker from "@react-native-community/datetimepicker";
 import type { ImagePickerAsset } from "expo-image-picker";
 import {
   AdminDataError,
+  portalThemeTokens,
   ADMIN_ADMISSION_TREND_ACCOUNT_STATES,
   COURSE_CLASS_OPTIONS,
   COURSE_ENTRANCE_PREPARATION_OPTIONS,
@@ -45,13 +48,12 @@ import {
   type AttendanceStatus,
   type CreateBatchInput,
   type CreateCourseInput,
-  type CreateExamInput,
-  type CreateExamTypeInput,
   type CreateInquiryInput,
   type CreatePersonInput,
   type InquiryStatus,
   type StudentRecord,
   type TeacherRecord,
+  type PortalThemeTokens,
   normalizeLocalUserId,
   saveTeacherPasswordVerifier,
   validateLocalPassword,
@@ -68,7 +70,6 @@ import {
   createMobileCredentialStorage,
   mobileSecureRandomBytes,
 } from "../../lib/local-auth";
-import AdminResultsManagement from "./AdminResultsManagement";
 import AdminNotificationCenter from "./AdminNotificationCenter";
 
 type ModuleId =
@@ -78,10 +79,7 @@ type ModuleId =
   | "teachers"
   | "batches"
   | "courses"
-  | "attendance"
-  | "exams"
-  | "results"
-  | "examTypes";
+  | "attendance";
 
 type AdminIconName = ComponentProps<typeof Ionicons>["name"];
 type Option = { label: string; value: string };
@@ -109,7 +107,17 @@ type FilterConfig = {
   options: Option[];
 };
 
-type PortalData = Omit<AdminDataState, "profiles" | "userRoles"> & {
+type PortalData = Pick<
+  AdminDataState,
+  | "inquiries"
+  | "courses"
+  | "batches"
+  | "teacherBatchAssignments"
+  | "enrollments"
+  | "attendanceSessions"
+  | "attendanceRecords"
+  | "feeRecords"
+> & {
   students: StudentRecord[];
   teachers: TeacherRecord[];
 };
@@ -120,81 +128,8 @@ type PortalState = {
   error: string;
 };
 
-type ThemePalette = {
-  background: string;
-  sidebar: string;
-  surface: string;
-  surfaceMuted: string;
-  surfaceAccent: string;
-  surfaceActive: string;
-  text: string;
-  textStrong: string;
-  textSecondary: string;
-  textMuted: string;
-  border: string;
-  borderStrong: string;
-  primary: string;
-  primaryText: string;
-  primarySoft: string;
-  dangerBackground: string;
-  dangerText: string;
-  successBackground: string;
-  successText: string;
-  warningBackground: string;
-  warningText: string;
-  overlay: string;
-};
-
-const palettes: Record<AdminTheme, ThemePalette> = {
-  dark: {
-    background: "#0f172a",
-    sidebar: "#111a2b",
-    surface: "#1e293b",
-    surfaceMuted: "#172235",
-    surfaceAccent: "#273449",
-    surfaceActive: "#303650",
-    text: "#e2e8f0",
-    textStrong: "#f8fafc",
-    textSecondary: "#cbd5e1",
-    textMuted: "#94a3b8",
-    border: "#2b394e",
-    borderStrong: "#3b4a60",
-    primary: "#818cf8",
-    primaryText: "#e0e7ff",
-    primarySoft: "#343775",
-    dangerBackground: "#3b202b",
-    dangerText: "#fda4af",
-    successBackground: "#173c34",
-    successText: "#a7f3d0",
-    warningBackground: "#3b321d",
-    warningText: "#fde68a",
-    overlay: "rgba(2, 6, 23, 0.62)",
-  },
-  light: {
-    background: "#f3f6fb",
-    sidebar: "#ffffff",
-    surface: "#ffffff",
-    surfaceMuted: "#f1f5f9",
-    surfaceAccent: "#eef2ff",
-    surfaceActive: "#e2e8f0",
-    text: "#111827",
-    textStrong: "#1f2937",
-    textSecondary: "#334155",
-    textMuted: "#475569",
-    border: "#d7deea",
-    borderStrong: "#cbd5e1",
-    primary: "#4f46e5",
-    primaryText: "#ffffff",
-    primarySoft: "#e0e7ff",
-    dangerBackground: "#fee2e2",
-    dangerText: "#b91c1c",
-    successBackground: "#dcfce7",
-    successText: "#166534",
-    warningBackground: "#fef3c7",
-    warningText: "#92400e",
-    overlay: "rgba(15, 23, 42, 0.48)",
-  },
-};
+type ThemePalette =
+  PortalThemeTokens["admin"][keyof PortalThemeTokens["admin"]];
 
 const ThemeContext = createContext<{
   palette: ThemePalette;
@@ -215,10 +150,8 @@ const modules: Array<{ id: ModuleId; label: string; icon: AdminIconName }> = [
   { id: "batches", label: "Batches", icon: "albums-outline" },
   { id: "courses", label: "Academic Classes", icon: "book-outline" },
   { id: "attendance", label: "Student Attendance", icon: "calendar-outline" },
-  { id: "exams", label: "Exams", icon: "document-text-outline" },
-  { id: "results", label: "Results", icon: "bar-chart-outline" },
-  { id: "examTypes", label: "Exam Types", icon: "list-outline" },
 ];
+const visibleModuleIds = new Set(modules.map(({ id }) => id));
 
 const inquiryStatuses: InquiryStatus[] = [
   "new",
@@ -324,19 +257,6 @@ function getGreeting(hour = new Date().getHours()) {
   return "Good evening";
 }
 
-function getExamStatus(
-  exam: PortalData["exams"][number],
-  now: Date,
-): "scheduled" | "ongoing" | "completed" {
-  const today = getLocalDateKey(now);
-  if (!exam.examDate || exam.examDate > today) return "scheduled";
-  if (exam.examDate < today) return "completed";
-  const start = new Date(`${exam.examDate}T${exam.startTime || "00:00"}:00`);
-  const end = new Date(start.getTime() + exam.durationMinutes * 60_000);
-  if (now < start) return "scheduled";
-  return now <= end ? "ongoing" : "completed";
-}
-
 function formatRelativeDate(value: string) {
   const difference = Date.parse(value) - Date.now();
   if (Number.isNaN(difference)) return "—";
@@ -406,9 +326,6 @@ function readData(service: AdminDataService): PortalData {
     attendanceSessions: service.attendanceSessions.list(),
     attendanceRecords: service.attendanceRecords.list(),
     feeRecords: service.fees.list(),
-    examTypes: service.examTypes.list(),
-    exams: service.exams.list(),
-    examResultReferences: service.examResults.listReferences(),
   };
 }
 
@@ -714,61 +631,6 @@ function makeFields(
         { key: "topic", label: "Topic", optional: true },
         { key: "notes", label: "Notes", kind: "multiline", optional: true },
       ];
-    case "exams":
-      return [
-        {
-          key: "examTypeId",
-          label: "Exam type",
-          options: options(data.examTypes),
-          required: true,
-        },
-        {
-          key: "courseId",
-          label: "Course",
-          options: options(data.courses),
-          required: true,
-        },
-        {
-          key: "batchId",
-          label: "Batch (optional)",
-          optional: true,
-          options: [
-            { label: "No batch", value: "" },
-            ...options(data.batches),
-          ],
-        },
-        { key: "name", label: "Exam name", required: true },
-        { key: "examDate", label: "Exam date", kind: "date", required: true },
-        { key: "startTime", label: "Start time", kind: "time", required: true },
-        {
-          key: "durationMinutes",
-          label: "Duration (minutes)",
-          kind: "duration",
-          required: true,
-        },
-        {
-          key: "totalMarks",
-          label: "Total marks",
-          kind: "number",
-          required: true,
-        },
-        {
-          key: "passingMarks",
-          label: "Passing marks",
-          kind: "number",
-          required: true,
-        },
-        { key: "venue", label: "Venue", optional: true },
-        {
-          key: "instructions",
-          label: "Instructions",
-          kind: "multiline",
-          optional: true,
-        },
-      ];
-    case "examTypes":
-      return [{ key: "name", label: "Exam type name" }];
-    case "results":
     case "dashboard":
       return [];
   }
@@ -967,48 +829,6 @@ function makeFilters(module: ModuleId, data: PortalData): FilterConfig[] {
           ],
         },
       ];
-    case "exams":
-      return [
-        {
-          key: "status",
-          label: "Status",
-          options: [
-            allOption("All exams"),
-            { label: "Scheduled", value: "scheduled" },
-            { label: "Ongoing", value: "ongoing" },
-            { label: "Completed", value: "completed" },
-          ],
-        },
-        {
-          key: "examTypeId",
-          label: "Exam type",
-          options: [
-            allOption("All types"),
-            ...data.examTypes.map(({ id, name }) => ({ label: name, value: id })),
-          ],
-        },
-        {
-          key: "batchId",
-          label: "Batch",
-          options: [
-            allOption("All batches"),
-            ...data.batches.map(({ id, name }) => ({ label: name, value: id })),
-          ],
-        },
-      ];
-    case "examTypes":
-      return [
-        {
-          key: "usage",
-          label: "Usage",
-          options: [
-            allOption("All exam types"),
-            { label: "Used by exams", value: "linked" },
-            { label: "Not yet used", value: "unlinked" },
-          ],
-        },
-      ];
-    case "results":
     case "dashboard":
       return [];
   }
@@ -1136,34 +956,7 @@ function getSummaryMetrics(
           value: data.attendanceRecords.filter(({ status }) => status === "absent").length,
         },
       ];
-    case "exams": {
-      const examsWithResults = data.exams.filter((exam) =>
-        data.examResultReferences.some(({ examId }) => examId === exam.id),
-      ).length;
-      return [
-        { label: "Total Exams", value: data.exams.length },
-        { label: "With result records", value: examsWithResults },
-        {
-          label: "Without result records",
-          value: data.exams.length - examsWithResults,
-        },
-      ];
-    }
-    case "examTypes": {
-      const linkedExamTypes = distinctCount(
-        data.exams.map(({ examTypeId }) => examTypeId),
-      );
-      return [
-        { label: "Total Exam Types", value: data.examTypes.length },
-        { label: "Used by Exams", value: linkedExamTypes },
-        {
-          label: "Not yet used",
-          value: data.examTypes.length - linkedExamTypes,
-        },
-      ];
-    }
     case "dashboard":
-    case "results":
       return [];
   }
 }
@@ -1477,6 +1270,7 @@ export default function AdminPortal({
 }) {
   const [portal, setPortal] = useState<PortalState>(initializePortal);
   const [activeModule, setActiveModule] = useState<ModuleId>("dashboard");
+  const pageOpacity = useRef(new Animated.Value(1)).current;
   const [themeState, setThemeState] = useState(() => {
     try {
       return { theme: readMobileAdminTheme(), error: "" };
@@ -1523,11 +1317,22 @@ export default function AdminPortal({
     onReady();
   }, [onReady]);
 
+  useEffect(() => {
+    pageOpacity.setValue(0);
+    const animation = Animated.timing(pageOpacity, {
+      toValue: 1,
+      duration: 180,
+      useNativeDriver: true,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [activeModule, pageOpacity]);
+
   const service = portal.service;
   const data = portal.data;
   const theme = themeState.theme;
   const themeError = themeState.error;
-  const palette = palettes[theme];
+  const palette = portalThemeTokens.admin[theme];
   const styles = useMemo(() => createStyles(palette), [palette]);
 
   function toggleTheme() {
@@ -1656,6 +1461,7 @@ export default function AdminPortal({
   }
 
   function navigate(module: ModuleId, create = false) {
+    if (!visibleModuleIds.has(module)) return;
     setActiveModule(module);
     setIsBatchReportVisible(false);
     setDrawerOpen(false);
@@ -1670,14 +1476,12 @@ export default function AdminPortal({
     setDraft(
       module === "attendance"
         ? { date: getLocalDateKey() }
-        : module === "exams"
-          ? { examDate: getLocalDateKey() }
-          : module === "students"
-            ? {
-                guardian_0_primary: "yes",
-                guardian_0_canPickup: "no",
-                accountState: "invited",
-              }
+        : module === "students"
+          ? {
+              guardian_0_primary: "yes",
+              guardian_0_canPickup: "no",
+              accountState: "invited",
+            }
           : {},
     );
     setGuardianCount(1);
@@ -1694,14 +1498,12 @@ export default function AdminPortal({
     setDraft(
       activeModule === "attendance"
         ? { date: getLocalDateKey() }
-        : activeModule === "exams"
-          ? { examDate: getLocalDateKey() }
-          : activeModule === "students"
-            ? {
-                guardian_0_primary: "yes",
-                guardian_0_canPickup: "no",
-                accountState: "invited",
-              }
+        : activeModule === "students"
+          ? {
+              guardian_0_primary: "yes",
+              guardian_0_canPickup: "no",
+              accountState: "invited",
+            }
           : {},
     );
     setGuardianCount(1);
@@ -1852,30 +1654,6 @@ export default function AdminPortal({
           sessionCount: String(record.sessionCount),
           description: record.description,
         });
-        break;
-      }
-      case "exams": {
-        const record = data.exams.find(({ id }) => id === selectedId);
-        if (!record) return;
-        setDraft({
-          examTypeId: record.examTypeId,
-          batchId: record.batchId ?? "",
-          name: record.name,
-          courseId: record.courseId,
-          examDate: record.examDate,
-          startTime: record.startTime,
-          durationMinutes: String(record.durationMinutes),
-          totalMarks: String(record.totalMarks),
-          passingMarks: String(record.passingMarks),
-          venue: record.venue,
-          instructions: record.instructions,
-        });
-        break;
-      }
-      case "examTypes": {
-        const record = data.examTypes.find(({ id }) => id === selectedId);
-        if (!record) return;
-        setDraft({ name: record.name });
         break;
       }
       case "attendance":
@@ -2194,40 +1972,6 @@ export default function AdminPortal({
         if (succeeded) setSelectedId(sessionId);
         break;
       }
-      case "exams": {
-        const input: CreateExamInput = {
-          examTypeId: value("examTypeId"),
-          batchId: value("batchId") || null,
-          name: value("name"),
-          courseId: value("courseId"),
-          examDate: value("examDate"),
-          startTime: value("startTime"),
-          durationMinutes: Number(value("durationMinutes")),
-          totalMarks: Number(value("totalMarks")),
-          passingMarks: Number(value("passingMarks")),
-          venue: value("venue"),
-          instructions: value("instructions"),
-        };
-        run(
-          () =>
-            editing
-              ? service.exams.update(editing, input)
-              : service.exams.create(input),
-          editing ? "Exam updated." : "Exam scheduled.",
-        );
-        break;
-      }
-      case "examTypes": {
-        const input: CreateExamTypeInput = { name: value("name") };
-        run(
-          () =>
-            editing
-              ? service.examTypes.update(editing, input)
-              : service.examTypes.create(input),
-          editing ? "Exam type updated." : "Exam type added.",
-        );
-        break;
-      }
       case "dashboard":
         break;
     }
@@ -2461,59 +2205,6 @@ export default function AdminPortal({
             );
           })
           .map(({ id }) => id);
-      case "exams":
-        return data.exams
-          .filter((record) => {
-            const examType = data.examTypes.find(
-              ({ id }) => id === record.examTypeId,
-            );
-            const course = data.courses.find(
-              ({ id }) => id === record.courseId,
-            );
-            const batch = data.batches.find(
-              ({ id }) => id === record.batchId,
-            );
-            return (
-              matchesText(
-                record.name,
-                record.venue,
-                record.instructions,
-                examType?.name,
-                course?.name,
-                batch?.name,
-              ) &&
-              (filterValue("status") === "all" ||
-                getExamStatus(record, new Date()) === filterValue("status")) &&
-              (filterValue("examTypeId") === "all" ||
-                record.examTypeId === filterValue("examTypeId")) &&
-              (filterValue("batchId") === "all" ||
-                record.batchId === filterValue("batchId"))
-            );
-          })
-          .map(({ id }) => id);
-      case "examTypes":
-        return data.examTypes
-          .filter((record) => {
-            const linkedExams = data.exams.filter(
-              ({ examTypeId }) => examTypeId === record.id,
-            );
-            const linked = linkedExams.length > 0;
-            return (
-              matchesText(
-                record.name,
-                record.description,
-                ...linkedExams.flatMap((exam) => [
-                  exam.name,
-                  data.batches.find(({ id }) => id === exam.batchId)?.name ??
-                    "No Batch",
-                ]),
-              ) &&
-              (filterValue("usage") === "all" ||
-                (filterValue("usage") === "linked" ? linked : !linked))
-            );
-          })
-          .map(({ id }) => id);
-      case "results":
       case "dashboard":
         return [];
     }
@@ -2594,30 +2285,6 @@ export default function AdminPortal({
               title={record.topic || "Attendance session"}
             />
           ));
-      case "exams":
-        return [...data.exams]
-          .filter(({ id }) => visibleIds.has(id))
-          .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
-          .map((record) => (
-            <RecordCard
-              key={record.id}
-              onPress={() => selectRecord(record.id)}
-              selected={selected(record.id)}
-              subtitle={`${record.examDate} · ${data.examTypes.find(({ id }) => id === record.examTypeId)?.name ?? "Exam"}`}
-              title={record.name}
-            />
-          ));
-      case "examTypes":
-        return data.examTypes.filter(({ id }) => visibleIds.has(id)).map((record) => (
-          <RecordCard
-            key={record.id}
-            onPress={() => selectRecord(record.id)}
-            selected={selected(record.id)}
-            subtitle={`${data.exams.filter(({ examTypeId }) => examTypeId === record.id).length} exams`}
-            title={record.name}
-          />
-        ));
-      case "results":
       case "dashboard":
         return null;
     }
@@ -3148,56 +2815,6 @@ export default function AdminPortal({
           </View>
         );
       }
-      case "exams": {
-        const exam = data.exams.find(({ id }) => id === selectedId);
-        if (!exam) return null;
-        return (
-          <View style={styles.detailCard}>
-            <Text style={styles.sectionTitle}>Exam details</Text>
-            <Text style={styles.detailText}>
-              {data.courses.find(({ id }) => id === exam.courseId)?.name ?? "Course"} ·{" "}
-              {exam.totalMarks} marks · {exam.durationMinutes} min
-            </Text>
-            <Text style={styles.detailText}>
-              {exam.examDate} · {exam.startTime || "Time not set"} ·{" "}
-              {statusLabel(getExamStatus(exam, new Date()))}
-            </Text>
-            {exam.venue ? (
-              <Text style={styles.detailText}>Venue: {exam.venue}</Text>
-            ) : null}
-            {exam.instructions ? (
-              <Text style={styles.detailText}>{exam.instructions}</Text>
-            ) : null}
-            {panelActions()}
-          </View>
-        );
-      }
-      case "examTypes": {
-        const examType = data.examTypes.find(({ id }) => id === selectedId);
-        if (!examType) return null;
-        const linkedExams = data.exams.filter(
-          ({ examTypeId }) => examTypeId === examType.id,
-        );
-        return (
-          <View style={styles.detailCard}>
-            <Text style={styles.sectionTitle}>Exam type</Text>
-            <Text style={styles.detailText}>{examType.name}</Text>
-            <View style={styles.sectionDivider} />
-            <Text style={styles.sectionTitle}>Related Exams</Text>
-            {linkedExams.length ? (
-              linkedExams.map((exam) => (
-                <Text key={exam.id} style={styles.detailText}>
-                  {exam.name} · {exam.examDate}
-                </Text>
-              ))
-            ) : (
-              <Text style={styles.emptyText}>No exams use this type yet.</Text>
-            )}
-            {panelActions()}
-          </View>
-        );
-      }
-      case "results":
       case "dashboard":
         return null;
     }
@@ -3237,11 +2854,7 @@ export default function AdminPortal({
               ? data.courses.length
               : activeModule === "attendance"
                 ? data.attendanceSessions.length
-                : activeModule === "exams"
-                  ? data.exams.length
-                  : activeModule === "examTypes"
-                    ? data.examTypes.length
-                    : 0
+                : 0
     : 0;
   const visibleRecordIds = getVisibleRecordIds();
   const visibleRecordCount = visibleRecordIds.length;
@@ -3274,8 +2887,6 @@ export default function AdminPortal({
     batches: "Batch",
     courses: "Academic Class",
     attendance: "Attendance session",
-    exams: "Exam",
-    examTypes: "Exam Type",
   };
   const entityLabel = entityLabels[activeModule] ?? title;
   const descriptions: Record<ModuleId, string> = {
@@ -3286,9 +2897,6 @@ export default function AdminPortal({
     batches: "Organize courses, teacher assignments, and enrolled students.",
     courses: "Manage the academic classes offered by your institute.",
     attendance: "Track attendance sessions and student participation.",
-    exams: "Manage exams and schedules.",
-    results: "Enter draft marks and publish results to eligible Students.",
-    examTypes: "Manage the types used to organize exams.",
   };
   const globalSearchTerm = globalSearch.trim().toLocaleLowerCase();
   const globalSearchResults =
@@ -3323,9 +2931,6 @@ export default function AdminPortal({
           )
           .slice(0, 8)
       : [];
-  const hasExamPrerequisites = Boolean(
-    data && data.examTypes.length > 0 && data.courses.length > 0,
-  );
   const todayKey = getLocalDateKey();
   const monthKey = todayKey.slice(0, 7);
   const activeBatches =
@@ -3483,9 +3088,10 @@ export default function AdminPortal({
           </Pressable>
         </View>
 
-        <ScrollView
+        <Animated.ScrollView
           contentContainerStyle={styles.pageContent}
           keyboardShouldPersistTaps="handled"
+          style={{ opacity: pageOpacity }}
         >
         {activeModule !== "dashboard" ? (
           <View style={styles.pageHeading}>
@@ -3495,15 +3101,13 @@ export default function AdminPortal({
               <Text style={styles.headerSubtitle}>{descriptions[activeModule]}</Text>
             </View>
             {activeModule !== "attendance" &&
-              activeModule !== "results" &&
               (activeModule !== "students" || !feeMode) && (
                 <ActionButton
                   compact
                   label={`+ Add ${entityLabel}`}
                   onPress={startCreate}
                   disabled={
-                    (activeModule === "exams" && !hasExamPrerequisites) ||
-                    (activeModule === "batches" && !data?.courses.length)
+                    activeModule === "batches" && !data?.courses.length
                   }
                 />
               )}
@@ -3551,36 +3155,7 @@ export default function AdminPortal({
               </Text>
             </View>
           ) : null}
-          {activeModule === "exams" && !hasExamPrerequisites ? (
-            <View
-              accessibilityLiveRegion="polite"
-              accessibilityRole="alert"
-              style={styles.errorBanner}
-            >
-              <Text style={styles.errorText}>
-                Add an Exam Type and a Course before creating Exams.
-              </Text>
-            </View>
-          ) : null}
-
-          {activeModule === "results" ? (
-            service ? (
-              <AdminResultsManagement
-                palette={{
-                  surface: palette.surface,
-                  surfaceMuted: palette.surfaceMuted,
-                  text: palette.text,
-                  textSecondary: palette.textSecondary,
-                  textMuted: palette.textMuted,
-                  border: palette.border,
-                  primary: palette.primary,
-                  successText: palette.successText,
-                  dangerText: palette.dangerText,
-                }}
-                service={service}
-              />
-            ) : null
-          ) : activeModule === "dashboard" && data ? (
+          {activeModule === "dashboard" && data ? (
             <View>
               <View style={styles.welcomeCard}>
                 <Text style={styles.welcomeTitle}>
@@ -3895,47 +3470,83 @@ export default function AdminPortal({
                     </Pressable>
                   ))
               )}
-              <View style={styles.sectionHeadingRow}>
-                <Text style={styles.sectionTitle}>Today's Schedule</Text>
-                <ActionButton
-                  compact
-                  label="View attendance"
-                  onPress={() => navigate("attendance")}
-                  tone="secondary"
-                />
-              </View>
-              <Text style={styles.dashboardSectionSubtitle}>
-                Classes scheduled for today
-              </Text>
-              {todaysSchedule.length ? (
-                todaysSchedule.map((session) => (
-                  <RecordCard
-                    key={session.id}
-                    onPress={() => {
-                      navigate("attendance");
-                      setSelectedId(session.id);
-                    }}
-                    selected={false}
-                    subtitle={`${session.startTime || "Time not set"} · Attendance session`}
-                    title={data.batches.find(({ id }) => id === session.batchId)?.name ?? "Unknown batch"}
-                  />
-                ))
-              ) : (
-                <View style={styles.dashboardScheduleEmpty}>
-                  <Ionicons color={palette.textMuted} name="time-outline" size={24} />
-                  <Text style={styles.dashboardScheduleEmptyText}>
-                    No classes scheduled for today
-                  </Text>
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => navigate("attendance")}
-                  >
-                    <Text style={styles.dashboardScheduleLink}>
-                      Review student attendance →
+              <View style={styles.dashboardScheduleCard}>
+                <View style={styles.dashboardScheduleHeader}>
+                  <View style={styles.dashboardScheduleHeadingCopy}>
+                    <Text style={styles.sectionTitle}>Today's Schedule</Text>
+                    <Text style={styles.dashboardScheduleSubtitle}>
+                      Classes scheduled for today
                     </Text>
-                  </Pressable>
+                  </View>
+                  <View style={styles.dashboardScheduleBadge}>
+                    <Text style={styles.dashboardScheduleBadgeText}>TODAY</Text>
+                  </View>
                 </View>
-              )}
+                {todaysSchedule.length ? (
+                  <>
+                    {todaysSchedule.map((session) => (
+                      <RecordCard
+                        key={session.id}
+                        onPress={() => {
+                          navigate("attendance");
+                          setSelectedId(session.id);
+                        }}
+                        selected={false}
+                        subtitle={`${session.startTime || "Time not set"} · Attendance session`}
+                        title={data.batches.find(({ id }) => id === session.batchId)?.name ?? "Unknown batch"}
+                      />
+                    ))}
+                    <View style={styles.dashboardScheduleListAction}>
+                      <ActionButton
+                        compact
+                        label="View attendance"
+                        onPress={() => navigate("attendance")}
+                        tone="secondary"
+                      />
+                    </View>
+                  </>
+                ) : (
+                  <View style={styles.dashboardScheduleEmpty}>
+                    <View style={styles.dashboardScheduleEmptyContent}>
+                      <View style={styles.dashboardScheduleIconWrap}>
+                        <Ionicons
+                          color={palette.primary}
+                          name="time-outline"
+                          size={22}
+                        />
+                      </View>
+                      <View style={styles.dashboardScheduleEmptyCopy}>
+                        <Text style={styles.dashboardScheduleEyebrow}>
+                          ALL CLEAR
+                        </Text>
+                        <Text style={styles.dashboardScheduleEmptyText}>
+                          No classes scheduled for today
+                        </Text>
+                        <Text style={styles.dashboardScheduleEmptyNote}>
+                          New attendance sessions will appear here.
+                        </Text>
+                      </View>
+                    </View>
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => navigate("attendance")}
+                      style={({ pressed }) => [
+                        styles.dashboardScheduleAction,
+                        pressed && { opacity: 0.75 },
+                      ]}
+                    >
+                      <Text style={styles.dashboardScheduleLink}>
+                        Review student attendance
+                      </Text>
+                      <Ionicons
+                        color={palette.primary}
+                        name="arrow-forward-outline"
+                        size={16}
+                      />
+                    </Pressable>
+                  </View>
+                )}
+              </View>
             </View>
           ) : activeModule !== "dashboard" && data ? (
             <View>
@@ -4156,7 +3767,7 @@ export default function AdminPortal({
           <Text style={styles.footerNote}>
             Demo data stays on this device. Supabase is not connected.
           </Text>
-        </ScrollView>
+        </Animated.ScrollView>
       </KeyboardAvoidingView>
       <Modal
         animationType="slide"
@@ -4171,7 +3782,7 @@ export default function AdminPortal({
                 <Ionicons color={palette.primaryText} name="book-outline" size={21} />
               </View>
               <View>
-                <Text style={styles.brandName}>Coaching ERP</Text>
+                <Text style={styles.brandName}>Skillora</Text>
                 <Text style={styles.headerSubtitle}>Admin workspace</Text>
               </View>
             </View>
@@ -4387,9 +3998,7 @@ export default function AdminPortal({
                 <Text style={styles.emptyText}>
                   {activeModule === "batches"
                     ? "Add a course before creating a batch."
-                    : activeModule === "exams"
-                      ? "Add an Exam Type and a Course before creating Exams."
-                      : "Add the prerequisite records before continuing."}
+                    : "Add the prerequisite records before continuing."}
                 </Text>
               ) : (
                 <>
@@ -4812,7 +4421,7 @@ function createStyles(palette: ThemePalette) {
     },
     dateTimeModalTitle: { color: palette.textStrong, fontSize: 15, fontWeight: "700" },
     dateTimeDoneButton: {
-      backgroundColor: palette.primarySoft,
+      backgroundColor: palette.accentBackground,
       borderRadius: 8,
       paddingHorizontal: 14,
       paddingVertical: 8,
@@ -5058,6 +4667,40 @@ function createStyles(palette: ThemePalette) {
       marginBottom: 10,
       marginTop: -4,
     },
+    dashboardScheduleCard: {
+      backgroundColor: palette.surface,
+      borderColor: palette.border,
+      borderRadius: 12,
+      borderWidth: 1,
+      marginTop: 16,
+      padding: 14,
+    },
+    dashboardScheduleHeader: {
+      alignItems: "flex-start",
+      flexDirection: "row",
+      gap: 12,
+      justifyContent: "space-between",
+    },
+    dashboardScheduleHeadingCopy: { flex: 1 },
+    dashboardScheduleSubtitle: {
+      color: palette.textMuted,
+      fontSize: 11,
+      marginTop: 4,
+    },
+    dashboardScheduleBadge: {
+      backgroundColor: palette.surfaceAccent,
+      borderColor: palette.border,
+      borderRadius: 999,
+      borderWidth: 1,
+      paddingHorizontal: 8,
+      paddingVertical: 5,
+    },
+    dashboardScheduleBadgeText: {
+      color: palette.primary,
+      fontSize: 9,
+      fontWeight: "800",
+      letterSpacing: 0.6,
+    },
     quickActions: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginVertical: 12 },
     quickActionCard: {
       alignItems: "center",
@@ -5128,15 +4771,56 @@ function createStyles(palette: ThemePalette) {
     dashboardInquiryStatusTextLinked: { color: palette.successText },
     dashboardInquiryStatusTextUnlinked: { color: palette.textSecondary },
     dashboardInquiryDate: { color: palette.textMuted, fontSize: 10 },
-    dashboardScheduleEmpty: {
+    dashboardScheduleEmpty: { gap: 16, paddingVertical: 20 },
+    dashboardScheduleEmptyContent: {
       alignItems: "center",
-      gap: 8,
-      justifyContent: "center",
-      minHeight: 120,
-      paddingVertical: 16,
+      flexDirection: "row",
+      gap: 12,
     },
-    dashboardScheduleEmptyText: { color: palette.textSecondary, fontSize: 13, fontWeight: "600" },
-    dashboardScheduleLink: { color: palette.primary, fontSize: 12, fontWeight: "600" },
+    dashboardScheduleIconWrap: {
+      alignItems: "center",
+      backgroundColor: palette.surfaceAccent,
+      borderColor: palette.border,
+      borderRadius: 14,
+      borderWidth: 1,
+      height: 44,
+      justifyContent: "center",
+      width: 44,
+    },
+    dashboardScheduleEmptyCopy: { flex: 1, gap: 4 },
+    dashboardScheduleEyebrow: {
+      color: palette.primary,
+      fontSize: 9,
+      fontWeight: "800",
+      letterSpacing: 0.8,
+    },
+    dashboardScheduleEmptyText: {
+      color: palette.textStrong,
+      fontSize: 13,
+      fontWeight: "700",
+    },
+    dashboardScheduleEmptyNote: {
+      color: palette.textMuted,
+      fontSize: 11,
+      lineHeight: 16,
+    },
+    dashboardScheduleAction: {
+      alignItems: "center",
+      alignSelf: "flex-start",
+      backgroundColor: palette.surfaceAccent,
+      borderColor: palette.border,
+      borderRadius: 9,
+      borderWidth: 1,
+      flexDirection: "row",
+      gap: 8,
+      paddingHorizontal: 11,
+      paddingVertical: 9,
+    },
+    dashboardScheduleListAction: {
+      alignItems: "flex-start",
+      marginTop: 2,
+    },
+    dashboardScheduleLink: { color: palette.primary, fontSize: 11, fontWeight: "700" },
     sectionHeadingRow: {
       alignItems: "center",
       flexDirection: "row",
@@ -5247,7 +4931,7 @@ function createStyles(palette: ThemePalette) {
       paddingVertical: 8,
     },
     button_primary: { backgroundColor: palette.primary },
-    button_secondary: { backgroundColor: palette.primarySoft },
+    button_secondary: { backgroundColor: palette.accentBackground },
     button_danger: { backgroundColor: palette.dangerBackground },
     buttonDisabled: { opacity: 0.48 },
     buttonText: { fontSize: 12, fontWeight: "700" },
@@ -5287,7 +4971,7 @@ function createStyles(palette: ThemePalette) {
       paddingHorizontal: 10,
       paddingVertical: 7,
     },
-    optionSelected: { backgroundColor: palette.primarySoft, borderColor: palette.primary },
+    optionSelected: { backgroundColor: palette.accentBackground, borderColor: palette.primary },
     optionText: { color: palette.textSecondary, fontSize: 11, fontWeight: "600" },
     optionTextSelected: { color: palette.primary },
     sectionDivider: { backgroundColor: palette.border, height: 1, marginVertical: 14 },

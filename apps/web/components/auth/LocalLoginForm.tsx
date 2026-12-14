@@ -256,7 +256,7 @@ export default function LocalLoginForm() {
           </span>
           <span className={styles.demoText}>
             <strong>Teacher</strong>
-            <span>Attendance &amp; exams</span>
+            <span>Attendance &amp; student records</span>
           </span>
           <span className={styles.demoAction}>
             Use email <span aria-hidden="true">→</span>

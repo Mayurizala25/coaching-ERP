@@ -7,10 +7,7 @@ export type StudentNavigationItem = {
     | "timetable"
     | "liveClasses"
     | "assignments"
-    | "exams"
-    | "results"
     | "fees"
-    | "announcements"
     | "resources"
     | "profile";
   label: string;
@@ -26,10 +23,7 @@ export type StudentNavigationIconName =
   | "classes"
   | "timetable"
   | "assignments"
-  | "exams"
-  | "results"
   | "fees"
-  | "announcements"
   | "resources"
   | "profile"
   | "notifications"
@@ -44,7 +38,6 @@ const STUDENT_NAVIGATION: StudentNavigationItem[] = [
   { id: "timetable", label: "My Timetable", mark: "M", icon: "timetable", href: "/student/my-timetable" },
   { id: "assignments", label: "Assignments", mark: "W", icon: "assignments", href: "/student/homework-assignments" },
   { id: "liveClasses", label: "Live Classes", mark: "L", icon: "classes", href: "/student/live-classes" },
-  { id: "results", label: "Test Results", mark: "R", icon: "results", href: "/student/my-results" },
   { id: "fees", label: "Fees & Receipts", mark: "₹", icon: "fees", href: "/student/fees-receipts" },
   { id: "resources", label: "Notes & Downloads", mark: "F", icon: "resources", href: "/student/study-materials" },
   { id: "profile", label: "My Profile", mark: "P", icon: "profile", href: "/student/my-profile" },

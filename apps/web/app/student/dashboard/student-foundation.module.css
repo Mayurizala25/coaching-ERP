@@ -11,8 +11,7 @@
   min-height: 100vh;
   color: var(--text);
   background: var(--background);
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
-    "Segoe UI", sans-serif;
+  font-family: var(--portal-font-family);
 }
 
 .shell *,
@@ -568,11 +567,6 @@
   background: #e8f7ed;
 }
 
-.amber {
-  color: #b36a12;
-  background: #fff5df;
-}
-
 .metricCard > div {
   display: grid;
   min-width: 0;
@@ -782,11 +776,6 @@
   font-size: 9px;
   font-weight: 650;
   text-transform: uppercase;
-}
-
-.examDateBadge {
-  color: #a3610b;
-  background: #fff3da;
 }
 
 .activityCopy {
@@ -3489,7 +3478,7 @@
   }
 
   .dashboardContent .pageHeading h1 {
-    font-size: clamp(28px, 8vw, 34px);
+    font-size: 25px;
     line-height: 1.12;
     overflow-wrap: anywhere;
   }
@@ -3740,7 +3729,7 @@
   }
 
   .content {
-    padding: 22px 16px 32px;
+    padding: 16px 16px 36px;
   }
 
   .pageHeading,
@@ -3750,7 +3739,7 @@
 
   .pageHeading h1,
   .profileHeading h1 {
-    font-size: clamp(28px, 8vw, 34px);
+    font-size: 25px;
   }
 
   .pageDescription {

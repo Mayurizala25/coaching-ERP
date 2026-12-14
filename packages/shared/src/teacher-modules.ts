@@ -59,14 +59,6 @@ export const TEACHER_MODULES: TeacherModule[] = [
     access: "allowed",
   },
   {
-    slug: "doubt-management",
-    label: "Doubts & Messages",
-    description: "Doubt management is unavailable until Teacher access is approved.",
-    access: "blocked",
-    accessNote:
-      "Doubt records, student messages, replies, and actions are not available under current Teacher permissions.",
-  },
-  {
     slug: "my-profile",
     label: "My Profile",
     description: "View and manage your teacher profile.",

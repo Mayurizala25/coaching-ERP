@@ -88,46 +88,6 @@ export default function TeacherModuleIcon({ slug }: { slug: string }) {
         </>
       );
       break;
-    case "project-evaluation":
-      shape = (
-        <>
-          <path d="M12 3 14.8 8.7 21 9.6l-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9L12 3Z" />
-          <path d="m9.5 12.5 1.7 1.7 3.5-3.5" />
-        </>
-      );
-      break;
-    case "tests-exams":
-      shape = (
-        <>
-          <path d="M6 3h8l4 4v14H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" />
-          <path d="M14 3v5h5M8 12h7M8 16h7" />
-        </>
-      );
-      break;
-    case "results-performance":
-      shape = (
-        <>
-          <path d="M4 20V11M10 20V4M16 20v-7M22 20H2" />
-          <path d="m4 8 6-3 6 5 5-6" />
-        </>
-      );
-      break;
-    case "doubt-management":
-      shape = (
-        <>
-          <circle cx="12" cy="12" r="9" />
-          <path d="M9.5 9a2.6 2.6 0 1 1 4.7 1.5c-1.1 1.3-2.2 1.6-2.2 3.5M12 17.5h.01" />
-        </>
-      );
-      break;
-    case "announcements":
-      shape = (
-        <>
-          <path d="M3 10v4h4l10 5V5L7 10H3Z" />
-          <path d="m7 14 2 6h4l-2.5-4.5M20 9l2-1M20 15l2 1" />
-        </>
-      );
-      break;
     case "notifications":
       shape = (
         <path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" />

@@ -106,19 +106,21 @@ export default function LocalLoginScreen({
                   </View>
                 </View>
                 <View>
-                  <Text style={styles.brand}>Demo Tuition Center</Text>
-                  <Text style={styles.brandCaption}>Learning workspace</Text>
+                  <Text style={styles.brand}>Skillora</Text>
+                  <Text style={styles.brandCaption}>Institute ERP</Text>
                 </View>
               </View>
               <View style={styles.secureBadge}>
                 <View style={styles.secureDot} />
-                <Text style={styles.secureText}>SECURE</Text>
+                <Text style={styles.secureText}>SECURE PORTAL</Text>
               </View>
             </View>
 
             <View style={styles.intro}>
-              <Text style={styles.eyebrow}>INSTITUTE PORTAL</Text>
-              <Text style={styles.title}>Welcome back</Text>
+              <Text style={styles.eyebrow}>ONE INSTITUTE · THREE WORKSPACES</Text>
+              <Text style={styles.title}>
+                Welcome back.{"\n"}Your workspace awaits.
+              </Text>
               <Text style={styles.subtitle}>
                 Sign in to continue to your workspace.
               </Text>
