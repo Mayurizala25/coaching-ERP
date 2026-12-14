@@ -12,12 +12,9 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
+  DEMO_ACCOUNT_EMAILS,
   validateLocalEmail,
 } from "@coaching-erp/shared";
-import {
-  getMobileDemoAccountEmails,
-  type MobilePortalRole,
-} from "../../lib/portal-auth";
 
 export default function LocalLoginScreen({
   error,
@@ -34,7 +31,6 @@ export default function LocalLoginScreen({
   const [formError, setFormError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submissionLock = useRef(false);
-  const demoAccountEmails = getMobileDemoAccountEmails();
 
   async function submitCredentials(userId: string, submittedPassword: string) {
     if (submissionLock.current) return;
@@ -69,8 +65,8 @@ export default function LocalLoginScreen({
     await submitCredentials(email, password);
   }
 
-  function fillDemoCredentials(role: MobilePortalRole) {
-    setEmail(demoAccountEmails[role]);
+  function fillDemoCredentials(role: keyof typeof DEMO_ACCOUNT_EMAILS) {
+    setEmail(DEMO_ACCOUNT_EMAILS[role]);
     setPassword("");
     setShowPassword(false);
     setFormError("");
@@ -106,21 +102,19 @@ export default function LocalLoginScreen({
                   </View>
                 </View>
                 <View>
-                  <Text style={styles.brand}>Skillora</Text>
-                  <Text style={styles.brandCaption}>Institute ERP</Text>
+                  <Text style={styles.brand}>Demo Tuition Center</Text>
+                  <Text style={styles.brandCaption}>Learning workspace</Text>
                 </View>
               </View>
               <View style={styles.secureBadge}>
                 <View style={styles.secureDot} />
-                <Text style={styles.secureText}>SECURE PORTAL</Text>
+                <Text style={styles.secureText}>SECURE</Text>
               </View>
             </View>
 
             <View style={styles.intro}>
-              <Text style={styles.eyebrow}>ONE INSTITUTE · THREE WORKSPACES</Text>
-              <Text style={styles.title}>
-                Welcome back.{"\n"}Your workspace awaits.
-              </Text>
+              <Text style={styles.eyebrow}>INSTITUTE PORTAL</Text>
+              <Text style={styles.title}>Welcome back</Text>
               <Text style={styles.subtitle}>
                 Sign in to continue to your workspace.
               </Text>

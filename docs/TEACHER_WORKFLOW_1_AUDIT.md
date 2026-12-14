@@ -201,13 +201,6 @@ confirm or rename them.
     profile is disabled. Additional profile fields and self-edit scope remain
     approval-gated.
 
-    Update (2026-12-10, D6-10): Website `/teacher/my-profile` may additionally
-    display existing name, email, phone, employee ID, employment type, joining
-    date, specialization, biography, and account state. No demo values are
-    seeded; compensation, personal attendance history, batches/timetable,
-    additional personal fields, and new writes remain out of scope. Expo is
-    unchanged.
-
 ## Permissions and data boundaries
 
 - **D6-01 is resolved conservatively:** the matrix below is the complete
@@ -241,7 +234,7 @@ confirm or rename them.
 | Doubt Management | Deny until thread visibility and student-field scope are approved. | Deny | Deny | Deny | Deny |
 | Announcements | Deny until Teacher/Batch audience rules are approved. | Deny | Deny | Deny | Deny |
 | Notifications | Own notification envelope only; payload must not reveal records the Teacher cannot otherwise read. | Deny | Deny, including mark-read until approved | Deny | Deny |
-| My Profile | Website: own existing identity/employment fields approved under D6-10. Expo: own basic profile only. Credentials and active-session data remain unavailable; other profile fields remain approval-gated. | Deny | Deny pending self-edit field approval | Deny | Deny |
+| My Profile | Own basic profile only. Role, account state, credentials, and active-session data are not exposed through this grant. | Deny | Deny pending self-edit field approval | Deny | Deny |
 
 - No Teacher delete or publish permission is currently approved. Scheduling a
   Live Class is not a publish permission. Attendance mark creation/editing and

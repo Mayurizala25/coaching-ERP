@@ -602,12 +602,9 @@ export default function AdminDashboard() {
           aria-labelledby="schedule-heading"
           className={`${styles.panel} ${styles.schedulePanel}`}
         >
-          <div className={styles.scheduleHeading}>
-            <div className={styles.panelHeading}>
-              <h2 id="schedule-heading">Today&apos;s Schedule</h2>
-              <p>Classes scheduled for today</p>
-            </div>
-            <span className={styles.scheduleDayBadge}>TODAY</span>
+          <div className={styles.panelHeading}>
+            <h2 id="schedule-heading">Today&apos;s Schedule</h2>
+            <p>Classes scheduled for today</p>
           </div>
           {isDataLoading ? (
             <p className={styles.panelEmpty} role="status">
@@ -629,19 +626,12 @@ export default function AdminDashboard() {
               ))}
             </ul>
           ) : (
-            <div className={styles.scheduleEmpty} role="status">
-              <span className={styles.scheduleIconWrap}>
-                <DashboardIcon className={styles.scheduleClock} name="clock" />
-              </span>
-              <div className={styles.scheduleEmptyCopy}>
-                <span className={styles.scheduleEmptyEyebrow}>ALL CLEAR</span>
-                <strong>No classes scheduled for today</strong>
-                <p>New attendance sessions will appear here.</p>
-              </div>
-              <Link className={styles.scheduleAction} href="/admin/attendance">
-                <span>Review student attendance</span>
-                <span aria-hidden="true">→</span>
-              </Link>
+            <div className={styles.scheduleEmpty}>
+              <DashboardIcon className={styles.scheduleClock} name="clock" />
+              <strong>No classes scheduled for today</strong>
+              <a className={styles.scheduleAction} href="/admin/attendance">
+                Review student attendance →
+              </a>
             </div>
           )}
         </section>

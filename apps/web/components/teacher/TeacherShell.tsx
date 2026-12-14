@@ -18,7 +18,6 @@ import {
   getPortalPath,
   signOutPortalUser,
 } from "../../lib/portal-auth";
-import { getTeacherThemeStyle } from "../../lib/portal-theme";
 import { ActiveTeacherIdentityContext } from "./TeacherIdentityContext";
 import TeacherModuleIcon from "./TeacherModuleIcon";
 import styles from "./teacher.module.css";
@@ -142,11 +141,7 @@ export default function TeacherShell({ children }: { children: ReactNode }) {
 
   if (!identityReady || !activeIdentity) {
     return (
-      <div
-        className={styles.shell}
-        data-theme={theme}
-        style={getTeacherThemeStyle(theme)}
-      >
+      <div className={styles.shell} data-theme={theme}>
         <main className={styles.identityLoading} role="status">
           {identityError || "Checking Teacher sign-in…"}
           {identityReady && (
@@ -170,11 +165,7 @@ export default function TeacherShell({ children }: { children: ReactNode }) {
 
   return (
     <ActiveTeacherIdentityContext.Provider value={activeIdentity}>
-      <div
-        className={styles.shell}
-        data-theme={theme}
-        style={getTeacherThemeStyle(theme)}
-      >
+      <div className={styles.shell} data-theme={theme}>
       <aside
         aria-label="Teacher sidebar"
         className={styles.sidebar}

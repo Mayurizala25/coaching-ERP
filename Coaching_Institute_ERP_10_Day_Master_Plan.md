@@ -193,7 +193,7 @@ assets or code from a reference unless permitted.
 
 ## 4. Agreed portal inventory
 
-### Admin --- 7 main destinations
+### Admin --- 9 main destinations
 
 1.  Dashboard
 2.  Inquiries
@@ -202,8 +202,10 @@ assets or code from a reference unless permitted.
 5.  Batches
 6.  Courses
 7.  Academic section / Attendance
+8.  Exams
+9.  Exam Types
 
-### Teacher --- 12 main destinations
+### Teacher --- 17 main destinations
 
 1.  Dashboard
 2.  My Batches
@@ -215,10 +217,15 @@ assets or code from a reference unless permitted.
 8.  Study Materials
 9.  Live Classes
 10. Assignments
-11. Notifications
-12. My Profile
+11. Project Evaluation
+12. Tests & Exams
+13. Results & Performance
+14. Doubt Management
+15. Announcements
+16. Notifications
+17. My Profile
 
-### Student --- 11 main destinations
+### Student --- 17 main destinations
 
 1.  Dashboard
 2.  My Courses
@@ -228,9 +235,15 @@ assets or code from a reference unless permitted.
 6.  Homework & Assignments
 7.  Study Materials
 8.  Live Classes
-9.  Fees & Receipts
-10. Notifications
-11. My Profile
+9.  Tests & Exams
+10. My Results
+11. Fees & Receipts
+12. Ask a Doubt
+13. My Projects
+14. Certificates
+15. Announcements
+16. Notifications
+17. My Profile
 
 ### Parent --- 7 main destinations
 
@@ -249,12 +262,8 @@ notifications.
 
 ### Supporting capabilities
 
-The active portal inventory is 37 destinations; do not add destinations
-without approval. Exams, Results, Exam Types, and the D0-51 Portal
-Workflows were removed from the Admin, Teacher, and Student interfaces at
-the user's direction. Existing academic/result/workflow records and
-local-storage keys are preserved; no data migration or deletion was run.
-Approved placement and release approach:
+The Admin inventory remains exactly nine main destinations; do not add
+destinations. Approved placement and release approach:
 
 - Keep MVP fee records within the existing Students management
   destination; follow the approved defaults and remaining OPEN items in
@@ -291,10 +300,9 @@ Approved placement and release approach:
 5.  Verify both design/reference links from Section 3. If the Figma
     reference is inaccessible, request an accessible reference. Do not
     copy assets or code.
-6.  Preserve the 37 active portal destinations and the seven Admin
-    destinations listed in Section 4; map each to a proposed route and
-    keep unconfirmed screen details OPEN. Retired portal UI does not
-    authorize deleting its stored data.
+6.  Preserve all 50 agreed portal destinations and the nine Admin
+    destinations; map each to a proposed route and keep unconfirmed
+    screen details OPEN.
 7.  Define MVP versus later-release features.
 8.  The confirmed scope is one institute, one brand, and one admin
     organization. Multi-institute support is optional future scope only;
@@ -1506,10 +1514,10 @@ above; it does not authorize unresolved features or business rules.
 
 - Public institute information, course information, and contact/inquiry
   entry points.
-- Responsive web application with role-aware navigation for all 37
+- Responsive web application with role-aware navigation for all 50
   agreed destinations, implemented to approved MVP depth.
 - Expo mobile development preview. For D0-21, the current Admin demo
-  covers the seven active Admin destinations with persistent device-local demo
+  covers the nine Admin destinations with persistent device-local demo
   storage and no Supabase connection; later approved integration must use
   the same Supabase project as web.
 - Core institute workflows, authentication and authorization, private
@@ -1535,9 +1543,8 @@ above; it does not authorize unresolved features or business rules.
 6. Support attendance sessions by batch/date, attendance only for valid
    enrolled students, duplicate prevention, and the approved correction
    and audit process.
-7. Preserve existing exam, result, and related academic records without
-   exposing Exams, Results, Exam Types, or Portal Workflows in the
-   Admin, Teacher, or Student portals.
+7. Support Exam Types and Exams, including approved batch/type
+   relationships and scheduling/status validation.
 8. Provide the public baseline pages and a safe contact/inquiry
    submission path.
 9. Support Parent access only to officially verified linked children.
@@ -1585,7 +1592,7 @@ OPEN. Additional public pages require approval.
 | Courses | `/courses` |
 | Contact/Inquiry | `/contact` |
 
-### Admin — 7 proposed routes
+### Admin — 9 proposed routes
 
 | Destination | Proposed route |
 | --- | --- |
@@ -1596,10 +1603,12 @@ OPEN. Additional public pages require approval.
 | Batches | `/admin/batches` |
 | Courses | `/admin/courses` |
 | Academic section / Attendance | `/admin/attendance` |
+| Exams | `/admin/exams` |
+| Exam Types | `/admin/exam-types` |
 
-These are the seven active Admin destinations. Exams, Results, Exam Types, and Portal Workflows have no Admin routes. Existing records remain stored. Reference-verified supporting CRUD routes (including nested `/new` routes where the reference provides them) may be added beneath active destinations; they do not add portal destinations.
+These are the nine primary Admin destinations. Reference-verified supporting CRUD routes (including nested `/new` routes where the reference provides them) may be added beneath these destinations; they do not add portal destinations.
 
-### Teacher — 12 proposed routes
+### Teacher — 17 proposed routes
 
 | Destination | Proposed route |
 | --- | --- |
@@ -1613,18 +1622,20 @@ These are the seven active Admin destinations. Exams, Results, Exam Types, and P
 | Study Materials | `/teacher/study-materials` |
 | Live Classes | `/teacher/live-classes` |
 | Assignments | `/teacher/assignments` |
+| Project Evaluation | `/teacher/project-evaluation` |
+| Tests & Exams | `/teacher/tests-exams` |
+| Results & Performance | `/teacher/results-performance` |
+| Doubt Management | `/teacher/doubt-management` |
+| Announcements | `/teacher/announcements` |
 | Notifications | `/teacher/notifications` |
 | My Profile | `/teacher/my-profile` |
 
-### Student — 11 proposed routes
+### Student — 17 proposed routes
 
-The active Student destinations are Dashboard, My Courses, My Batches, My
-Timetable, My Attendance, Homework & Assignments, Notes & Downloads, Live
-Classes, Fees & Receipts, Notifications, and My Profile. Tests & Exams, My
-Results, Ask a Doubt, My Projects, Certificates, and the standalone
-Announcements workflow were removed from the Student portal. Existing
-academic/result/workflow records are retained. Secure cross-platform
-synchronization remains OPEN under D0-52.
+The Dashboard, My Profile, My Courses, My Batches, My Timetable, My Attendance,
+Homework & Assignments, Notes & Downloads, Live Classes, Tests & Exams, and My
+Results have guarded local Website/Expo views under D0-25 through D0-38. Other
+routes and their detailed workflows remain OPEN.
 
 | Destination | Proposed route |
 | --- | --- |
@@ -1636,8 +1647,14 @@ synchronization remains OPEN under D0-52.
 | Homework & Assignments | `/student/homework-assignments` — implemented under D0-38; read-only, with an honest empty state until a Student assignment source is approved |
 | Notes & Downloads | `/student/study-materials` |
 | Live Classes | `/student/live-classes` — implemented under D0-38; read-only enrolled-Batch sessions and exact recorded external HTTPS links only |
+| Tests & Exams | `/student/tests-exams` — implemented under D0-37 |
+| My Results | `/student/my-results` |
 | Fees & Receipts | `/student/fees-receipts` |
-| Notifications | Dashboard/header bell popover; no standalone Student route after the 2026-12-10 navigation audit |
+| Ask a Doubt | `/student/ask-a-doubt` |
+| My Projects | `/student/my-projects` |
+| Certificates | `/student/certificates` |
+| Announcements | `/student/announcements` |
+| Notifications | `/student/notifications` |
 | My Profile | `/student/my-profile` |
 
 ### Parent — 7 proposed routes
@@ -1651,13 +1668,6 @@ synchronization remains OPEN under D0-52.
 | Exams & Results | `/parent/exams-results` |
 | Fees & Payments | `/parent/fees-payments` |
 | Communication | `/parent/communication` |
-
-**Current scope override:** The user's latest removal request supersedes
-earlier approvals for Exams, Results, Exam Types, and D0-51 Portal
-Workflows in Admin, Teacher, and Student portals. Their routes, navigation,
-dashboard cards, and screens are retired; existing records and storage
-keys remain untouched. This does not remove Parent's proposed Academic
-Progress or Exams & Results destinations.
 
 Parent Academic Progress includes courses, batches, timetable,
 homework/assignments, projects, and study materials. Parent
@@ -1712,11 +1722,6 @@ to mirror the web route inventory.
   Admin screenshot for its visible dashboard shell and widgets; other
   exact design tokens, page layouts, and interaction details require
   Figma review and approval. Do not infer unseen content.
-- D0-50 authorizes the current Website portals as the visual baseline
-  for parity on already-approved Website and Expo destinations. Share
-  existing color, typography, spacing, and motion tokens while keeping
-  platform-native layouts, approved workflows, and separate local demo
-  stores. This does not authorize new business behavior or data changes.
 - Figma prototype: <https://glue-tech-57689301.figma.site/> (primary
   visual reference when available). Admin dashboard screenshot provided
   by the user on 2026-12-03:
@@ -1821,18 +1826,15 @@ replace it.
 | Student | Read own profile, enrollments, attendance, fees, and permitted course/batch content. Read own exam results only when published. No access to another Student's records. |
 | Parent | Read only verified, active linked children's permitted records and published results. Parent cannot create, verify, alter, or revoke a link or write a child's records. |
 
-### D6-09 — Teacher self-attendance (local Website and Expo Go)
+### D6-09 — Teacher self-attendance (local Website only)
 
 The signed-in Teacher may mark their own staff attendance Present or Absent
-once per local calendar date from the Website or Expo Teacher Dashboard. Save
-the date and ISO timestamp to the existing Teacher attendance record, show the
-saved status/time, and prevent the Teacher from changing an existing same-day
-record. The Website uses its existing Admin-visible local record; Expo uses
-the same record shape and key in its existing SQLite key-value store. These
-platform-local records remain separate and are not synchronized. This does not
-mark students or sessions, create Attendance sessions, use Supabase, or extend
-other Teacher permissions. Admin's existing Website attendance management
-remains unchanged.
+once per local calendar date from `/teacher/dashboard`. Save the date and ISO
+timestamp to the existing Admin-visible Teacher attendance record. Show the
+saved status/time and prevent the Teacher from changing an existing same-day
+record. This does not mark students or sessions, create Attendance sessions,
+or extend to Expo, Supabase, or other Teacher permissions. Admin's existing
+attendance management remains unchanged.
 
 Apply those boundaries at table and row level: inquiry access is
 Admin-only after public submission; enrollment writes and parent-link
@@ -1989,37 +1991,37 @@ scope reference.
 | D0-08 | Supabase environments | Separate development and staging projects confirmed; provisioning and configuration OPEN. Never use production data in development. |
 | D0-09 | Database/security | Approved minimal schema defaults, relationships/constraints, role/access matrix, RLS policy plan and security test checklist are in Section 10.5. Day 2 local drafts and disposable PostgreSQL 16 tests passed as summarized above; this is a PARTIAL PASS, not full Supabase integration or production readiness. Field-level rules and project-specific evidence remain OPEN; never expose `service_role` in client apps. |
 | D0-10 | Day 0 gate | MVP acceptance gates in Section 10.10 are finalized and approved. Day 1 requires explicit Day 0 sign-off; that sign-off was recorded on 2026-12-02. The Admin dashboard screenshot was provided on 2026-12-03; Figma-dependent design details remain OPEN. |
-| D0-11 | Routes | The original 50-route inventory was superseded by the user's latest removal request. The active inventory is 37 portal destinations and four public routes, as listed in Sections 4 and 10.3. Admin Dashboard route `/admin` and Attendance route `/admin/attendance` remain confirmed. Existing records for retired destinations are preserved; their final non-portal handling remains OPEN. |
+| D0-11 | Routes | Preserve the 50 proposed portal routes and four public routes; Admin Dashboard route `/admin` and Attendance route `/admin/attendance` confirmed by user. Other final names, screen mapping and mobile route mapping OPEN. |
 | D0-12 | External services | Use Supabase Auth where suitable; defer payment/video integrations. Select one Next.js-compatible host, use host-native logging initially where suitable, and assign an operational owner before deployment. Host, OTP configuration, payment/live-class provider details, monitoring and owner OPEN. |
 | D0-13 | Repository | GitHub repository creation and local linkage DEFERRED until the final project stage. When created, it must be private under an institute-controlled GitHub account; verify ownership and do not connect to similarly named repositories without confirmation. |
 | D0-14 | Design references | User-provided authenticated Edusyn dashboard screenshot (2026-12-03) remains the primary Admin dashboard reference. The Figma Make site became accessible on 2026-12-04; the 17 Teacher destinations were audited in `docs/TEACHER_WORKFLOW_1_AUDIT.md`. Other reference details and all unapproved workflows remain OPEN. Treat prototype data/actions as fictional/simulated; do not copy source/assets or infer permissions. |
 | D0-15 | Attendance workflow | Attendance sessions use Batch + date, with one session per Batch/date. Admin marking statuses are `present` and `absent`. The Admin route is `/admin/attendance`. Confirmed by user on 2026-12-03. |
-| D0-16 | Exam Types | Historical approval: Exam Types store a name only, with relationship safeguards. Admin route was `/admin/exam-types`. | Superseded by the current removal request; existing records are preserved. |
-| D0-17 | Exams | Historical approval: reference-verified Exam metadata and relationships in the local demo. Admin route was `/admin/exams`; result entry/publishing was separate. | Superseded by the current removal request; existing records are preserved. |
+| D0-16 | Exam Types | Exam Types store a name only. Admin may delete an Exam Type only when no Exam references it. Admin route is `/admin/exam-types`. Confirmed by user on 2026-12-03. |
+| D0-17 | Exams | Implement reference-verified Exam form and list metadata in the browser-local demo model, preserving existing Exam Type and Batch references. Batch may be optional where the reference marks it optional. Admin may delete an Exam only when no results reference it. Do not build result entry, publishing, or other result workflows in this module. Admin route is `/admin/exams`. |
 | D0-18 | Authenticated Admin reference parity | User approved matching the authenticated Edusyn demo's visible Admin forms, tables, dialogs, filters, and workflows across the existing nine primary destinations, including supporting nested CRUD routes such as `/new` where verified. Extend only the versioned browser-local demo model for verified fields and preserve existing localStorage records. This does not alter the approved Supabase schema or authorize new dependencies or portal destinations. Never store account passwords in localStorage. | Approved by user on 2026-12-03; nested CRUD routes explicitly approved on 2026-12-03. |
 | D0-19 | Remaining reference verification | OPEN: Workflow 4 rechecked the local Admin navigation and all nine primary pages at mobile (390×844), tablet (768×1024), and desktop (1440×900) in Dark and Light themes; no document-level horizontal overflow was observed. The Enquiries mobile summary retained its verified two-column layout. Create screens for Enquiry, Student, Teacher, Batch, Course, and Attendance plus the Exam Type dialog were opened without submitting; the Exam create action was disabled until prerequisite records exist. No records were changed, and the preview was restored to 1440×900 and its original Dark theme. The authenticated Edusyn Enquiries page rendered, but tenant/resource requests returned HTTP 429 and a CSP-blocked worker prevented further reliable reference verification. Edit/detail workflows and reference parity outside directly visible content remain OPEN. D0-47 separately approves Course subject, duration, and rate metadata; Course status and Batch status remain absent from the approved local schema. Exam lifecycle classification rules and additional Attendance tabs remain unverified. Keep these OPEN; do not infer missing behavior or implement exam results entry/publishing. The local Inquiry schema is v8 with backward-compatible v7 migration for verified Gender/Guardian relation fields and optional email. |
 | D0-20 | Browser-local training demo seed | Workflow 2 authorizes additive fictional local demo data only: 10 AI/IT courses, 8 students, 3 teachers, 10 related batches, teacher assignments, and student enrollments. Preserve existing records and use a separate one-time seed marker; this does not authorize Supabase seed data or expand exam-result scope. | Approved for local demo use; implemented additively and idempotently |
-| D0-21 | Expo Go Admin demo scope | Historical approval for the original nine Admin destinations and their local demo workflows; Expo used persistent device-local storage and no Supabase connection. | Original scope superseded by the current removal request; seven active Admin destinations remain and all records are preserved. |
-| D0-22 | Admin web/mobile parity | Historical approval to match the original Admin website modules in Expo, using separate local stores and no Supabase integration. | Original scope superseded by the current removal request; parity applies to the seven active Admin destinations. |
+| D0-21 | Expo Go Admin demo scope | The user approved implementing all nine existing Admin destinations in the mobile Expo app with mobile-friendly navigation and core workflows. Reuse `packages/shared` Admin business logic and demo data; persist the demo locally with an Expo Go-compatible storage adapter. No Supabase connection or new business rules are approved for this task. Preserve the web portal and do not start Teacher Portal. This local demo is not production-ready and does not change Supabase as the eventual shared backend. | Approved by user on 2026-12-04. |
+| D0-22 | Admin web/mobile parity | Match the current Admin website's visual identity and all nine modules in the Expo app, adapting layout for mobile while keeping the same user-visible features, actions, validation, and shared Admin business rules. No Supabase integration or Teacher Portal is included. Web localStorage and device-local SQLite remain separate demo stores; cross-platform synchronization remains deferred. Preserve current web behavior. | Approved by user on 2026-12-04. |
 | D0-23 | Unified local Admin/Teacher authentication | Historical local-prototype decision: one Email + Password form with no role selector; PBKDF2 verifiers in local stores and local session routing. This was not a trusted security boundary or the production authentication design. | Superseded for Website and Expo Go login by D0-35. Local password-verifier administration remains disconnected from Supabase Auth and is OPEN for a separately approved account-management workflow. |
 | D0-24 | Student Login & Foundation Audit — Step 1 | Add exactly one fictional, additive local demo Student (`STU-DEMO-001`) in each independent local demo store, linked to the existing Mathematics course and a dedicated Student demo Batch with no Teacher assignment. Provide a clearly labelled, development-only Demo Student Login that creates a Student-role session using the existing Website `sessionStorage` / Expo SecureStore session mechanism; session restoration validates the active Student record and its dedicated enrollment. Preserve all pre-existing data and do not change Admin/Teacher credentials, password hashing, or role checks. Only if this demo Student has a legacy Teacher-assigned enrollment from a prior Step 1 run, has no related inquiry/attendance/fee/result records, and lacks the dedicated enrollment, move that single demo enrollment to the Student-only Batch; never alter other records. The additive Student-only Batch avoids changing Teacher assignments or roster data. Implement only a minimal guarded `/student/dashboard` landing in Website and Expo to confirm identity, enrollment, and isolation; no dashboard widgets or Student workflows. This passwordless demo shortcut is not production authentication; D0-03 remains authoritative. | Approved for Step 1 by the user; implementation details and remaining workflows are documented in `docs/STUDENT_LOGIN_FOUNDATION_AUDIT.md`. |
-| D0-25 | Student Dashboard — Step 2 | Historical approval for a responsive Student Dashboard including recorded upcoming exams and announcements, using Student-scoped local data only. | Implemented historically; exam cards/counts are removed by the current request. Existing exam records remain stored. |
+| D0-25 | Student Dashboard — Step 2 | Implement a responsive Website + Expo Student Dashboard using only the signed-in Student's local profile, enrollments, enrolled batches/courses, own attendance marks, and scheduled exams attached to enrolled courses/batches. Include profile summary, attendance, enrolled courses, upcoming classes/exams, assignments, announcements, and functional quick links. Show honest empty states when no Student-scoped records exist, except for the narrowly approved, visibly labelled `STU-DEMO-001` Dashboard-only demo records in D0-29. Do not fabricate Figma prototype metrics, performance, grades, or result publication. Keep the existing guarded Student login/session and Admin/Teacher modules unchanged. Use shared local data rules; no Supabase, new backend, or dependency. Update the Student audit. Stop before implementing any other Student route or workflow. | Approved for Step 2 by the user; source, data boundaries, and open items are documented in `docs/STUDENT_LOGIN_FOUNDATION_AUDIT.md`. The demo-data exception is narrowly approved in D0-29. |
 | D0-26 | Student My Profile — Step 3 | Add the guarded `/student/my-profile` Website view and reachable Expo profile view for the signed-in active Student. Use shared local selectors to show only that Student's profile, contact/admission information, own course/batch enrollments, and safe account details; preserve Website and Expo local data, and omit credentials, sessions, guardian data, internal IDs, and other Students. Include responsive layouts and honest empty values. Student self-editing is permitted only for an explicitly approved field allowlist, with validation and save confirmation; since no allowlist is approved, keep this step read-only and record the edit scope OPEN. No Supabase, dependencies, new backend, or next Student page. | Approved for Step 3 by the user; Website and Expo read-only profile views implemented. Editable-field allowlist and save workflow remain OPEN pending explicit approval. |
 | D0-27 | Student My Courses & Course Content — Step 4 | Add a guarded `/student/my-courses` Website page and reachable Expo view using only the signed-in Student's existing enrollment-linked course/batch records. Support course search/category filtering, course/batch details, and course-content navigation with honest loading, error, and empty states. Show progress only if real completion records exist; do not generate or reuse synthetic Teacher demo modules/resources. No such Student content or lesson-completion records currently exist, so show no modules/resources and no progress figures until approved real records are available. No Supabase, dependencies, fake data, additional Student routes, or next workflow. | Approved for Step 4 by the user; Website and Expo course views implemented with scoped local data. Student course-content and completion models remain absent, so content/progress show explicit empty/unavailable states. |
 | D0-28 | Student My Timetable — Step 5 | Add a guarded `/student/my-timetable` Website page and reachable Expo view for the signed-in Student. Show day/week schedules with date navigation and read-only class details, using only existing sessions linked to enrolled Batches; include Teacher, classroom/online link, and status only where recorded or safely derived. Add a minimal, separately persisted fictional schedule for `STU-DEMO-001` only when its dedicated Batch has no sessions and no timetable seed exists. Do not edit core records or Teacher rosters; no create/edit/delete controls, Supabase, dependencies, or Step 6. Preserve the existing Student portal visual system. | Approved for Step 5 by the user; implementation uses the existing Student visual system and scoped selectors. No video file was attached; the accessible Figma timetable page is a simulated management-style table, so video-specific details remain OPEN. Validation is recorded in [Student login foundation audit](./docs/STUDENT_LOGIN_FOUNDATION_AUDIT.md). |
-| D0-29 | Student Dashboard correction | Historical approval for preserving recorded exam metadata and narrowly labelled Student demo dashboard entries in separate local stores. | Exam dashboard UI is removed by the current request; stored exam/demo records remain untouched. Other existing dashboard content remains. |
+| D0-29 | Student Dashboard correction | Correct the existing Website + Expo Student Dashboard only, preserving its visual structure and quick links. Use the authenticated Student's own profile, Grade/Class, enrollments, recorded attendance, enrolled-batch timetable, and scheduled exams. For active `STU-DEMO-001` only, add clearly labelled records in a separate versioned local store only where actual dashboard data is missing: scheduled exam metadata without results, one assignment, and one announcement. The earlier demo attendance exception is superseded by D0-32; show actual recorded attendance only. Existing Attendance/Exam data takes precedence; never alter Admin/Teacher data or show demo records to other Students. Do not invent grades/results, add pages/workflows, use Supabase, or add dependencies. Website localStorage and Expo SQLite remain separate local stores. | Approved by the user for this correction; exact seed rules and validation are recorded in [Student login foundation audit](./docs/STUDENT_LOGIN_FOUNDATION_AUDIT.md). D0-32 supersedes only the synthetic attendance portion; the other narrowly labelled `STU-DEMO-001` dashboard records remain. |
 | D0-30 | Student Notes & Downloads — Step 6 | Add the existing planned `/student/study-materials` Website route and reachable Expo screen using the authenticated Student's enrolled courses/batches only. Support search and category/course filtering, and organize actual published resources by Course, Subject, Chapter, and Topic. Show name, format, size, and upload date only when present; preview/download only from verified real Student-accessible files. Preserve the Student portal UI system; no fake files/URLs, Teacher-private metadata/files, Supabase, dependencies, other Student workflows, or Step 7. The current model has no Student-published file catalog or accessible files, and the accessible Figma materials are simulated; until a real authorized source exists, show an honest empty state and no file actions, record the source and video-reference gaps OPEN. | Approved by the user for Step 6; Website/Expo page implementation and current data/reference limitations are documented in [Student login foundation audit](./docs/STUDENT_LOGIN_FOUNDATION_AUDIT.md). Step 7 was separately approved and recorded under D0-31. |
-| D0-31 | Student Test Results — Step 7 | Historical approval for a read-only Student results page using enrollment-scoped local data. | Superseded by the current removal request; result records are retained. |
+| D0-31 | Student Test Results — Step 7 | Add guarded Website `/student/my-results` and reachable Expo Student view. Use the authenticated Student identity and enrolled courses only; show only published results. The existing local model contains result references but no marks or published state, so do not treat references as scores. Add clearly labelled read-only demo assessments for `STU-DEMO-001` only, tied to the existing Mathematics demo enrollment; calculate totals/percentages from subject marks and show history/performance charts. Other Students receive an honest no-published-results state. Preserve the Student portal UI, Admin/Teacher data, and local stores; no result-entry/publishing workflow, Supabase, new dependency, or next module. | Approved by the user on 2026-12-05; implemented using shared enrollment-scoped demo result data and read-only Website/Expo views. |
 | D0-32 | Student Attendance + Navigation Enhancement | Add the planned `/student/my-attendance` Website page and reachable Expo view with daily and monthly-calendar modes, date/month navigation, course/Batch filters, date-wise marked statuses, session details, monthly percentage, and day totals. Read only existing `attendanceRecords` for the authenticated Student and sessions in that Student's enrolled Batches. Never infer absence from an unmarked session, generate demo attendance, or alter existing data. Percentage uses recorded session marks; working/present/absent day counts use unique marked dates, with dates containing both statuses identified separately as mixed. Add a responsive Student hamburger/sidebar/drawer with active-page indication and navigation to existing Student views, keeping Website and Expo local stores and business rules separate. Preserve Admin/Teacher data and behavior; no Supabase, dependencies, or other modules. | Approved and implemented on 2026-12-05. D0-32 supersedes D0-29's narrowly authorized synthetic Student attendance display/seed; legacy demo attendance values are preserved in local storage but are no longer created or shown. |
-| D6-01 | Teacher permission baseline | RESOLVED conservatively after audit-only Workflow 1. Assigned-Batch-scoped reads are permitted; Attendance marks on existing authorized sessions and Live Class session details/links are the only scoped write grants. No Teacher delete/publish grant; all other unapproved fields and writes default-deny. The original 17-module matrix remains historical in `docs/TEACHER_WORKFLOW_1_AUDIT.md`. For the local Teacher Attendance demo, Present/Absent marking and same-scope corrections are approved; no Attendance session creation or export. | Current scope override removes Project Evaluation, Tests & Exams, Results & Performance, Doubt Management, Announcements, and D0-51 workflows from Teacher navigation/routes. Other existing Teacher modules remain. |
-| D6-02 | Teacher permission extensions | OPEN for future authorized business rules and production access. The local-demo doubts, project, announcement, and certificate workflow approvals under D0-51 were superseded by the current user request and their UI/workflows have been removed; stored records are preserved. Other approval-gated scope remains unchanged. |
+| D6-01 | Teacher permission baseline | RESOLVED conservatively after audit-only Workflow 1. The 17-module View/Create/Edit/Delete/Publish matrix is in `docs/TEACHER_WORKFLOW_1_AUDIT.md`: assigned-Batch-scoped permitted reads; Attendance marks for an existing authorized session and Live Class session details/links are the only scoped write grants; no Teacher delete/publish grant; all other unapproved fields and writes default-deny. Website and Expo Live Classes use assigned-Batch list/detail views and the existing shared create/edit validation; no lifecycle, publish, delete, or video permissions were added. Assignments display only existing fictional assigned-Batch title/course/due-date metadata with read-only detail views; submission, grading, upload, and edit actions remain unavailable. Lifecycle tabs remain approval-gated; the existing local sample data has no submission counts. Project Evaluation displays only existing assigned-Batch title/course/due-date metadata with read-only details; submission, evidence, grading, rubric, upload, edit, and moderation actions remain unavailable. Tests & Exams reads only existing scheduled metadata linked to an assigned Batch and its course, using shared search, course/Batch/month filters, and read-only details; lifecycle filters are omitted and no exam records currently exist in the local demo. Creation, editing, publishing, attempts, mark entry, and results remain unavailable. For the local Teacher Attendance demo, the owner explicitly approved Present/Absent marking and same-scope corrections only. No Attendance session creation or export. |
+| D6-02 | Teacher permission extensions | OPEN except for the narrow local Attendance approval recorded in D6-01: no session creation, statuses beyond Present/Absent, or calculation/export rules are approved; broader correction rules remain open. Other approval-gated scope includes student-field allowlist (including PII/fees); lesson text, draft/unpublished content, private material file access/download/upload; assignment/submission/review/grading and project rubrics; Teacher exam/result viewing, entry, correction, or publishing; doubt visibility/actions/retention; announcement audiences/authoring; notification payload/delivery/read-state/preferences; profile-field allowlist beyond the display name, profile self-edit/password/session fields; timetable recurrence/timezone and Live Class lifecycle/link rules. Keep unapproved capabilities denied. The separate Admin-only grant in D0-36 does not grant Teachers result access or change this default-deny rule. D0-23 approves sign-in/logout only and does not expand Teacher Profile access or self-edit. D6-05 approves only fictional published metadata for the local demo. See the D6-01 matrix in `docs/TEACHER_WORKFLOW_1_AUDIT.md`. |
 | D6-03 | Local Teacher demo identity | Replaced by the unified local login in D0-23. The passwordless chooser and switching are removed; the authenticated Teacher session resolves one active Teacher ID and retains assigned-Batch scoping. |
 | D6-04 | Local Admin-managed Teacher sign-in | The historical local credential editor writes only a local PBKDF2 verifier; it cannot change a Supabase Auth password. | OPEN — do not present local verifier changes as Supabase password changes; any trusted account-management workflow requires separate approval and server-side authorization. |
 | D6-05 | Teacher course content and material demo metadata | Approve fictional, read-only local-demo metadata for assigned Batches only: published module/lesson title, duration, resource count, and Published state; material name, type, course, and Batch. No lesson text, files, downloads, uploads, edits, deletes, or publishing. This does not authorize real content/storage access or change D6-01's default-deny rules. | APPROVED by owner on 2026-12-04; implemented across Course Content and Study Materials on Website and Expo. |
 | D0-34 | Expo Go PBKDF2 login performance | The local PBKDF2 verifier is no longer used for Website or Expo Go login. Supabase Auth verifies login passwords; PBKDF2 is not reduced or used as a fallback authentication path. | Superseded for login by D0-35. Physical Expo Go login testing remains unverified; local Admin credential editing still writes a local verifier only. |
 | D0-35 | Website + Expo Go Supabase demo login | Use the same configured Supabase project for the three already-provisioned Admin, Teacher, and Student demo accounts. Authenticate with Supabase Auth; derive the portal role from the authenticated user's own `user_roles` and active `profiles` rows under RLS. Keep ERP data local, keep secrets out of source, and do not create accounts from either client. Local demo identity mapping is limited to the existing Teacher and `STU-DEMO-001` records. | APPROVED by the user for this narrow login change. Account/password/role status was not independently verified. Admin-managed local Teacher password changes do not update Supabase Auth and remain OPEN under D6-04. |
-| D0-36 | Admin-only Result Management | Historical approval and implementation of Admin result entry/publishing and Student result-view screens, using additive local keys. | Superseded by the current removal request; existing result records and local storage are preserved with no migration or deletion. |
-| D0-37 | Student My Batches, Timetable & Tests — Phase 3 Step 2 | Historical scope added guarded My Batches and Tests & Exams screens and refined timetable views. | My Batches and timetable remain active. Tests & Exams is removed by the current request; all stored exam/timetable data is preserved. |
+| D0-36 | Admin-only Result Management | Add a separate Admin-only workflow for entering, reviewing, and explicitly publishing total marks for existing Exams; do not add result entry or publishing to the `/admin/exams` module, whose D0-17 scope remains Exam metadata and references only. Admins may create/edit drafts, then explicitly publish. Students may read only their own published results for enrolled courses; drafts and other Students' results are not visible. Link each result to its existing Exam and Student; use the Exam's existing title/date/course/Batch/maximum marks, store marks obtained, and derive percentage to one decimal place. MVP eligibility requires an existing Batch, positive total marks, matching Exam/Batch course where set, and an active Student enrolled in that Batch. Exams without an eligible Batch/maximum are not result-entry eligible. No subject marks, grades, ranks, pass/fail, or post-publication edits. Preserve existing records and demo results. Teacher access to result reads, entry, correction, and publishing remains disabled under D6-02. Implemented on Website (`/admin/results`) and Expo as a separate Admin Results module, using an additive versioned local key in each existing local store; no existing-store migration, Supabase, or database/schema change. | Approved and implemented on 2026-12-07. OPEN for any later expansion: subject-level marks, absent/withheld/invalidated attempts, post-publication correction/withdrawal and audit history, bulk import, Student notification, and production data model/RLS/trusted authorization/Supabase synchronization. |
+| D0-37 | Student My Batches, Timetable & Tests — Phase 3 Step 2 | Add guarded Website `/student/my-batches` and `/student/tests-exams` pages and reachable Expo screens. My Batches is read-only and uses only the signed-in Student's enrollment-linked Course/Batch names, codes, and recorded dates; it exposes no roster, Teacher, or other Student information. Tests & Exams is read-only and lists only recorded upcoming exams for the Student's enrolled Courses/Batches, with search/course filters; test attempts, marks entry, grades, ranks, pass/fail, and result publishing are outside scope, and published results remain under D0-36. Refine both `/student/my-timetable` views with day/week navigation, date, search, Course and Batch filters, and read-only details. Display recorded non-demo local timetable entries and existing enrolled-Batch sessions only; do not seed/show D0-28 demo timetable rows from this route, but preserve all stored rows and leave other Dashboard behavior unchanged. Add Website and Expo navigation. Preserve D0-17 Exams boundaries, D6-02 Teacher restrictions, existing local data and role guards. Use current Website localStorage and Expo SQLite architecture; no Supabase, migration, new backend, or database change. | Approved and implemented on 2026-12-07. OPEN: test-taking/attempt rules, result/notification expansion, and Batch lifecycle/status details absent from the current Student-safe selector. |
 | D0-38 | Student Assignments & Live Classes — Phase 3 Step 3 | Add guarded Website `/student/homework-assignments` and Expo Student views. Assignments are read-only and use actual Student records only; call the existing dashboard selector without its demo-storage argument and exclude demo entries so D0-29's narrowly authorized Dashboard-only assignment remains Dashboard-only. The current model has no Student assignment source, so show an honest empty state; search, Course/Batch, and exact due-date filters operate only on verified records if a source is later approved. Do not add assignment creation, uploads, submissions, status, grading, or feedback. Live Classes reads existing local session metadata and returns only sessions for the authenticated active Student's enrolled Batches; include search, Course/Batch/date/start-time filters and read-only details. Expose only an exact already-recorded HTTPS external link; do not generate URLs, embed meetings, infer availability, or add schedule/edit actions. Preserve local data and Student role checks; do not change Teacher workflows or D6-02, D0-17 Exams, D0-29 demo boundaries, or D0-06's deferred built-in video. Keep unresolved assignment source/content/submission/grading rules and Live Class provider/host, visibility, availability, cancellation, recurrence/timezone, and link-launch policies OPEN. Reuse Website localStorage and Expo SQLite; no Supabase, migration, database, or new backend. | Approved and implemented on 2026-12-07. OPEN: Student assignment source and fields, content/files, submission and grading/feedback rules; Live Class provider/host allowlist, link-launch/visibility rules, lifecycle, recurrence/timezone, and cancellation behavior. |
 | D0-39 | Student Portal Cross-Platform Verification — Phase 3 Step 4 | Verify the existing Student Fees & Receipts, Dashboard, My Batches, Timetable, Tests, Assignments, Live Classes, and navigation on Website and Expo. Preserve active-Student data scoping, existing demo data, role permissions, and approved workflows; do not add features, alter data, or change Supabase configuration/schema. Apply only audit fixes: correct the Expo paid-receipt-unavailable message, route the Expo Dashboard Assignments shortcut to its dedicated page, and make Student assignment/live-class filter styles responsive at desktop, tablet, and mobile widths. Add focused shared-selector tests. | Approved and completed on 2026-12-07. Lint, typecheck, Website build, Expo Android export, and focused shared tests passed. Signed-in browser UI and physical Expo Go interaction remain unverified without an authorized Student session/device. OPEN decisions from D0-05, D0-37, and D0-38 remain unchanged. |
 | D0-40 | Admin Dashboard Enhancement | On Website and Expo Go, summarize Paid/Unpaid fee counts and exact amounts from existing local fee records and Present/Absent counts from existing attendance marks only. Never infer absence from unmarked sessions, calculate overdue status, or add demo records. Add a shortcut that opens the existing D0-33 Batch Report. Quick Actions go directly to approved workflows; fee collection prompts for a Student because fees are Student-scoped. Preserve Website localStorage and Expo SQLite records; no new destination, Supabase change, schema, or migration. | Approved by the user on 2026-12-08 and implemented with shared local summary logic. |
@@ -2032,10 +2034,6 @@ scope reference.
 | D0-46 | Remove Delete actions from Admin lists | Remove Delete actions and delete-confirmation UI from Website and Expo Go Admin lists for Batches, Courses, Exam Types, Exams, Inquiries, Students, Teachers, and local notification templates. Keep Details/Edit and existing non-delete workflows such as Inquiry conversion and assignment/enrollment management. Preserve shared data-service relationship safeguards; do not delete records or change storage, backend, or schema. | Approved by the user on 2026-12-09; implemented in Website and Expo Go Admin lists. |
 | D0-47 | Academic Courses & Fee Structure | Extend the existing Website and Expo Go Admin Courses workflows for Standards 1–12, optional board and medium, stream/category, subjects, free-text duration (do not infer units), optional JEE/NEET preparation, and separately editable INR monthly/yearly catalog rates. Keep existing courses and local stores; do not add a backend, Supabase schema, migration, or synchronization. Student Admission saves one optional primary Course link; Batch continues linking to Course through its existing field. Admission and Batch show the selected Course's current details and rate schedule only; they do not create or change Student FeeRecords. Billing remains manual, one-time FeeRecords under D0-05. | Approved by the user on 2026-12-10. The Website catalog is superseded by D0-48; display-only fee metadata remains in scope. Expo remains an independent store and is unchanged. |
 | D0-48 | Website Academic Classes catalog | Replace the Website Admin Courses catalog at `/admin/courses` with Academic Classes while preserving the route and responsive local-only architecture. Provide 44 defaults: Classes 1–6 × Gujarati/English medium; Classes 7–10 × GSEB/CBSE × Gujarati/English medium; Classes 11–12 × Science A Group/Science B Group/Commerce/Arts × Gujarati/English medium. Support custom classes/categories, editable subjects, duration, and separate monthly/yearly INR catalog fees. Use the catalog in Student Admission and Batch forms; rates are informational and never create or change Student FeeRecords. Replace the exact existing Website catalog of 18 courses and detach its 12 Batch links while preserving Students, Batches, enrollments, teacher assignments, fees, and other local records. No Supabase/backend/schema changes; do not change the separate Expo local store. | Approved by the user after review of aggregate Website-local counts. Replaced only when the legacy v4 store has the confirmed 18-course/12-linked-batch shape and no Student or Exam references. |
-| D0-49 | Expo Go local demo sign-in | For the Expo Go development preview only, authenticate Admin, Teacher, and Student demo accounts using the configured development-only email/password pairs and store only the local role/email session in SecureStore. This supersedes only D0-35's Expo Supabase Auth requirement; Website authentication and the eventual shared Supabase backend remain unchanged. Expo credentials are bundled in the development client and must be disposable demo credentials, never real account secrets. This is not a trusted security boundary, production authentication, or permission to create accounts or connect Expo ERP demo records to Supabase. Expo and Website business data remain in their separate local demo stores. | Approved by the user on 2026-12-10 for Expo Go sign-in. |
-| D0-50 | Cross-platform portal visual parity | Share existing colors, typography, spacing, and motion tokens; preserve native responsive layouts, light/dark behavior, data, and separate local demo stores. No WebView or unapproved business behavior. | PARTIAL: shared theme tokens and earlier parity work remain. The user's latest request removed the listed portal pages and workflows from both platforms; their data remains in place. Full visual comparison and physical Expo Go rendering remain unverified. Secure sync remains blocked under D0-52. |
-| D0-51 | Local-demo Doubts, Projects, Certificates & Announcements | Historical approval for local-only role-scoped doubts, project, certificate, and announcement workflows. | Superseded by the current removal request. All D0-51 portal routes/screens and workflow code are removed; the additive `coaching-erp-portal-workflows-v1` data key is left untouched. |
-| D0-52 | Secure shared-data synchronization gate | The user requests shared sync but keeps Expo local-only sign-in unchanged; therefore no secure cross-platform synchronization can be enabled in this scope. Keep existing Website and Expo stores intact, do not upload/import records, and keep new feature data local on each platform. The requested eventual sync policy is new/edited records only, with existing records staying local; defer until Expo uses verified Supabase Auth identities and RLS. Never place `service_role` credentials in either client. | BLOCKED by the user's decision to keep Expo authentication local; no cloud writes or sync implemented. |
 
 ## 10.9 Folder/documentation policy
 
@@ -2064,20 +2062,21 @@ confirmed decisions and resolve or explicitly defer critical OPEN items.
 
 ### Approved MVP acceptance gates (D0-10)
 
-- Preserve the 37 active web portal destinations, including exactly
-  seven Admin destinations, plus the four baseline public pages. Add no
-  unapproved destinations. Implement each active destination to its
-  approved MVP workflow depth; document incomplete work.
-- Match the Admin website across all seven active Admin destinations,
-  adapting the layout for mobile. Do not start Teacher Portal or
+- Preserve all 50 web portal destinations, including exactly nine Admin
+  destinations, plus the four baseline public pages. Add no unapproved
+  destinations. Implement each portal destination to its approved MVP
+  workflow depth; document any incomplete work rather than claiming it
+  is complete.
+- Match the Admin website across all nine Admin destinations as approved
+  by D0-22, adapting the layout for mobile. Do not start Teacher Portal or
   connect Supabase for this local demo. Device-local data is not synced
   with browser-local web data.
 - Verify approved account workflows and role boundaries, including
   Admin-managed Teacher/Student accounts, Parent OTP verification, and
   staff-verified Parent-child links.
 - Verify the approved core workflows: inquiry conversion; course/batch,
-  teacher assignment and enrollment; attendance; manual fee records
-  with unpaid/paid status and receipt generation;
+  teacher assignment and enrollment; attendance and exams/results;
+  manual fee records with unpaid/paid status and receipt generation;
   Live Classes schedules, session details and external joining links.
 - Exclude online payment gateway/automatic settlement, built-in video
   calling and live streaming from the MVP.

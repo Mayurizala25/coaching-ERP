@@ -1,7 +1,7 @@
 export default function HomePage() {
   return (
     <main>
-      <h1>Skillora Institute ERP</h1>
+      <h1>Coaching Institute ERP</h1>
     </main>
   );
 }

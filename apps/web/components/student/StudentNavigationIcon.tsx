@@ -12,8 +12,14 @@ const iconPaths: Record<StudentNavigationIconName, string> = {
     "M8 3v4 M16 3v4 M4 9h16 M6 5h12a2 2 0 0 1 2 2v12H4V7a2 2 0 0 1 2-2z M8 13h2 M14 13h2 M8 16h2",
   assignments:
     "M9 4h6l1 2h3v14H5V6h3z M9 4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2H9z M8 12h8 M8 16h5",
+  exams:
+    "M7 3h7l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M14 3v5h5 M9 13h6 M9 17h6",
+  results:
+    "M4 19V5 M4 19h17 M8 15l4-4 3 2 5-6 M16 7h4v4",
   fees:
     "M4 7h16v13H4z M4 7l2-4h12l2 4 M15 13h5 M15 13a2 2 0 1 0 0 4",
+  announcements:
+    "M4 11v4h4l9 5V6l-9 5z M8 15l2 6h4l-3-7 M19 10a3 3 0 0 1 0 6",
   resources:
     "M12 3v12 M7 10l5 5 5-5 M5 19v2h14v-2",
   profile:

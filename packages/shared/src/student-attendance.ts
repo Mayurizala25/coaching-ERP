@@ -47,7 +47,6 @@ export interface StudentAttendanceData {
     absentSessions: number;
     attendancePercentage: number | null;
   };
-  isDemo: boolean;
 }
 
 export interface StudentAttendanceFilters {
@@ -192,48 +191,6 @@ export function buildStudentAttendanceData(
       left.courseName.localeCompare(right.courseName),
     );
 
-  // Deterministic, read-only demo lectures make the isolated demo learner's
-  // attendance workflow usable without writing fake marks to Admin records.
-  const isDemo = student.admissionNumber === "STU-DEMO-001";
-  if (isDemo && entries.length === 0 && enrolledBatches.size > 0) {
-    const [year, monthNumber] = filters.month.split("-").map(Number);
-    const monthEnd = new Date(year, monthNumber, 0);
-    const today = new Date();
-    const currentMonth = getStudentAttendanceMonthKey(today);
-    const endDay = filters.month > currentMonth
-      ? 0
-      : filters.month === currentMonth
-        ? Math.min(today.getDate(), monthEnd.getDate())
-        : monthEnd.getDate();
-    const demoBatch = [...enrolledBatches.values()].find(({ batch, course }) =>
-      (!filters.batchId || batch.id === filters.batchId) &&
-      (!filters.courseId || course.id === filters.courseId),
-    );
-    if (demoBatch) {
-      let lecture = 0;
-      for (let day = 1; day <= endDay; day += 1) {
-        const weekday = new Date(year, monthNumber - 1, day).getDay();
-        if (weekday !== 1 && weekday !== 3 && weekday !== 5) continue;
-        lecture += 1;
-        const date = `${filters.month}-${String(day).padStart(2, "0")}`;
-        entries.push({
-          id: `demo-attendance-${studentId}-${date}`,
-          sessionId: `demo-session-${studentId}-${date}`,
-          date,
-          startTime: "16:00",
-          endTime: "17:00",
-          topic: ["Algebra: Linear equations", "Fractions and decimals", "Quadratic equations"][((lecture - 1) % 3)],
-          notes: "Demo attendance record · Mathematics",
-          courseId: demoBatch.course.id,
-          courseName: demoBatch.course.name,
-          batchId: demoBatch.batch.id,
-          batchName: demoBatch.batch.name,
-          status: lecture === 4 || lecture % 7 === 0 ? "absent" : "present",
-        });
-      }
-    }
-  }
-
   const entriesByDate = new Map<string, StudentAttendanceEntry[]>();
   for (const entry of entries) {
     const records = entriesByDate.get(entry.date) ?? [];
@@ -260,7 +217,6 @@ export function buildStudentAttendanceData(
     courses,
     entries,
     days,
-    isDemo: isDemo && entries.some(({ notes }) => notes.startsWith("Demo attendance record")),
     summary: {
       workingDays: days.length,
       presentDays: days.filter(({ status }) => status === "present").length,

@@ -16,7 +16,6 @@ import {
   signOutPortalUser,
 } from "../../../lib/portal-auth";
 import { getStudentNavigation } from "../../../lib/student-navigation";
-import { getStudentThemeStyle } from "../../../lib/portal-theme";
 import StudentNavigationIcon from "../../../components/student/StudentNavigationIcon";
 import styles from "../dashboard/student-foundation.module.css";
 
@@ -138,11 +137,7 @@ export default function StudentFeesReceiptsPage() {
   }
 
   return (
-    <div
-      className={styles.shell}
-      data-open={isMobileOpen}
-      style={getStudentThemeStyle()}
-    >
+    <div className={styles.shell} data-open={isMobileOpen}>
       <a className={styles.skipLink} href="#student-fees-main">
         Skip to Fees & Receipts
       </a>

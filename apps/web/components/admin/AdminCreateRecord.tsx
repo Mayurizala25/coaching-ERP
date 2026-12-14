@@ -22,6 +22,7 @@ import {
   type FeePlanFrequency,
   type FeePaymentMethod,
   type FeeRecord,
+  type ExamTypeRecord,
   validateLocalPassword,
 } from "@coaching-erp/shared";
 import Link from "next/link";
@@ -47,7 +48,8 @@ export type AdminCreateKind =
   | "student"
   | "teacher"
   | "batch"
-  | "course";
+  | "course"
+  | "exam";
 
 const routeInfo: Record<
   AdminCreateKind,
@@ -77,6 +79,11 @@ const routeInfo: Record<
     title: "Add Academic Class",
     description: "Create a class offering and set its fee schedule.",
     list: "/admin/courses",
+  },
+  exam: {
+    title: "Create Exam",
+    description: "Enter the exam schedule and details.",
+    list: "/admin/exams",
   },
 };
 
@@ -155,6 +162,7 @@ export default function AdminCreateRecord({
   const [courses, setCourses] = useState<CourseRecord[]>([]);
   const [batches, setBatches] = useState<BatchRecord[]>([]);
   const [inquirySources, setInquirySources] = useState<string[]>([]);
+  const [examTypes, setExamTypes] = useState<ExamTypeRecord[]>([]);
   const [guardians, setGuardians] = useState<StudentGuardianRecord[]>([
     emptyGuardian(),
   ]);
@@ -182,6 +190,7 @@ export default function AdminCreateRecord({
       setInquirySources(
         [...new Set(service.inquiries.list().map(({ source }) => source).filter(Boolean))].sort(),
       );
+      setExamTypes(service.examTypes.list());
       if (recordId) {
         if (kind === "inquiry") {
           const record = service.inquiries.get(recordId);
@@ -292,6 +301,21 @@ export default function AdminCreateRecord({
             duration: record.duration,
             description: record.description,
             sessionCount: String(record.sessionCount),
+          });
+        } else {
+          const record = service.exams.get(recordId);
+          setValues({
+            name: record.name,
+            examTypeId: record.examTypeId,
+            courseId: record.courseId,
+            examDate: record.examDate,
+            startTime: record.startTime,
+            venue: record.venue,
+            instructions: record.instructions,
+            batchId: record.batchId ?? "",
+            durationMinutes: String(record.durationMinutes),
+            totalMarks: String(record.totalMarks),
+            passingMarks: String(record.passingMarks),
           });
         }
       }
@@ -884,6 +908,22 @@ export default function AdminCreateRecord({
         };
         if (recordId) service.courses.update(recordId, courseInput);
         else service.courses.create(courseInput);
+      } else {
+        const examInput = {
+          examTypeId: values.examTypeId ?? "",
+          batchId: values.batchId || null,
+          name: values.name?.trim() ?? "",
+          courseId: values.courseId ?? "",
+          examDate: values.examDate ?? "",
+          startTime: values.startTime ?? "",
+          durationMinutes: Number(values.durationMinutes ?? 0),
+          totalMarks: Number(values.totalMarks ?? 0),
+          passingMarks: Number(values.passingMarks ?? 0),
+          venue: values.venue ?? "",
+          instructions: values.instructions ?? "",
+        };
+        if (recordId) service.exams.update(recordId, examInput);
+        else service.exams.create(examInput);
       }
       router.push(page.list);
     } catch (error) {
@@ -1364,7 +1404,45 @@ export default function AdminCreateRecord({
         </>,
       );
     }
-    return null;
+    return (
+      <>
+        {section(
+          "Exam Information",
+          <>
+            {input("name", "Exam name", "text", true)}
+            {select(
+              "examTypeId",
+              "Exam Type",
+              examTypes.map(({ id, name }) => ({ value: id, label: name })),
+              true,
+            )}
+            {select(
+              "courseId",
+              "Academic class",
+              courses.map(({ id, name }) => ({ value: id, label: name })),
+              true,
+            )}
+            {select(
+              "batchId",
+              "Batch (Optional)",
+              batches.map(({ id, name }) => ({ value: id, label: name })),
+            )}
+            {input("examDate", "Exam date", "date", true)}
+            {input("startTime", "Exam time", "time", true)}
+            {input("durationMinutes", "Duration (minutes)", "number", true, { min: 1 })}
+            {input("totalMarks", "Total marks", "number", true, { min: 0 })}
+            {input("passingMarks", "Passing marks", "number", true, { min: 0 })}
+            {input("venue", "Venue")}
+            {textarea("instructions", "Instructions")}
+          </>,
+        )}
+        {examTypes.length === 0 && (
+          <p className={styles.note}>
+            Add an Exam Type before creating an exam.
+          </p>
+        )}
+      </>
+    );
   }
 
   return (
@@ -1419,7 +1497,9 @@ export default function AdminCreateRecord({
               <button
                 className={styles.primaryButton}
                 disabled={
-                  isSaving || isReadingPhoto
+                  isSaving ||
+                  isReadingPhoto ||
+                  (kind === "exam" && examTypes.length === 0)
                 }
                 key="student-submit"
                 type="submit"
@@ -1428,9 +1508,11 @@ export default function AdminCreateRecord({
                   ? "Reading photo…"
                   : isSaving
                   ? "Saving…"
-                  : recordId
-                    ? "Save changes"
-                    : "Save"}
+                  : kind === "exam" && !recordId
+                    ? "Create Exam"
+                    : recordId
+                      ? "Save changes"
+                      : "Save"}
               </button>
             )}
           </div>
