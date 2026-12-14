@@ -10,7 +10,9 @@ type IconName =
   | "teachers"
   | "batches"
   | "courses"
-  | "academic";
+  | "academic"
+  | "exams"
+  | "examTypes";
 
 const navigationGroups: Array<{
   label: string;
@@ -50,6 +52,8 @@ const iconPaths: Record<IconName, string> = {
   courses: "M4 5.5A3.5 3.5 0 0 1 7.5 2H20v17H7.5A3.5 3.5 0 0 0 4 22V5.5ZM4 6h16M8 10h8M8 14h6",
   academic:
     "M4 4h16v17H4zM8 2v4M16 2v4M4 9h16M8 13h3M8 17h3",
+  exams: "M6 3h9l4 4v14H6zM15 3v5h5M9 12h7M9 16h7",
+  examTypes: "M20 13 12 21H4V13l8-8 8 8ZM8 9h.01",
 };
 
 interface AdminSidebarProps {
@@ -92,7 +96,7 @@ export default function AdminSidebar({
       data-open={isMobileOpen}
       id="admin-navigation"
     >
-      <Link aria-label="Skillora Institute ERP home" className={styles.brand} href="/admin">
+      <Link aria-label="Coaching ERP home" className={styles.brand} href="/admin">
         <span aria-hidden="true" className={styles.brandMark}>
           <svg fill="none" viewBox="0 0 24 24">
             <path
@@ -111,7 +115,7 @@ export default function AdminSidebar({
           </svg>
         </span>
         <span className={styles.brandDetails}>
-          <strong className={styles.brandName}>Skillora</strong>
+          <strong className={styles.brandName}>Coaching ERP</strong>
           <span className={styles.brandCaption}>Admin workspace</span>
         </span>
       </Link>

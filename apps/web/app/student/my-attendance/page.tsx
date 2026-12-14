@@ -21,7 +21,6 @@ import {
   signOutPortalUser,
 } from "../../../lib/portal-auth";
 import { getStudentNavigation } from "../../../lib/student-navigation";
-import { getStudentThemeStyle } from "../../../lib/portal-theme";
 import StudentNavigationIcon from "../../../components/student/StudentNavigationIcon";
 import styles from "../dashboard/student-foundation.module.css";
 
@@ -204,11 +203,7 @@ export default function StudentAttendancePage() {
   }
 
   return (
-    <div
-      className={styles.shell}
-      data-open={isMobileOpen}
-      style={getStudentThemeStyle()}
-    >
+    <div className={styles.shell} data-open={isMobileOpen}>
       <a className={styles.skipLink} href="#student-attendance-main">
         Skip to Attendance
       </a>
@@ -337,7 +332,7 @@ export default function StudentAttendancePage() {
               role="tab"
               type="button"
             >
-              Lecture-wise view
+              Daily View
             </button>
             <button
               aria-selected={view === "monthly"}
@@ -353,7 +348,7 @@ export default function StudentAttendancePage() {
           {attendance ? (
             <section aria-label={`${formatMonth(month)} attendance summary`} className={styles.attendanceSummary}>
               <div><strong>{summary?.attendancePercentage == null ? "—" : `${summary.attendancePercentage}%`}</strong><span>Monthly attendance</span></div>
-              <div><strong>{summary?.markedSessions ?? 0}</strong><span>Marked lectures</span></div>
+              <div><strong>{summary?.workingDays ?? 0}</strong><span>Working days with marks</span></div>
               <div><strong>{summary?.presentDays ?? 0}</strong><span>Present days</span></div>
               <div><strong>{summary?.absentDays ?? 0}</strong><span>Absent days</span></div>
               {summary?.mixedDays ? <div><strong>{summary.mixedDays}</strong><span>Mixed-status days</span></div> : null}
@@ -366,18 +361,13 @@ export default function StudentAttendancePage() {
           <p className={styles.attendanceMethodNote}>
             Percentage uses recorded session marks only. Unmarked sessions are excluded and are not counted as absences.
           </p>
-          {attendance?.isDemo ? (
-            <p className={styles.attendanceMethodNote} role="status">
-              Sample demo attendance for the Mathematics batch. Illustrative weekday lectures do not change saved attendance records.
-            </p>
-          ) : null}
 
           {view === "daily" ? (
             <section aria-labelledby="student-attendance-daily-title" className={styles.attendancePanel}>
               <div className={styles.attendancePanelHeader}>
                 <div>
-                  <h2 id="student-attendance-daily-title">Lecture-wise attendance</h2>
-                  <p>Review each class by exact date, subject, timetable, and status.</p>
+                  <h2 id="student-attendance-daily-title">Daily attendance</h2>
+                  <p>Select a date to review recorded class sessions.</p>
                 </div>
                 <label className={styles.attendanceDatePicker}>
                   <span className={styles.visuallyHidden}>Select attendance date</span>
@@ -427,7 +417,7 @@ export default function StudentAttendancePage() {
               <div className={styles.attendancePanelHeader}>
                 <div>
                   <h2 id="student-attendance-calendar-title">{formatMonth(month)}</h2>
-                  <p>Select a marked date to review its lectures.</p>
+                  <p>Select a marked date to review its sessions in Daily View.</p>
                 </div>
                 <div aria-label="Attendance status legend" className={styles.attendanceLegend}>
                   <AttendanceStatusBadge status="present" />

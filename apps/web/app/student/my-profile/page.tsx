@@ -15,7 +15,6 @@ import {
   signOutPortalUser,
 } from "../../../lib/portal-auth";
 import { getStudentNavigation } from "../../../lib/student-navigation";
-import { getStudentThemeStyle } from "../../../lib/portal-theme";
 import StudentNavigationIcon from "../../../components/student/StudentNavigationIcon";
 import styles from "../dashboard/student-foundation.module.css";
 
@@ -99,29 +98,8 @@ export default function StudentMyProfilePage() {
     }
   }
 
-  const guardians = profile
-    ? profile.student.guardians.length
-      ? profile.student.guardians
-      : profile.student.guardianName || profile.student.guardianEmail || profile.student.guardianPhone
-        ? [{
-            id: "primary-guardian",
-            name: profile.student.guardianName,
-            relation: "Guardian",
-            phone: profile.student.guardianPhone,
-            email: profile.student.guardianEmail,
-            occupation: "",
-            isPrimaryContact: true,
-            canPickup: false,
-          }]
-        : []
-    : [];
-
   return (
-    <div
-      className={styles.shell}
-      data-open={isMobileOpen}
-      style={getStudentThemeStyle()}
-    >
+    <div className={styles.shell} data-open={isMobileOpen}>
       <a className={styles.skipLink} href="#student-profile-main">
         Skip to profile
       </a>
@@ -247,9 +225,6 @@ export default function StudentMyProfilePage() {
                 </p>
                 <p className={styles.eyebrow}>YOUR ACCOUNT</p>
                 <h1>My Profile</h1>
-                <p className={styles.pageDescription}>
-                  Your personal, contact, education, admission, and enrollment details.
-                </p>
               </div>
 
               <section
@@ -306,7 +281,9 @@ export default function StudentMyProfilePage() {
               </section>
 
               <p className={styles.profileReadOnlyNotice} role="status">
-                Details come from your Student record. Contact your institute to correct information; login credentials are never displayed here.
+                Profile details are read-only while the Student-editable field
+                list is awaiting approval. Admission, enrollment, account and
+                security information cannot be changed here.
               </p>
 
               <div className={styles.profileSections}>
@@ -336,17 +313,18 @@ export default function StudentMyProfilePage() {
                       label="Postal code"
                       value={displayValue(profile.student.pincode)}
                     />
-                  </div>
-                </ProfilePanel>
-
-                <ProfilePanel mark="E" title="Education details">
-                  <div className={styles.profileFieldGrid}>
-                    <ProfileField label="School / institute" value={displayValue(profile.student.currentSchool)} />
-                    <ProfileField label="Class / grade" value={displayValue(profile.student.currentClass)} />
-                    <ProfileField label="Education board" value={displayValue(profile.student.educationBoard)} />
-                    <ProfileField label="Medium of instruction" value={displayValue(profile.student.medium)} />
-                    <ProfileField label="Academic stream" value={displayValue(profile.student.academicStream ?? "")} />
-                    <ProfileField label="Primary course" value={profile.primaryCourse?.name ?? "Not provided"} />
+                    <ProfileField
+                      label="School / institute"
+                      value={displayValue(profile.student.currentSchool)}
+                    />
+                    <ProfileField
+                      label="Class / grade"
+                      value={displayValue(profile.student.currentClass)}
+                    />
+                    <ProfileField
+                      label="Education board"
+                      value={displayValue(profile.student.educationBoard)}
+                    />
                   </div>
                 </ProfilePanel>
 
@@ -355,32 +333,10 @@ export default function StudentMyProfilePage() {
                     <ProfileField label="Email address" value={displayValue(profile.student.email)} />
                     <ProfileField label="Phone number" value={displayValue(profile.student.phone)} />
                   </div>
-                </ProfilePanel>
-
-                <ProfilePanel mark="G" title="Guardian contacts">
-                  {guardians.length ? (
-                    <div className={styles.profileGuardianList}>
-                      {guardians.map((guardian) => (
-                        <article className={styles.profileGuardian} key={guardian.id}>
-                          <div className={styles.profileGuardianHeading}>
-                            <strong>{displayValue(guardian.name)}</strong>
-                            <span>{displayValue(guardian.relation)}</span>
-                            {guardian.isPrimaryContact ? <small>Primary contact</small> : null}
-                          </div>
-                          <div className={styles.profileFieldGrid}>
-                            <ProfileField label="Phone number" value={displayValue(guardian.phone)} />
-                            <ProfileField label="Email address" value={displayValue(guardian.email)} />
-                            <ProfileField label="Occupation" value={displayValue(guardian.occupation)} />
-                            <ProfileField label="Pickup permission" value={guardian.canPickup ? "Authorized" : "Not authorized"} />
-                          </div>
-                        </article>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className={styles.emptyState}>
-                      <p>No guardian contact is recorded on your Student profile.</p>
-                    </div>
-                  )}
+                  <p className={styles.helperText}>
+                    Guardian contact details and login credentials are not
+                    displayed on this profile.
+                  </p>
                 </ProfilePanel>
 
                 <ProfilePanel mark="A" title="Admission information">
@@ -508,18 +464,15 @@ function ProfileField({
   className?: string;
 }) {
   const isEmpty = value === "Not provided";
-  const emailLink = !isEmpty && label.toLowerCase().includes("email");
-  const phoneLink = !isEmpty && label.toLowerCase().includes("phone");
   return (
     <div className={`${styles.profileField} ${className}`}>
       <span className={styles.profileFieldLabel}>{label}</span>
-      {emailLink ? (
-        <a className={styles.profileContactLink} href={`mailto:${value}`}>{value}</a>
-      ) : phoneLink ? (
-        <a className={styles.profileContactLink} href={`tel:${value.replace(/[^\d+]/g, "")}`}>{value}</a>
-      ) : (
-        <span className={styles.profileFieldValue} data-empty={isEmpty}>{value}</span>
-      )}
+      <span
+        className={styles.profileFieldValue}
+        data-empty={isEmpty}
+      >
+        {value}
+      </span>
     </div>
   );
 }

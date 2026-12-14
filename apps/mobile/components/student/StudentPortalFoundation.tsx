@@ -15,13 +15,17 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import {
   buildStudentDashboardData,
   buildStudentTimetableData,
+  getStudentResultNotifications,
   type StudentTimetableClass,
   type StudentDashboardData,
+  type StudentResultNotification,
 } from "@coaching-erp/shared";
 import StudentPortalCourses from "./StudentPortalCourses";
 import StudentPortalBatches from "./StudentPortalBatches";
+import StudentPortalTests from "./StudentPortalTests";
 import StudentPortalProfile from "./StudentPortalProfile";
 import StudentPortalNotesDownloads from "./StudentPortalNotesDownloads";
+import StudentPortalResults from "./StudentPortalResults";
 import StudentPortalTimetable from "./StudentPortalTimetable";
 import StudentPortalAttendance from "./StudentPortalAttendance";
 import StudentPortalFees from "./StudentPortalFees";
@@ -31,13 +35,13 @@ import StudentPortalNavigation, {
   StudentPortalBottomNavigation,
   type StudentPortalPage,
 } from "./StudentPortalNavigation";
-import { studentColors } from "./student-colors";
 
 type SectionId =
   | "courses"
   | "attendance"
   | "classes"
   | "assignments"
+  | "exams"
   | "announcements";
 
 type StudentIconName = React.ComponentProps<typeof Ionicons>["name"];
@@ -114,9 +118,12 @@ export default function StudentPortalDashboard({
   const [isTimetableOpen, setIsTimetableOpen] = useState(false);
   const [isAssignmentsOpen, setIsAssignmentsOpen] = useState(false);
   const [isLiveClassesOpen, setIsLiveClassesOpen] = useState(false);
+  const [isTestsOpen, setIsTestsOpen] = useState(false);
   const [isNotesOpen, setIsNotesOpen] = useState(false);
+  const [isResultsOpen, setIsResultsOpen] = useState(false);
   const [isFeesOpen, setIsFeesOpen] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+  const [resultNotifications, setResultNotifications] = useState<StudentResultNotification[]>([]);
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const sectionOffsets = useRef<Partial<Record<SectionId, number>>>({});
 
@@ -136,6 +143,11 @@ export default function StudentPortalDashboard({
         );
         if (!active) return;
         setDashboard(result);
+        setResultNotifications(
+          getStudentResultNotifications(
+            service.examResults.listPublishedForStudent(studentId),
+          ),
+        );
         try {
           const timetable = buildStudentTimetableData(
             service,
@@ -190,6 +202,9 @@ export default function StudentPortalDashboard({
   const verifiedUpcomingClassCount = upcomingClasses.filter(
     ({ isDemo }) => !isDemo,
   ).length;
+  const verifiedUpcomingExamCount =
+    dashboard?.upcomingExams.filter(({ isDemo }) => !isDemo).length ?? 0;
+
   function navigateTo(page: StudentPortalPage) {
     setIsProfileOpen(page === "profile");
     setIsCoursesOpen(page === "courses");
@@ -198,9 +213,11 @@ export default function StudentPortalDashboard({
     setIsTimetableOpen(page === "timetable");
     setIsAssignmentsOpen(page === "assignments");
     setIsLiveClassesOpen(page === "liveClasses");
+    setIsTestsOpen(page === "tests");
     setIsNotesOpen(page === "notes");
+    setIsResultsOpen(page === "results");
     setIsFeesOpen(page === "fees");
-    setIsNotificationsOpen(false);
+    setIsNotificationsOpen(page === "notifications");
   }
 
   if (isCoursesOpen) {
@@ -291,6 +308,20 @@ export default function StudentPortalDashboard({
     );
   }
 
+  if (isTestsOpen) {
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <StudentPortalTests
+          onBack={() => setIsTestsOpen(false)}
+          onLogout={onLogout}
+          onNavigate={navigateTo}
+          studentId={studentId}
+        />
+        <StudentPortalBottomNavigation activePage="tests" onNavigate={navigateTo} />
+      </SafeAreaView>
+    );
+  }
+
   if (isNotesOpen) {
     return (
       <SafeAreaView style={styles.safeArea}>
@@ -301,6 +332,20 @@ export default function StudentPortalDashboard({
           studentId={studentId}
         />
         <StudentPortalBottomNavigation activePage="notes" onNavigate={navigateTo} />
+      </SafeAreaView>
+    );
+  }
+
+  if (isResultsOpen) {
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <StudentPortalResults
+          onBack={() => setIsResultsOpen(false)}
+          onLogout={onLogout}
+          onNavigate={navigateTo}
+          studentId={studentId}
+        />
+        <StudentPortalBottomNavigation activePage="results" onNavigate={navigateTo} />
       </SafeAreaView>
     );
   }
@@ -344,7 +389,7 @@ export default function StudentPortalDashboard({
           <StudentPortalNavigation activePage="dashboard" onNavigate={navigateTo} />
           <View style={styles.brand}>
             <View style={styles.brandMark}>
-              <Ionicons color={studentColors.white} name="school-outline" size={21} />
+              <Ionicons color="#fff" name="school-outline" size={21} />
             </View>
             <View>
               <Text style={styles.brandTitle}>Skillora</Text>
@@ -374,7 +419,7 @@ export default function StudentPortalDashboard({
                   style={styles.profileButtonImage}
                 />
               ) : (
-                <Ionicons color={studentColors.primaryStrong} name="person-outline" size={18} />
+                <Ionicons color="#4b49bf" name="person-outline" size={18} />
               )}
             </Pressable>
             <Pressable
@@ -464,6 +509,13 @@ export default function StudentPortalDashboard({
                 detail="Recorded sessions only"
                 tone="green"
               />
+              <MetricCard
+                icon="document-text-outline"
+                label="Upcoming exams"
+                value={String(verifiedUpcomingExamCount)}
+                detail="Recorded exams only"
+                tone="amber"
+              />
             </View>
 
             <ScrollView
@@ -488,7 +540,7 @@ export default function StudentPortalDashboard({
                   }}
                   style={styles.quickLink}
                 >
-                  <Ionicons color={studentColors.primaryStrong} name={item.icon} size={15} />
+                  <Ionicons color="#4b49bf" name={item.icon} size={15} />
                   <Text style={styles.quickLinkText}>{item.label}</Text>
                 </Pressable>
               ))}
@@ -497,7 +549,7 @@ export default function StudentPortalDashboard({
                 onPress={() => setIsTimetableOpen(true)}
                 style={styles.quickLink}
               >
-                <Ionicons color={studentColors.primaryStrong} name="calendar-outline" size={15} />
+                <Ionicons color="#4b49bf" name="calendar-outline" size={15} />
                 <Text style={styles.quickLinkText}>My Timetable</Text>
               </Pressable>
               <Pressable
@@ -505,7 +557,7 @@ export default function StudentPortalDashboard({
                 onPress={() => setIsCoursesOpen(true)}
                 style={styles.quickLink}
               >
-                <Ionicons color={studentColors.primaryStrong} name="book-outline" size={15} />
+                <Ionicons color="#4b49bf" name="book-outline" size={15} />
                 <Text style={styles.quickLinkText}>My Courses</Text>
               </Pressable>
               <Pressable
@@ -513,15 +565,23 @@ export default function StudentPortalDashboard({
                 onPress={() => setIsNotesOpen(true)}
                 style={styles.quickLink}
               >
-                <Ionicons color={studentColors.primaryStrong} name="download-outline" size={15} />
+                <Ionicons color="#4b49bf" name="download-outline" size={15} />
                 <Text style={styles.quickLinkText}>Notes &amp; Downloads</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setIsResultsOpen(true)}
+                style={styles.quickLink}
+              >
+                <Ionicons color="#4b49bf" name="document-text-outline" size={15} />
+                <Text style={styles.quickLinkText}>Test Results</Text>
               </Pressable>
               <Pressable
                 accessibilityRole="button"
                 onPress={() => setIsProfileOpen(true)}
                 style={styles.quickLink}
               >
-                <Ionicons color={studentColors.primaryStrong} name="person-outline" size={15} />
+                <Ionicons color="#4b49bf" name="person-outline" size={15} />
                 <Text style={styles.quickLinkText}>My Profile</Text>
               </Pressable>
             </ScrollView>
@@ -687,6 +747,43 @@ export default function StudentPortalDashboard({
             </DashboardPanel>
 
             <DashboardPanel
+              id="exams"
+              title="Upcoming exams"
+              subtitle="Scheduled for your enrolled courses or batches"
+              onLayout={rememberSection}
+            >
+              {dashboard.upcomingExams.length ? (
+                dashboard.upcomingExams.map(({ exam, courseName, batchName, isDemo }) => (
+                  <View key={exam.id} style={styles.activityItem}>
+                    <View style={[styles.activityDate, styles.examDate]}>
+                      <Text style={styles.activityDateDay}>
+                        {exam.examDate.slice(8, 10)}
+                      </Text>
+                      <Text style={styles.activityDateMonth}>
+                        {formatDate(exam.examDate).split(" ")[1] ?? ""}
+                      </Text>
+                    </View>
+                    <View style={styles.activityCopy}>
+                      <Text style={styles.itemTitle}>{exam.name}</Text>
+                      <Text style={styles.itemMeta}>
+                        {courseName}
+                        {batchName ? ` · ${batchName}` : ""}
+                        {isDemo ? " · Local demo data" : ""}
+                      </Text>
+                      <Text style={styles.itemMeta}>
+                        {formatDate(exam.examDate)} · {formatTime(exam.startTime)}
+                      </Text>
+                    </View>
+                  </View>
+                ))
+              ) : (
+                <EmptyState>
+                  No upcoming exams are scheduled for your enrolled courses.
+                </EmptyState>
+              )}
+            </DashboardPanel>
+
+            <DashboardPanel
               id="announcements"
               title="Announcements"
               subtitle="Updates for your learning community"
@@ -734,7 +831,7 @@ export default function StudentPortalDashboard({
           </View>
         ) : (
           <View accessibilityRole="progressbar" style={styles.loading}>
-            <ActivityIndicator color={studentColors.primary} />
+            <ActivityIndicator color="#5b5bd6" />
             <Text style={styles.description}>Loading your Student dashboard…</Text>
           </View>
         )}
@@ -755,7 +852,7 @@ export default function StudentPortalDashboard({
           <View style={styles.notificationCard}>
             <View style={styles.notificationHeader}>
               <View style={styles.notificationHeading}>
-                <Ionicons color={studentColors.sidebarPrimary} name="notifications-outline" size={19} />
+                <Ionicons color="#5756c8" name="notifications-outline" size={19} />
                 <Text accessibilityRole="header" style={styles.notificationTitle}>
                   Notifications
                 </Text>
@@ -766,12 +863,22 @@ export default function StudentPortalDashboard({
                 onPress={() => setIsNotificationsOpen(false)}
                 style={styles.notificationClose}
               >
-                <Ionicons color={studentColors.muted} name="close-outline" size={20} />
+                <Ionicons color="#748096" name="close-outline" size={20} />
               </Pressable>
             </View>
-            <Text style={styles.notificationMessage}>
-              No notifications are available.
-            </Text>
+            {resultNotifications.length ? (
+              resultNotifications.map((notification) => (
+                <View key={notification.id} style={{ gap: 3 }}>
+                  <Text style={styles.notificationTitle}>{notification.title}</Text>
+                  <Text style={styles.notificationMessage}>{notification.message}</Text>
+                  <Text style={styles.notificationMessage}>In-app update · Available</Text>
+                </View>
+              ))
+            ) : (
+              <Text style={styles.notificationMessage}>
+                No published result updates are available.
+              </Text>
+            )}
             <Text style={styles.notificationMessage}>
               Fee reminders, attendance alerts, Parent result notices, and WhatsApp delivery remain blocked until approved rules, consent, templates, and provider configuration are available.
             </Text>
@@ -800,12 +907,12 @@ function MetricCard({
   label: string;
   value: string;
   detail: string;
-  tone: "purple" | "blue" | "green";
+  tone: "purple" | "blue" | "green" | "amber";
 }) {
   return (
     <View style={styles.metricCard}>
       <View style={[styles.metricIcon, styles[`${tone}Icon`]]}>
-        <Ionicons color={studentColors.primary} name={icon} size={17} />
+        <Ionicons color="#5b5bd6" name={icon} size={17} />
       </View>
       <View style={styles.metricCopy}>
         <Text style={styles.metricLabel}>{label}</Text>
@@ -852,20 +959,20 @@ function EmptyState({ children }: { children: string }) {
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: studentColors.background },
+  safeArea: { flex: 1, backgroundColor: "#f5f7fb" },
   content: {
     flexGrow: 1,
     gap: 14,
-    padding: studentColors.spacing.lg,
+    padding: 16,
     paddingBottom: 28,
-    backgroundColor: studentColors.background,
+    backgroundColor: "#f5f7fb",
   },
   topbar: {
     minHeight: 52,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: studentColors.spacing.md,
+    gap: 12,
   },
   topbarActions: { flexDirection: "row", alignItems: "center", gap: 7 },
   brand: { flexDirection: "row", alignItems: "center", gap: 10 },
@@ -875,29 +982,29 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 11,
-    backgroundColor: studentColors.primary,
+    backgroundColor: "#5b5bd6",
   },
-  brandTitle: { color: studentColors.text, fontSize: 14, fontWeight: "700" },
-  brandSubtitle: { marginTop: 2, color: studentColors.muted, fontSize: 10 },
+  brandTitle: { color: "#172033", fontSize: 14, fontWeight: "700" },
+  brandSubtitle: { marginTop: 2, color: "#748096", fontSize: 10 },
   signOut: {
     minHeight: 36,
     justifyContent: "center",
-    paddingHorizontal: studentColors.spacing.md,
+    paddingHorizontal: 12,
     borderWidth: 1,
-    borderColor: studentColors.border,
+    borderColor: "#e6eaf0",
     borderRadius: 9,
-    backgroundColor: studentColors.white,
+    backgroundColor: "#fff",
   },
-  signOutText: { color: studentColors.textSecondary, fontSize: 11, fontWeight: "600" },
+  signOutText: { color: "#344054", fontSize: 11, fontWeight: "600" },
   topbarIconButton: {
     width: 36,
     minHeight: 36,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: studentColors.border,
+    borderColor: "#e6eaf0",
     borderRadius: 9,
-    backgroundColor: studentColors.white,
+    backgroundColor: "#fff",
   },
   profileButton: {
     width: 36,
@@ -911,17 +1018,17 @@ const styles = StyleSheet.create({
     backgroundColor: "#eeedff",
   },
   profileButtonImage: { width: "100%", height: "100%" },
-  pageHeading: { gap: 5, paddingVertical: studentColors.spacing.sm },
+  pageHeading: { gap: 5, paddingVertical: 8 },
   eyebrow: {
-    color: studentColors.primary,
+    color: "#5b5bd6",
     fontSize: 9,
     fontWeight: "700",
     letterSpacing: 0.8,
     textTransform: "uppercase",
   },
-  title: { color: studentColors.text, fontSize: studentColors.pageTitle, fontWeight: "700" },
+  title: { color: "#172033", fontSize: 25, fontWeight: "700" },
   description: {
-    color: studentColors.muted,
+    color: "#748096",
     fontSize: 12,
     lineHeight: 18,
   },
@@ -931,9 +1038,9 @@ const styles = StyleSheet.create({
     gap: 11,
     padding: 14,
     borderWidth: 1,
-    borderColor: studentColors.border,
+    borderColor: "#e6eaf0",
     borderRadius: 13,
-    backgroundColor: studentColors.white,
+    backgroundColor: "#fff",
   },
   profileAvatar: {
     width: 43,
@@ -944,30 +1051,30 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     backgroundColor: "#e7e7ff",
   },
-  profileAvatarText: { color: studentColors.primaryStrong, fontSize: 12, fontWeight: "800" },
+  profileAvatarText: { color: "#4b49bf", fontSize: 12, fontWeight: "800" },
   profileAvatarImage: { width: "100%", height: "100%" },
   profileCopy: { flex: 1, minWidth: 0 },
   profileLabel: {
-    color: studentColors.primary,
+    color: "#5b5bd6",
     fontSize: 8,
     fontWeight: "700",
     letterSpacing: 0.6,
   },
   profileName: {
     marginTop: 3,
-    color: studentColors.text,
+    color: "#172033",
     fontSize: 13,
     fontWeight: "700",
   },
-  profileMeta: { marginTop: 3, color: studentColors.muted, fontSize: 10 },
+  profileMeta: { marginTop: 3, color: "#748096", fontSize: 10 },
   admissionBox: {
     maxWidth: 112,
     alignItems: "flex-end",
-    gap: studentColors.spacing.xs,
+    gap: 4,
   },
-  detailLabel: { color: studentColors.muted, fontSize: 8, textAlign: "right" },
+  detailLabel: { color: "#748096", fontSize: 8, textAlign: "right" },
   detailValue: {
-    color: studentColors.text,
+    color: "#172033",
     fontSize: 9,
     fontWeight: "700",
     textAlign: "right",
@@ -983,12 +1090,12 @@ const styles = StyleSheet.create({
     minHeight: 93,
     flexDirection: "row",
     alignItems: "flex-start",
-    gap: studentColors.spacing.sm,
+    gap: 8,
     padding: 11,
     borderWidth: 1,
-    borderColor: studentColors.border,
+    borderColor: "#e6eaf0",
     borderRadius: 12,
-    backgroundColor: studentColors.white,
+    backgroundColor: "#fff",
   },
   metricIcon: {
     width: 29,
@@ -1000,44 +1107,45 @@ const styles = StyleSheet.create({
   purpleIcon: { backgroundColor: "#eeeefe" },
   blueIcon: { backgroundColor: "#e4f7fa" },
   greenIcon: { backgroundColor: "#e8f7ed" },
+  amberIcon: { backgroundColor: "#fff5df" },
   metricCopy: { flex: 1, minWidth: 0, gap: 3 },
-  metricLabel: { color: studentColors.muted, fontSize: 9 },
-  metricValue: { color: studentColors.text, fontSize: 19, fontWeight: "700" },
-  metricDetail: { color: studentColors.muted, fontSize: 8 },
-  quickLinks: { gap: studentColors.spacing.sm, paddingRight: 4 },
+  metricLabel: { color: "#748096", fontSize: 9 },
+  metricValue: { color: "#172033", fontSize: 19, fontWeight: "700" },
+  metricDetail: { color: "#748096", fontSize: 8 },
+  quickLinks: { gap: 8, paddingRight: 4 },
   quickLink: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
     minHeight: 34,
     justifyContent: "center",
-    paddingHorizontal: studentColors.spacing.md,
+    paddingHorizontal: 12,
     borderWidth: 1,
     borderColor: "#deddff",
     borderRadius: 18,
     backgroundColor: "#f0efff",
   },
-  quickLinkText: { color: studentColors.primaryStrong, fontSize: 10, fontWeight: "600" },
+  quickLinkText: { color: "#4b49bf", fontSize: 10, fontWeight: "600" },
   panel: {
-    gap: studentColors.spacing.md,
+    gap: 12,
     padding: 15,
     borderWidth: 1,
-    borderColor: studentColors.border,
+    borderColor: "#e6eaf0",
     borderRadius: 13,
-    backgroundColor: studentColors.white,
+    backgroundColor: "#fff",
   },
-  panelHeader: { gap: studentColors.spacing.xs },
-  panelTitle: { color: studentColors.text, fontSize: 14, fontWeight: "700" },
-  panelSubtitle: { color: studentColors.muted, fontSize: 9, lineHeight: 14 },
+  panelHeader: { gap: 4 },
+  panelTitle: { color: "#172033", fontSize: 14, fontWeight: "700" },
+  panelSubtitle: { color: "#748096", fontSize: 9, lineHeight: 14 },
   courseCard: {
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 10,
     padding: 11,
     borderWidth: 1,
-    borderColor: studentColors.border,
+    borderColor: "#e6eaf0",
     borderRadius: 10,
-    backgroundColor: studentColors.surfaceSubtle,
+    backgroundColor: "#f8f9fd",
   },
   courseMark: {
     width: 34,
@@ -1047,24 +1155,24 @@ const styles = StyleSheet.create({
     borderRadius: 9,
     backgroundColor: "#e9e9ff",
   },
-  courseMarkText: { color: studentColors.primaryStrong, fontSize: 13, fontWeight: "700" },
-  courseCopy: { flex: 1, minWidth: 0, gap: studentColors.spacing.xs },
-  itemTitle: { color: studentColors.text, fontSize: 11, fontWeight: "600" },
-  itemMeta: { color: studentColors.muted, fontSize: 9, lineHeight: 14 },
+  courseMarkText: { color: "#4b49bf", fontSize: 13, fontWeight: "700" },
+  courseCopy: { flex: 1, minWidth: 0, gap: 4 },
+  itemTitle: { color: "#172033", fontSize: 11, fontWeight: "600" },
+  itemMeta: { color: "#748096", fontSize: 9, lineHeight: 14 },
   batchTag: {
     alignSelf: "flex-start",
     marginTop: 2,
     paddingHorizontal: 7,
-    paddingVertical: studentColors.spacing.xs,
+    paddingVertical: 4,
     borderRadius: 6,
-    color: studentColors.primaryStrong,
+    color: "#4b49bf",
     backgroundColor: "#eeedff",
     fontSize: 8,
     fontWeight: "600",
   },
-  attendanceSummary: { gap: studentColors.spacing.sm, paddingVertical: 2 },
+  attendanceSummary: { gap: 8, paddingVertical: 2 },
   attendancePercent: {
-    color: studentColors.text,
+    color: "#172033",
     fontSize: 28,
     fontWeight: "700",
     letterSpacing: -0.5,
@@ -1080,16 +1188,16 @@ const styles = StyleSheet.create({
     borderRadius: 5,
     backgroundColor: "#6b67df",
   },
-  caption: { color: studentColors.muted, fontSize: 9, lineHeight: 14 },
+  caption: { color: "#748096", fontSize: 9, lineHeight: 14 },
   activityItem: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
     padding: 10,
     borderWidth: 1,
-    borderColor: studentColors.border,
+    borderColor: "#e6eaf0",
     borderRadius: 10,
-    backgroundColor: studentColors.surfaceSubtle,
+    backgroundColor: "#f8f9fd",
   },
   activityDate: {
     width: 40,
@@ -1099,9 +1207,10 @@ const styles = StyleSheet.create({
     borderRadius: 9,
     backgroundColor: "#eeedff",
   },
-  activityDateDay: { color: studentColors.primaryStrong, fontSize: 13, fontWeight: "700" },
+  examDate: { backgroundColor: "#fff3da" },
+  activityDateDay: { color: "#4b49bf", fontSize: 13, fontWeight: "700" },
   activityDateMonth: {
-    color: studentColors.primaryStrong,
+    color: "#4b49bf",
     fontSize: 8,
     fontWeight: "600",
     textTransform: "uppercase",
@@ -1111,11 +1220,11 @@ const styles = StyleSheet.create({
     minHeight: 94,
     alignItems: "center",
     justifyContent: "center",
-    gap: studentColors.spacing.sm,
-    padding: studentColors.spacing.md,
+    gap: 8,
+    padding: 12,
     borderWidth: 1,
     borderStyle: "dashed",
-    borderColor: studentColors.borderSubtle,
+    borderColor: "#dce1eb",
     borderRadius: 10,
     backgroundColor: "#fbfcfe",
   },
@@ -1125,21 +1234,21 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 8,
-    backgroundColor: studentColors.primarySoft,
+    backgroundColor: "#eeeeff",
   },
   emptyText: {
-    color: studentColors.muted,
+    color: "#748096",
     fontSize: 9,
     lineHeight: 14,
     textAlign: "center",
   },
-  footer: { paddingTop: studentColors.spacing.xs, paddingBottom: 10 },
-  footerText: { color: studentColors.muted, fontSize: 9, lineHeight: 14 },
+  footer: { paddingTop: 4, paddingBottom: 10 },
+  footerText: { color: "#748096", fontSize: 9, lineHeight: 14 },
   notificationOverlay: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    padding: studentColors.spacing.xl,
+    padding: 24,
   },
   notificationBackdrop: {
     position: "absolute",
@@ -1155,35 +1264,35 @@ const styles = StyleSheet.create({
     gap: 14,
     padding: 18,
     borderWidth: 1,
-    borderColor: studentColors.border,
+    borderColor: "#e6eaf0",
     borderRadius: 14,
-    backgroundColor: studentColors.white,
+    backgroundColor: "#fff",
   },
   notificationHeader: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
-  notificationHeading: { flexDirection: "row", alignItems: "center", gap: studentColors.spacing.sm },
-  notificationTitle: { color: studentColors.text, fontSize: 15, fontWeight: "700" },
+  notificationHeading: { flexDirection: "row", alignItems: "center", gap: 8 },
+  notificationTitle: { color: "#172033", fontSize: 15, fontWeight: "700" },
   notificationClose: {
     width: 32,
     height: 32,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 8,
-    backgroundColor: studentColors.background,
+    backgroundColor: "#f5f7fb",
   },
-  notificationMessage: { color: studentColors.muted, fontSize: 12, lineHeight: 18 },
+  notificationMessage: { color: "#748096", fontSize: 12, lineHeight: 18 },
   notificationDone: {
     minHeight: 38,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: studentColors.spacing.md,
+    paddingHorizontal: 12,
     borderRadius: 9,
-    backgroundColor: studentColors.sidebarPrimary,
+    backgroundColor: "#5756c8",
   },
-  notificationDoneText: { color: studentColors.white, fontSize: 11, fontWeight: "700" },
+  notificationDoneText: { color: "#fff", fontSize: 11, fontWeight: "700" },
   statusCard: {
     minHeight: 200,
     alignItems: "center",
@@ -1191,15 +1300,15 @@ const styles = StyleSheet.create({
     gap: 10,
     padding: 18,
     borderWidth: 1,
-    borderColor: studentColors.border,
+    borderColor: "#e6eaf0",
     borderRadius: 13,
-    backgroundColor: studentColors.white,
+    backgroundColor: "#fff",
   },
-  error: { color: studentColors.danger, fontSize: 11, lineHeight: 17, textAlign: "center" },
+  error: { color: "#b42318", fontSize: 11, lineHeight: 17, textAlign: "center" },
   loading: {
     minHeight: 260,
     alignItems: "center",
     justifyContent: "center",
-    gap: studentColors.spacing.md,
+    gap: 12,
   },
 });

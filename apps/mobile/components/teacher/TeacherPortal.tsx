@@ -1,16 +1,9 @@
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ComponentProps,
-} from "react";
+import { useEffect, useMemo, useState, type ComponentProps } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import DateTimePicker, {
   type DateTimePickerEvent,
 } from "@react-native-community/datetimepicker";
 import {
-  Animated,
   KeyboardAvoidingView,
   Linking,
   Modal,
@@ -30,8 +23,10 @@ import {
   createTeacherLiveClass,
   filterTeacherAssignments,
   filterTeacherAttendanceSessions,
+  filterTeacherExams,
   filterTeacherLiveClasses,
   filterTeacherMyBatches,
+  filterTeacherProjects,
   filterTeacherCourseContentLessons,
   filterTeacherCourseContentModules,
   filterTeacherCourseContentResources,
@@ -43,13 +38,9 @@ import {
   getTeacherTimetableDates,
   listTeacherDemoIdentities,
   loadTeacherDemoWorkspace,
-  portalThemeTokens,
-  getTeacherAttendanceForDate,
-  markTeacherSelfAttendance,
   saveTeacherAttendance,
   shiftTeacherTimetableDate,
   updateTeacherLiveClass,
-  type TeacherAdminAttendance,
   type TeacherDemoWorkspace,
   type TeacherDemoIdentity,
   type TeacherLiveClass,
@@ -57,8 +48,6 @@ import {
   type TeacherModule,
   type TeacherStudyMaterialFilters,
   type TeacherTimetableView,
-  type TeacherWorkStatus,
-  type PortalThemeTokens,
 } from "@coaching-erp/shared";
 
 import {
@@ -69,8 +58,66 @@ import {
   writeMobileTeacherTheme,
 } from "../../lib/admin-data";
 
-type TeacherPalette =
-  PortalThemeTokens["teacher"][keyof PortalThemeTokens["teacher"]];
+type TeacherPalette = {
+  background: string;
+  sidebar: string;
+  surface: string;
+  surfaceSecondary: string;
+  surfaceHover: string;
+  text: string;
+  textStrong: string;
+  muted: string;
+  border: string;
+  primary: string;
+  primaryButton: string;
+  primarySoft: string;
+  success: string;
+  successSoft: string;
+  danger: string;
+  dangerSoft: string;
+  overlay: string;
+};
+
+const palettes: Record<AdminTheme, TeacherPalette> = {
+  dark: {
+    background: "#0b1220",
+    sidebar: "#111827",
+    surface: "#111827",
+    surfaceSecondary: "#182132",
+    surfaceHover: "#202c40",
+    text: "#d3dae6",
+    textStrong: "#f8fafc",
+    muted: "#9aa7ba",
+    border: "#273449",
+    primary: "#818cf8",
+    primaryButton: "#5b5bd6",
+    primarySoft: "#262957",
+    success: "#34d399",
+    successSoft: "#173c34",
+    danger: "#fb7185",
+    dangerSoft: "#3b202b",
+    overlay: "rgba(2, 6, 23, 0.72)",
+  },
+  light: {
+    background: "#f5f7fb",
+    sidebar: "#111827",
+    surface: "#ffffff",
+    surfaceSecondary: "#f8fafc",
+    surfaceHover: "#eef2ff",
+    text: "#344054",
+    textStrong: "#172033",
+    muted: "#697386",
+    border: "#e6eaf0",
+    primary: "#5b5bd6",
+    primaryButton: "#5b5bd6",
+    primarySoft: "#eeeeff",
+    success: "#15803d",
+    successSoft: "#dcfce7",
+    danger: "#be123c",
+    dangerSoft: "#ffe4e6",
+    overlay: "rgba(15, 23, 42, 0.3)",
+  },
+};
 
 const TEACHER_MODULE_ICONS: Record<
   string,
@@ -86,6 +133,11 @@ const TEACHER_MODULE_ICONS: Record<
   "study-materials": "folder-open-outline",
   "live-classes": "videocam-outline",
   assignments: "clipboard-outline",
+  "project-evaluation": "ribbon-outline",
+  "tests-exams": "document-text-outline",
+  "results-performance": "bar-chart-outline",
+  "doubt-management": "help-circle-outline",
+  announcements: "megaphone-outline",
   notifications: "notifications-outline",
   "my-profile": "person-circle-outline",
 };
@@ -122,17 +174,6 @@ const formatTime = (value: string) => {
     hour: "numeric",
     minute: "2-digit",
   }).format(new Date(2026, 0, 1, hours, minutes));
-};
-
-const formatTeacherAttendanceTimestamp = (value?: string) => {
-  if (!value) return "Time unavailable";
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime())
-    ? "Time unavailable"
-    : new Intl.DateTimeFormat("en", {
-        hour: "numeric",
-        minute: "2-digit",
-      }).format(parsed);
 };
 
 const formatTimetableDay = (value: string) => {
@@ -328,159 +369,6 @@ function StatCard({
   );
 }
 
-function TeacherSelfAttendanceCard({
-  teacherId,
-  styles,
-}: {
-  teacherId: string;
-  styles: TeacherStyles;
-}) {
-  const [now, setNow] = useState(() => new Date());
-  const [attendance, setAttendance] = useState<TeacherAdminAttendance | null>(
-    null,
-  );
-  const [isLoading, setIsLoading] = useState(true);
-  const [isSaving, setIsSaving] = useState(false);
-  const [loadError, setLoadError] = useState("");
-  const [saveError, setSaveError] = useState("");
-  const date = getTeacherTimetableDateKey(now);
-  const displayDate = new Intl.DateTimeFormat("en", {
-    dateStyle: "full",
-  }).format(now);
-
-  useEffect(() => {
-    const interval = setInterval(() => setNow(new Date()), 60_000);
-    return () => clearInterval(interval);
-  }, []);
-
-  useEffect(() => {
-    setIsLoading(true);
-    setLoadError("");
-    try {
-      setAttendance(
-        getTeacherAttendanceForDate(
-          teacherId,
-          date,
-          createMobileKeyValueStorage(),
-        ),
-      );
-    } catch (error) {
-      setAttendance(null);
-      setLoadError(getErrorMessage(error));
-    } finally {
-      setIsLoading(false);
-    }
-  }, [date, teacherId]);
-
-  function recordAttendance(status: Extract<TeacherWorkStatus, "present" | "absent">) {
-    const markedAt = new Date();
-    setNow(markedAt);
-    setSaveError("");
-    setIsSaving(true);
-    try {
-      const result = markTeacherSelfAttendance(
-        teacherId,
-        status,
-        markedAt,
-        createMobileKeyValueStorage(),
-      );
-      setAttendance(result.attendance);
-    } catch (error) {
-      setSaveError(getErrorMessage(error));
-    } finally {
-      setIsSaving(false);
-    }
-  }
-
-  const formattedTime = formatTeacherAttendanceTimestamp(attendance?.markedAt);
-
-  return (
-    <Panel title="Teacher Attendance" subtitle={displayDate} styles={styles}>
-      {isLoading ? (
-        <Text style={styles.caption}>Loading today's attendance...</Text>
-      ) : loadError ? (
-        <Text style={styles.selfAttendanceError}>{loadError}</Text>
-      ) : attendance ? (
-        <View style={styles.selfAttendanceSaved}>
-          <Text
-            style={[
-              styles.selfAttendanceStatus,
-              attendance.status === "present"
-                ? styles.selfAttendancePresentText
-                : attendance.status === "absent"
-                  ? styles.selfAttendanceAbsentText
-                  : null,
-            ]}
-          >
-            {attendance.status.charAt(0).toUpperCase() +
-              attendance.status.slice(1)}
-          </Text>
-          <Text style={styles.bodyText}>Marked at {formattedTime}</Text>
-          <Text style={styles.caption}>
-            Your attendance for today is recorded and cannot be changed.
-          </Text>
-        </View>
-      ) : (
-        <View style={styles.selfAttendanceContent}>
-          <Text style={styles.bodyText}>
-            Mark your own attendance for today.
-          </Text>
-          <View style={styles.selfAttendanceActions}>
-            <Pressable
-              accessibilityLabel="Mark yourself Present"
-              accessibilityRole="button"
-              disabled={isSaving}
-              onPress={() => recordAttendance("present")}
-              style={({ pressed }) => [
-                styles.selfAttendanceButton,
-                styles.selfAttendancePresentButton,
-                pressed && styles.selfAttendanceButtonPressed,
-                isSaving && styles.selfAttendanceButtonDisabled,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.selfAttendanceButtonText,
-                  styles.selfAttendancePresentText,
-                ]}
-              >
-                Present
-              </Text>
-            </Pressable>
-            <Pressable
-              accessibilityLabel="Mark yourself Absent"
-              accessibilityRole="button"
-              disabled={isSaving}
-              onPress={() => recordAttendance("absent")}
-              style={({ pressed }) => [
-                styles.selfAttendanceButton,
-                styles.selfAttendanceAbsentButton,
-                pressed && styles.selfAttendanceButtonPressed,
-                isSaving && styles.selfAttendanceButtonDisabled,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.selfAttendanceButtonText,
-                  styles.selfAttendanceAbsentText,
-                ]}
-              >
-                Absent
-              </Text>
-            </Pressable>
-          </View>
-          {saveError ? (
-            <Text style={styles.selfAttendanceError}>{saveError}</Text>
-          ) : null}
-          <Text style={styles.caption}>
-            You can record attendance once per local calendar day.
-          </Text>
-        </View>
-      )}
-    </Panel>
-  );
-}
-
 function MobileTeacherDashboard({
   workspace,
   styles,
@@ -569,11 +457,6 @@ function MobileTeacherDashboard({
           </Pressable>
         ))}
       </View>
-
-      <TeacherSelfAttendanceCard
-        teacherId={workspace.teacherId}
-        styles={styles}
-      />
 
       <Panel
         title="Attendance overview"
@@ -753,7 +636,7 @@ function MobileTeacherDashboard({
 
       <Panel
         title="Quick actions"
-        subtitle="Open assigned teaching tools"
+        subtitle="Open permitted Teacher workflows"
         styles={styles}
       >
         {actions.map((action) => (
@@ -808,7 +691,6 @@ export default function TeacherPortal({
   const [identityReady, setIdentityReady] = useState(false);
   const [identityError, setIdentityError] = useState("");
   const [activeSlug, setActiveSlug] = useState("dashboard");
-  const pageOpacity = useRef(new Animated.Value(1)).current;
   const [refreshKey, setRefreshKey] = useState(0);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [moduleSearch, setModuleSearch] = useState("");
@@ -849,6 +731,16 @@ export default function TeacherPortal({
   const [assignmentBatchFilter, setAssignmentBatchFilter] = useState("");
   const [assignmentMonthFilter, setAssignmentMonthFilter] = useState("");
   const [selectedAssignmentId, setSelectedAssignmentId] = useState("");
+  const [projectSearch, setProjectSearch] = useState("");
+  const [projectCourseFilter, setProjectCourseFilter] = useState("");
+  const [projectBatchFilter, setProjectBatchFilter] = useState("");
+  const [projectMonthFilter, setProjectMonthFilter] = useState("");
+  const [selectedProjectId, setSelectedProjectId] = useState("");
+  const [examSearch, setExamSearch] = useState("");
+  const [examCourseFilter, setExamCourseFilter] = useState("");
+  const [examBatchFilter, setExamBatchFilter] = useState("");
+  const [examMonthFilter, setExamMonthFilter] = useState("");
+  const [selectedExamId, setSelectedExamId] = useState("");
   const [batchSearch, setBatchSearch] = useState("");
   const [batchStartDateFilter, setBatchStartDateFilter] = useState("");
   const [batchEndDateFilter, setBatchEndDateFilter] = useState("");
@@ -886,22 +778,11 @@ export default function TeacherPortal({
     joinUrl: "",
   });
 
-  const palette = portalThemeTokens.teacher[theme];
+  const palette = palettes[theme];
   const styles = useMemo(() => createStyles(palette), [palette]);
   const activeModule =
     TEACHER_MODULES.find((module) => module.slug === activeSlug) ??
     TEACHER_MODULES[0];
-
-  useEffect(() => {
-    pageOpacity.setValue(0);
-    const animation = Animated.timing(pageOpacity, {
-      toValue: 1,
-      duration: 180,
-      useNativeDriver: true,
-    });
-    animation.start();
-    return () => animation.stop();
-  }, [activeSlug, pageOpacity]);
   const filteredModules = useMemo(() => {
     const query = moduleSearch.trim().toLocaleLowerCase();
     return query
@@ -964,6 +845,37 @@ export default function TeacherPortal({
       workspace,
     ],
   );
+  const projects = useMemo(
+    () =>
+      workspace
+        ? filterTeacherProjects(workspace, {
+            search: projectSearch,
+            courseId: projectCourseFilter,
+            batchId: projectBatchFilter,
+            month: projectMonthFilter,
+          })
+        : [],
+    [
+      projectBatchFilter,
+      projectCourseFilter,
+      projectMonthFilter,
+      projectSearch,
+      workspace,
+    ],
+  );
+  const exams = useMemo(
+    () =>
+      workspace
+        ? filterTeacherExams(workspace, {
+            search: examSearch,
+            courseId: examCourseFilter,
+            batchId: examBatchFilter,
+            month: examMonthFilter,
+          })
+        : [],
+    [examBatchFilter, examCourseFilter, examMonthFilter, examSearch, workspace],
+  );
+
   useEffect(() => {
     try {
       const service = createMobileAdminDataService();
@@ -1038,6 +950,16 @@ export default function TeacherPortal({
     setAssignmentBatchFilter("");
     setAssignmentMonthFilter("");
     setSelectedAssignmentId("");
+    setProjectSearch("");
+    setProjectCourseFilter("");
+    setProjectBatchFilter("");
+    setProjectMonthFilter("");
+    setSelectedProjectId("");
+    setExamSearch("");
+    setExamCourseFilter("");
+    setExamBatchFilter("");
+    setExamMonthFilter("");
+    setSelectedExamId("");
   }, [activeTeacherId]);
 
   useEffect(() => {
@@ -1047,6 +969,12 @@ export default function TeacherPortal({
     }
     if (!assignments.some((assignment) => assignment.id === selectedAssignmentId)) {
       setSelectedAssignmentId(assignments[0]?.id ?? "");
+    }
+    if (!projects.some((project) => project.id === selectedProjectId)) {
+      setSelectedProjectId(projects[0]?.id ?? "");
+    }
+    if (!exams.some((exam) => exam.id === selectedExamId)) {
+      setSelectedExamId(exams[0]?.id ?? "");
     }
     if (!attendanceSessions.some((session) => session.id === selectedSessionId)) {
       setSelectedSessionId(attendanceSessions[0]?.id ?? "");
@@ -1091,6 +1019,10 @@ export default function TeacherPortal({
     selectedCourseId,
     assignments,
     selectedAssignmentId,
+    projects,
+    selectedProjectId,
+    exams,
+    selectedExamId,
     liveClasses,
     selectedLiveClassId,
     attendanceSessions,
@@ -3759,6 +3691,445 @@ export default function TeacherPortal({
           </Panel>
         );
       }
+      case "project-evaluation": {
+        const filterBatches = workspace.batches.filter(
+          (batch) =>
+            !projectCourseFilter || batch.courseId === projectCourseFilter,
+        );
+        const allProjects = filterTeacherProjects(workspace);
+        const months = [
+          ...new Set(
+            allProjects.map((project) => project.dueDate.slice(0, 7)),
+          ),
+        ].sort((left, right) => right.localeCompare(left));
+        const selectedProject =
+          projects.find((project) => project.id === selectedProjectId) ??
+          projects[0];
+        return (
+          <Panel
+            title="Project Evaluation"
+            subtitle={`${projects.length} of ${allProjects.length} assigned-batch projects`}
+            styles={styles}
+          >
+            <Text style={styles.fieldLabel}>Filter by assigned course</Text>
+            <ScrollView
+              horizontal
+              contentContainerStyle={styles.chipRow}
+              showsHorizontalScrollIndicator={false}
+            >
+              {[
+                { id: "", name: "All assigned courses" },
+                ...workspace.courses.map((course) => ({
+                  id: course.id,
+                  name: course.name,
+                })),
+              ].map((course) => (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{
+                    selected: projectCourseFilter === course.id,
+                  }}
+                  key={course.id || "all-project-courses"}
+                  onPress={() => {
+                    setProjectCourseFilter(course.id);
+                    setProjectBatchFilter("");
+                  }}
+                  style={[
+                    styles.sessionChip,
+                    projectCourseFilter === course.id &&
+                      styles.sessionChipSelected,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.sessionChipText,
+                      projectCourseFilter === course.id &&
+                        styles.sessionChipTextSelected,
+                    ]}
+                  >
+                    {course.name}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+            <Text style={styles.fieldLabel}>Filter by assigned batch</Text>
+            <ScrollView
+              horizontal
+              contentContainerStyle={styles.chipRow}
+              showsHorizontalScrollIndicator={false}
+            >
+              {[
+                { id: "", name: "All assigned batches" },
+                ...filterBatches,
+              ].map((batch) => (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{
+                    selected: projectBatchFilter === batch.id,
+                  }}
+                  key={batch.id || "all-project-batches"}
+                  onPress={() => setProjectBatchFilter(batch.id)}
+                  style={[
+                    styles.sessionChip,
+                    projectBatchFilter === batch.id &&
+                      styles.sessionChipSelected,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.sessionChipText,
+                      projectBatchFilter === batch.id &&
+                        styles.sessionChipTextSelected,
+                    ]}
+                  >
+                    {batch.name}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+            <Text style={styles.fieldLabel}>Filter by due month</Text>
+            <ScrollView
+              horizontal
+              contentContainerStyle={styles.chipRow}
+              showsHorizontalScrollIndicator={false}
+            >
+              {[
+                { value: "", label: "All due months" },
+                ...months.map((month) => ({
+                  value: month,
+                  label: formatAttendanceMonth(month),
+                })),
+              ].map((month) => (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{
+                    selected: projectMonthFilter === month.value,
+                  }}
+                  key={month.value || "all-project-months"}
+                  onPress={() => setProjectMonthFilter(month.value)}
+                  style={[
+                    styles.sessionChip,
+                    projectMonthFilter === month.value &&
+                      styles.sessionChipSelected,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.sessionChipText,
+                      projectMonthFilter === month.value &&
+                        styles.sessionChipTextSelected,
+                    ]}
+                  >
+                    {month.label}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+            <TextInput
+              accessibilityLabel="Search assigned projects"
+              onChangeText={setProjectSearch}
+              placeholder="Search title, course, batch, or due date..."
+              placeholderTextColor={palette.muted}
+              style={styles.filterInput}
+              value={projectSearch}
+            />
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                setProjectSearch("");
+                setProjectCourseFilter("");
+                setProjectBatchFilter("");
+                setProjectMonthFilter("");
+              }}
+              style={styles.filterAction}
+            >
+              <Text style={styles.filterActionText}>Clear filters</Text>
+            </Pressable>
+            <Text style={styles.scopeCaption}>
+              {projects.length} matching assigned project
+              {projects.length === 1 ? "" : "s"}
+            </Text>
+            {projects.length ? (
+              <>
+                {projects.map((project) => (
+                  <SelectableDataCard
+                    detail={`${project.courseName} · ${project.batchName}`}
+                    key={project.id}
+                    meta={`Due ${formatDate(project.dueDate)}`}
+                    onPress={() => setSelectedProjectId(project.id)}
+                    selected={selectedProject?.id === project.id}
+                    styles={styles}
+                    title={project.title}
+                  />
+                ))}
+                {selectedProject ? (
+                  <View
+                    accessibilityLabel="Selected project details"
+                    style={styles.dataCard}
+                  >
+                    <Text style={styles.fieldLabel}>Read-only details</Text>
+                    <Text style={styles.tag}>Project</Text>
+                    <Text style={styles.dataTitle}>{selectedProject.title}</Text>
+                    <Text style={styles.dataDetail}>
+                      Course: {selectedProject.courseName}
+                    </Text>
+                    <Text style={styles.dataDetail}>
+                      Assigned batch: {selectedProject.batchName}
+                    </Text>
+                    <Text style={styles.dataDetail}>
+                      Due date: {formatDate(selectedProject.dueDate)}
+                    </Text>
+                    <ActionButton
+                      label="Open evaluation"
+                      onPress={() => undefined}
+                      styles={styles}
+                      tone="secondary"
+                      disabled
+                    />
+                  </View>
+                ) : null}
+              </>
+            ) : (
+              <EmptyState
+                title={
+                  allProjects.length
+                    ? "No projects match these filters"
+                    : "No assigned projects"
+                }
+                detail="Project metadata is available only for assigned batches."
+                styles={styles}
+              />
+            )}
+            <Text style={styles.caption}>
+              Submission content, evidence, grading, rubrics, uploads, edits,
+              and moderation remain unavailable pending approval.
+            </Text>
+          </Panel>
+        );
+      }
+      case "tests-exams": {
+        const allExams = filterTeacherExams(workspace);
+        const examCourses = [
+          ...new Map(
+            allExams.map((exam) => [
+              exam.courseId,
+              { id: exam.courseId, name: exam.courseName },
+            ]),
+          ).values(),
+        ];
+        const examBatches = workspace.batches.filter(
+          (batch) =>
+            !examCourseFilter || batch.courseId === examCourseFilter,
+        );
+        const examMonths = [
+          ...new Set(
+            allExams
+              .map((exam) => exam.examDate.slice(0, 7))
+              .filter(Boolean),
+          ),
+        ].sort((left, right) => right.localeCompare(left));
+        const selectedExam =
+          exams.find((exam) => exam.id === selectedExamId) ?? exams[0];
+        return (
+          <Panel
+            title="Tests & Exams"
+            subtitle={`${exams.length} of ${allExams.length} scheduled exams for assigned batches`}
+            styles={styles}
+          >
+            <Text style={styles.fieldLabel}>Filter by assigned course</Text>
+            <ScrollView
+              horizontal
+              contentContainerStyle={styles.chipRow}
+              showsHorizontalScrollIndicator={false}
+            >
+              {[
+                { id: "", name: "All assigned courses" },
+                ...examCourses,
+              ].map((course) => (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{
+                    selected: examCourseFilter === course.id,
+                  }}
+                  key={course.id || "all-exam-courses"}
+                  onPress={() => {
+                    setExamCourseFilter(course.id);
+                    setExamBatchFilter("");
+                  }}
+                  style={[
+                    styles.sessionChip,
+                    examCourseFilter === course.id &&
+                      styles.sessionChipSelected,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.sessionChipText,
+                      examCourseFilter === course.id &&
+                        styles.sessionChipTextSelected,
+                    ]}
+                  >
+                    {course.name}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+            <Text style={styles.fieldLabel}>Filter by assigned batch</Text>
+            <ScrollView
+              horizontal
+              contentContainerStyle={styles.chipRow}
+              showsHorizontalScrollIndicator={false}
+            >
+              {[
+                { id: "", name: "All assigned batches" },
+                ...examBatches,
+              ].map((batch) => (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{
+                    selected: examBatchFilter === batch.id,
+                  }}
+                  key={batch.id || "all-exam-batches"}
+                  onPress={() => setExamBatchFilter(batch.id)}
+                  style={[
+                    styles.sessionChip,
+                    examBatchFilter === batch.id &&
+                      styles.sessionChipSelected,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.sessionChipText,
+                      examBatchFilter === batch.id &&
+                        styles.sessionChipTextSelected,
+                    ]}
+                  >
+                    {batch.name}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+            <Text style={styles.fieldLabel}>Filter by exam month</Text>
+            <ScrollView
+              horizontal
+              contentContainerStyle={styles.chipRow}
+              showsHorizontalScrollIndicator={false}
+            >
+              {[
+                { value: "", label: "All exam months" },
+                ...examMonths.map((month) => ({
+                  value: month,
+                  label: formatAttendanceMonth(month),
+                })),
+              ].map((month) => (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{
+                    selected: examMonthFilter === month.value,
+                  }}
+                  key={month.value || "all-exam-months"}
+                  onPress={() => setExamMonthFilter(month.value)}
+                  style={[
+                    styles.sessionChip,
+                    examMonthFilter === month.value &&
+                      styles.sessionChipSelected,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.sessionChipText,
+                      examMonthFilter === month.value &&
+                        styles.sessionChipTextSelected,
+                    ]}
+                  >
+                    {month.label}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+            <TextInput
+              accessibilityLabel="Search assigned tests and exams"
+              onChangeText={setExamSearch}
+              placeholder="Search ID, exam, course, batch, or date..."
+              placeholderTextColor={palette.muted}
+              style={styles.filterInput}
+              value={examSearch}
+            />
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                setExamSearch("");
+                setExamCourseFilter("");
+                setExamBatchFilter("");
+                setExamMonthFilter("");
+              }}
+              style={styles.filterAction}
+            >
+              <Text style={styles.filterActionText}>Clear filters</Text>
+            </Pressable>
+            {exams.length ? (
+              <>
+                {exams.map((exam) => (
+                  <SelectableDataCard
+                    detail={`${exam.courseName} · ${exam.batchName}`}
+                    key={exam.id}
+                    meta={`${formatDate(exam.examDate)} · ${formatTime(exam.startTime)} · ${exam.durationMinutes} min`}
+                    onPress={() => setSelectedExamId(exam.id)}
+                    selected={selectedExam?.id === exam.id}
+                    styles={styles}
+                    title={exam.name}
+                  />
+                ))}
+                {selectedExam ? (
+                  <View
+                    accessibilityLabel="Selected exam details"
+                    style={styles.dataCard}
+                  >
+                    <Text style={styles.fieldLabel}>Read-only details</Text>
+                    <Text style={styles.tag}>Scheduled exam metadata</Text>
+                    <Text style={styles.dataTitle}>{selectedExam.name}</Text>
+                    <Text style={styles.dataDetail}>
+                      Exam ID: {selectedExam.id}
+                    </Text>
+                    <Text style={styles.dataDetail}>
+                      Course: {selectedExam.courseName}
+                    </Text>
+                    <Text style={styles.dataDetail}>
+                      Assigned batch: {selectedExam.batchName}
+                    </Text>
+                    <Text style={styles.dataDetail}>
+                      Exam date: {formatDate(selectedExam.examDate)}
+                    </Text>
+                    <Text style={styles.dataDetail}>
+                      Start time: {formatTime(selectedExam.startTime)}
+                    </Text>
+                    <Text style={styles.dataDetail}>
+                      Duration: {selectedExam.durationMinutes} minutes
+                    </Text>
+                    <Text style={styles.dataDetail}>
+                      Total marks: {selectedExam.totalMarks}
+                    </Text>
+                  </View>
+                ) : null}
+              </>
+            ) : (
+              <EmptyState
+                title={
+                  allExams.length
+                    ? "No exams match these filters"
+                    : "No scheduled exams for assigned batches"
+                }
+                detail="Only existing scheduled exams linked to your assigned batches are shown."
+                styles={styles}
+              />
+            )}
+            <Text style={styles.caption}>
+              Creating, editing, and publishing exams, attempts, mark entry, and
+              results remain unavailable pending approval.
+            </Text>
+          </Panel>
+        );
+      }
       case "notifications":
         return (
           <Panel
@@ -3817,7 +4188,10 @@ export default function TeacherPortal({
             </Panel>
           </>
         );
+      case "results-performance":
       case "fees-receipts":
+      case "doubt-management":
+      case "announcements":
         return null;
       default:
         return (
@@ -3933,10 +4307,9 @@ export default function TeacherPortal({
         {themeState.error ? (
           <Text style={styles.errorText}>{themeState.error}</Text>
         ) : null}
-        <Animated.ScrollView
+        <ScrollView
           contentContainerStyle={styles.pageContent}
           keyboardShouldPersistTaps="handled"
-          style={{ opacity: pageOpacity }}
         >
           <View style={styles.pageHeading}>
             <Text style={styles.eyebrow}>TEACHER WORKSPACE · {todayLabel}</Text>
@@ -3971,7 +4344,7 @@ export default function TeacherPortal({
           <Text style={styles.footer}>
             Skillora Institute ERP · Local Teacher demo records
           </Text>
-        </Animated.ScrollView>
+        </ScrollView>
 
         <Modal
           animationType="slide"
@@ -4630,45 +5003,6 @@ function createStyles(palette: TeacherPalette) {
       fontSize: 11,
       fontWeight: "600",
     },
-    selfAttendanceContent: { gap: 8 },
-    selfAttendanceSaved: {
-      padding: 12,
-      borderRadius: 10,
-      backgroundColor: palette.surfaceSecondary,
-      gap: 6,
-    },
-    selfAttendanceStatus: {
-      color: palette.textStrong,
-      fontSize: 16,
-      fontWeight: "700",
-    },
-    selfAttendanceActions: {
-      flexDirection: "row",
-      gap: 10,
-      marginTop: 4,
-    },
-    selfAttendanceButton: {
-      flex: 1,
-      minHeight: 48,
-      alignItems: "center",
-      justifyContent: "center",
-      borderWidth: 1,
-      borderRadius: 10,
-    },
-    selfAttendancePresentButton: {
-      borderColor: palette.success,
-      backgroundColor: palette.successSoft,
-    },
-    selfAttendanceAbsentButton: {
-      borderColor: palette.danger,
-      backgroundColor: palette.dangerSoft,
-    },
-    selfAttendanceButtonPressed: { opacity: 0.76 },
-    selfAttendanceButtonDisabled: { opacity: 0.56 },
-    selfAttendanceButtonText: { fontSize: 14, fontWeight: "700" },
-    selfAttendancePresentText: { color: palette.success },
-    selfAttendanceAbsentText: { color: palette.danger },
-    selfAttendanceError: { color: palette.danger, fontSize: 12, lineHeight: 17 },
     insightCard: {
       flexDirection: "row",
       alignItems: "flex-start",

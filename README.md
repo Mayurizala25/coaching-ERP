@@ -30,24 +30,25 @@ pnpm typecheck
 pnpm build:web
 ```
 
-The Expo app has native Admin, Teacher, and Student demo portals. It reuses
+The Expo app includes the Admin and Teacher local demo portals. It reuses
 shared domain rules and stores demo data locally on the device using Expo
 SQLite; the Teacher timetable is read-only and shows existing assigned-batch
-sessions. Website browser `localStorage` and Expo device SQLite do not sync.
-Website authentication can use Supabase Auth or development-only local demo
-accounts. Expo Go uses the same development-only local demo email/password
-pairs and routes each account to its matching role. It does not authenticate
-Supabase accounts. Expo stores only the local role and email session in
-SecureStore, never the password.
+sessions. Authentication is shared through the configured Supabase project;
+ERP demo data remains local in browser localStorage and device SQLite and does
+not synchronize. Website and Expo use Supabase Auth with role routing from the
+authenticated user's active `profiles` and `user_roles` rows. The role is
+verified from those rows under RLS, not user-editable metadata. Expo persists
+its Supabase session in SecureStore.
 
 Copy [apps/web/.env.example](apps/web/.env.example) to
-`apps/web/.env.local` when configuring the website. For Expo Go, copy the
-three development demo email/password values from `apps/web/.env.local` into
-`apps/mobile/.env`, renaming each `NEXT_PUBLIC_DEMO_` prefix to
-`EXPO_PUBLIC_DEMO_`. Expo embeds these development credentials in its bundle,
-so use demo-only passwords, never real account credentials. Expo does not need
-Supabase URL or key settings for sign-in. Never put a `service_role` key in
-source or environment examples.
+`apps/web/.env.local` and [apps/mobile/.env.example](apps/mobile/.env.example)
+to `apps/mobile/.env`. Set the project publishable/anon key. The three
+provisioned demo account emails are shared by Website and Expo in
+`packages/shared/src/demo-account-emails.ts`. Never put passwords or a `service_role` key in source or
+environment examples. Demo account passwords are managed in Supabase Auth;
+the login cards only prefill account emails. The accounts and their active
+role rows must already be provisioned by a trusted administrator; the apps
+do not create accounts or connect ERP records to Supabase.
 
 The login-only database setup is defined in
 [20261206190331_login_only_supabase_auth.sql](supabase/migrations/20261206190331_login_only_supabase_auth.sql).
@@ -68,9 +69,10 @@ preview, not production ERP data integration.
 ## Local demo data and notifications
 
 Business records remain device-local: the Website uses browser `localStorage`
-and Expo uses on-device SQLite. These stores are separate and do not sync. Expo
-local demo sign-in works without a network connection; it does not provision
-accounts or authenticate real Supabase users.
+and Expo uses on-device SQLite. These stores are separate and do not sync.
+Ordinary record workflows use the local stores, but sign-in still requires an
+authorized account in the configured Supabase Auth project; offline login or
+local account provisioning is not implemented.
 
 Admin notification tools create and preview DEMO-only local drafts. Fee
 reminder candidates are limited to existing `unpaid` fee records; no due-date

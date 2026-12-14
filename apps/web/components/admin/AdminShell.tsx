@@ -10,7 +10,6 @@ import {
   getPortalPath,
   signOutPortalUser,
 } from "../../lib/portal-auth";
-import { getAdminThemeStyle } from "../../lib/portal-theme";
 import styles from "./admin.module.css";
 
 const THEME_STORAGE_KEY = "coaching-erp-admin-theme";
@@ -107,7 +106,6 @@ export default function AdminShell({ children }: { children: ReactNode }) {
     <div
       className={`${styles.shell}${isCollapsed ? ` ${styles.collapsed}` : ""}`}
       data-theme={theme}
-      style={getAdminThemeStyle(theme)}
     >
       <AdminSidebar
         isCollapsed={isCollapsed}

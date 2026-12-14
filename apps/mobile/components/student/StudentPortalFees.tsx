@@ -16,7 +16,6 @@ import {
 import StudentPortalNavigation, {
   type StudentPortalPage,
 } from "./StudentPortalNavigation";
-import { studentColors } from "./student-colors";
 
 function getErrorMessage(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback;
@@ -227,7 +226,7 @@ export default function StudentPortalFees({
         </View>
       ) : error ? null : (
         <View accessibilityRole="progressbar" style={styles.statusCard}>
-          <ActivityIndicator color={studentColors.primary} />
+          <ActivityIndicator color="#5b5bd6" />
           <Text style={styles.description}>Loading your fee records…</Text>
         </View>
       )}
@@ -244,9 +243,9 @@ const styles = StyleSheet.create({
   content: {
     flexGrow: 1,
     gap: 13,
-    padding: studentColors.spacing.lg,
+    padding: 16,
     paddingBottom: 30,
-    backgroundColor: studentColors.background,
+    backgroundColor: "#f5f7fb",
   },
   topbar: {
     minHeight: 40,
@@ -259,46 +258,46 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: 10,
     borderWidth: 1,
-    borderColor: studentColors.border,
+    borderColor: "#e6eaf0",
     borderRadius: 9,
-    backgroundColor: studentColors.white,
+    backgroundColor: "#fff",
   },
-  topbarButtonText: { color: studentColors.textSecondary, fontSize: 10, fontWeight: "600" },
+  topbarButtonText: { color: "#344054", fontSize: 10, fontWeight: "600" },
   heading: { gap: 5, paddingVertical: 5 },
   eyebrow: {
-    color: studentColors.primary,
+    color: "#5b5bd6",
     fontSize: 9,
     fontWeight: "700",
     letterSpacing: 0.8,
   },
-  title: { color: studentColors.text, fontSize: studentColors.pageTitle, fontWeight: "700" },
-  description: { color: studentColors.muted, fontSize: 11, lineHeight: 17 },
+  title: { color: "#172033", fontSize: 25, fontWeight: "700" },
+  description: { color: "#748096", fontSize: 11, lineHeight: 17 },
   panel: {
     gap: 10,
     padding: 14,
     borderWidth: 1,
-    borderColor: studentColors.border,
+    borderColor: "#e6eaf0",
     borderRadius: 13,
-    backgroundColor: studentColors.white,
+    backgroundColor: "#fff",
   },
-  panelTitle: { color: studentColors.text, fontSize: 13, fontWeight: "700" },
-  panelSubtitle: { color: studentColors.muted, fontSize: 8, lineHeight: 13 },
+  panelTitle: { color: "#172033", fontSize: 13, fontWeight: "700" },
+  panelSubtitle: { color: "#748096", fontSize: 8, lineHeight: 13 },
   feeCard: {
     gap: 9,
     padding: 11,
     borderWidth: 1,
-    borderColor: studentColors.border,
+    borderColor: "#e6eaf0",
     borderRadius: 10,
     backgroundColor: "#fbfcfe",
   },
-  feeHeader: { flexDirection: "row", justifyContent: "space-between", gap: studentColors.spacing.sm },
-  feeCopy: { flex: 1, minWidth: 0, gap: studentColors.spacing.xs },
-  feeDescription: { color: studentColors.text, fontSize: 10, fontWeight: "700" },
-  feeDate: { color: studentColors.muted, fontSize: 8 },
-  amount: { color: studentColors.text, fontSize: 16, fontWeight: "700" },
+  feeHeader: { flexDirection: "row", justifyContent: "space-between", gap: 8 },
+  feeCopy: { flex: 1, minWidth: 0, gap: 4 },
+  feeDescription: { color: "#172033", fontSize: 10, fontWeight: "700" },
+  feeDate: { color: "#748096", fontSize: 8 },
+  amount: { color: "#172033", fontSize: 16, fontWeight: "700" },
   statusBadge: {
     alignSelf: "flex-start",
-    paddingHorizontal: studentColors.spacing.sm,
+    paddingHorizontal: 8,
     paddingVertical: 5,
     borderRadius: 12,
   },
@@ -311,12 +310,12 @@ const styles = StyleSheet.create({
     gap: 5,
     padding: 9,
     borderWidth: 1,
-    borderColor: studentColors.border,
+    borderColor: "#e6eaf0",
     borderRadius: 8,
-    backgroundColor: studentColors.white,
+    backgroundColor: "#fff",
   },
-  receiptTitle: { color: studentColors.textSecondary, fontSize: 9, fontWeight: "700" },
-  receiptDetail: { color: studentColors.muted, fontSize: 8, lineHeight: 13 },
+  receiptTitle: { color: "#344054", fontSize: 9, fontWeight: "700" },
+  receiptDetail: { color: "#748096", fontSize: 8, lineHeight: 13 },
   printButton: {
     alignSelf: "flex-start",
     minHeight: 34,
@@ -327,23 +326,23 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: "#f7f6ff",
   },
-  printButtonText: { color: studentColors.primaryStrong, fontSize: 9, fontWeight: "700" },
-  receiptPending: { color: studentColors.muted, fontSize: 8, lineHeight: 13 },
+  printButtonText: { color: "#4b49bf", fontSize: 9, fontWeight: "700" },
+  receiptPending: { color: "#748096", fontSize: 8, lineHeight: 13 },
   emptyState: {
     minHeight: 108,
     alignItems: "center",
     justifyContent: "center",
     gap: 9,
-    padding: studentColors.spacing.lg,
+    padding: 16,
     borderWidth: 1,
     borderStyle: "dashed",
-    borderColor: studentColors.borderSubtle,
+    borderColor: "#dce1eb",
     borderRadius: 10,
     backgroundColor: "#fbfcfe",
   },
   emptyMark: { color: "#7774db", fontSize: 16, fontWeight: "700" },
   emptyText: {
-    color: studentColors.muted,
+    color: "#748096",
     fontSize: 9,
     lineHeight: 14,
     textAlign: "center",
@@ -355,9 +354,9 @@ const styles = StyleSheet.create({
     gap: 10,
     padding: 20,
     borderWidth: 1,
-    borderColor: studentColors.border,
+    borderColor: "#e6eaf0",
     borderRadius: 13,
-    backgroundColor: studentColors.white,
+    backgroundColor: "#fff",
   },
   errorCard: {
     padding: 11,
@@ -367,5 +366,5 @@ const styles = StyleSheet.create({
     backgroundColor: "#fff7f6",
   },
   errorText: { color: "#a83232", fontSize: 10, lineHeight: 15 },
-  footer: { paddingVertical: studentColors.spacing.sm, color: studentColors.muted, fontSize: 8, lineHeight: 13 },
+  footer: { paddingVertical: 8, color: "#748096", fontSize: 8, lineHeight: 13 },
 });

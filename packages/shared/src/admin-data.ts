@@ -288,7 +288,7 @@ export class AdminDataError extends Error {
 }
 
 export const ADMIN_DATA_STORAGE_KEY = "coaching-erp-admin-data";
-export const ADMIN_DATA_SCHEMA_VERSION = 11;
+export const ADMIN_DATA_SCHEMA_VERSION = 10;
 export const EXAM_RESULTS_STORAGE_KEY = `${ADMIN_DATA_STORAGE_KEY}:results:v1`;
 const EXAM_RESULTS_STORAGE_VERSION = 1;
 export const PROFILE_PHOTO_SIZE_LIMIT = 1024 * 1024;
@@ -3249,56 +3249,26 @@ export function ensureDemoStudentData(
 
   const demoBatches = service.batches
     .list()
-    .filter(
-      ({ code }) =>
-        code === DEMO_STUDENT_BATCH_CODE ||
-        code.startsWith(`${DEMO_STUDENT_BATCH_CODE}-`),
-    );
-  if (
-    demoBatches.filter(({ code }) => code === DEMO_STUDENT_BATCH_CODE).length > 1
-  ) {
+    .filter(({ code }) => code === DEMO_STUDENT_BATCH_CODE);
+  if (demoBatches.length > 1) {
     throw new AdminDataError("duplicate", "The Student demo Batch code is duplicated.");
   }
-  const preferredBatch = demoBatches.find(
-    ({ code }) => code === DEMO_STUDENT_BATCH_CODE,
-  );
-  if (preferredBatch && preferredBatch.courseId !== course.id) {
+  let batch = demoBatches[0];
+  if (batch && batch.courseId !== course.id) {
     throw new AdminDataError(
       "relationship-conflict",
       "The Student demo Batch is assigned to a different course.",
     );
   }
-  const teacherBatchIds = new Set(
-    service.teacherBatchAssignments.list().map(({ batchId }) => batchId),
-  );
-  const existingDemoStudent = service.students.list().find(
-    ({ admissionNumber }) => admissionNumber === DEMO_STUDENT_ADMISSION_NUMBER,
-  );
-  const enrolledDemoBatchIds = new Set(
-    service.enrollments
+  if (
+    batch &&
+    service.teacherBatchAssignments
       .list()
-      .filter(({ studentId }) => studentId === existingDemoStudent?.id)
-      .map(({ batchId }) => batchId),
-  );
-  let batch =
-    demoBatches.find(
-      (candidate) =>
-        candidate.courseId === course.id &&
-        enrolledDemoBatchIds.has(candidate.id) &&
-        !teacherBatchIds.has(candidate.id),
-    ) ??
-    (preferredBatch && !teacherBatchIds.has(preferredBatch.id)
-      ? preferredBatch
-      : undefined) ??
-    demoBatches.find(
-      (candidate) =>
-        candidate.courseId === course.id &&
-        !teacherBatchIds.has(candidate.id),
-    );
-  if (!batch && demoBatches.some(({ courseId }) => courseId !== course.id)) {
+      .some((assignment) => assignment.batchId === batch.id)
+  ) {
     throw new AdminDataError(
       "relationship-conflict",
-      "A Student demo Batch is assigned to a different course.",
+      "The Student demo Batch must not be assigned to a Teacher.",
     );
   }
 
@@ -3343,16 +3313,17 @@ export function ensureDemoStudentData(
     );
   }
 
-  const demoBatchId = batch?.id;
-  const hasDemoBatchEnrollment = Boolean(
-    demoBatchId &&
-      service.enrollments
+  const hasDemoBatchEnrollment = batch
+    ? service.enrollments
         .list()
         .some(
           (enrollment) =>
             enrollment.studentId === student.id &&
-            enrollment.batchId === demoBatchId,
-        ),
+            enrollment.batchId === batch.id,
+        )
+    : false;
+  const teacherBatchIds = new Set(
+    service.teacherBatchAssignments.list().map(({ batchId }) => batchId),
   );
   const legacyTeacherEnrollments =
     !hasDemoBatchEnrollment && student
@@ -3364,9 +3335,8 @@ export function ensureDemoStudentData(
               teacherBatchIds.has(enrollment.batchId),
           )
       : [];
-  const preserveLegacyTeacherEnrollments =
-    legacyTeacherEnrollments.length > 0 &&
-    (
+  if (legacyTeacherEnrollments.length > 0) {
+    const hasStudentRecords =
       service.inquiries.list().some(({ studentId }) => studentId === student.id) ||
       service.attendanceRecords
         .list()
@@ -3374,32 +3344,26 @@ export function ensureDemoStudentData(
       service.fees.listForStudent(student.id).length > 0 ||
       service.examResults
         .listReferences()
-        .some(({ studentId }) => studentId === student.id)
-    );
+        .some(({ studentId }) => studentId === student.id);
+    if (hasStudentRecords) {
+      throw new AdminDataError(
+        "relationship-conflict",
+        "The demo Student has related records and cannot be moved to its own Batch.",
+      );
+    }
+  }
 
   if (!batch) {
-    const existingBatchCodes = new Set(
-      service.batches.list().map(({ code }) => code),
-    );
-    const baseCode = `${DEMO_STUDENT_BATCH_CODE}-STUDENT-ONLY`;
-    let isolatedBatchCode = baseCode;
-    let suffix = 2;
-    while (existingBatchCodes.has(isolatedBatchCode)) {
-      isolatedBatchCode = `${baseCode}-${suffix}`;
-      suffix += 1;
-    }
     batch = service.batches.create({
       name: "Student demo batch",
       courseId: course.id,
-      code: isolatedBatchCode,
+      code: DEMO_STUDENT_BATCH_CODE,
       description: "Development-only Student demo Batch; not assigned to a Teacher.",
     });
   }
 
   for (const enrollment of legacyTeacherEnrollments) {
-    if (!preserveLegacyTeacherEnrollments) {
-      service.enrollments.delete(enrollment.id);
-    }
+    service.enrollments.delete(enrollment.id);
   }
 
   const enrollmentExists = service.enrollments

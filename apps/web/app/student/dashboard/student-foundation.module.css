@@ -11,7 +11,8 @@
   min-height: 100vh;
   color: var(--text);
   background: var(--background);
-  font-family: var(--portal-font-family);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", sans-serif;
 }
 
 .shell *,
@@ -87,7 +88,8 @@
 .identityAvatar svg,
 .navigationMark svg,
 .metricIcon svg,
-.emptyMark svg {
+.emptyMark svg,
+.quickLink > span:first-child svg {
   display: block;
 }
 
@@ -567,6 +569,11 @@
   background: #e8f7ed;
 }
 
+.amber {
+  color: #b36a12;
+  background: #fff5df;
+}
+
 .metricCard > div {
   display: grid;
   min-width: 0;
@@ -778,6 +785,11 @@
   text-transform: uppercase;
 }
 
+.examDateBadge {
+  color: #a3610b;
+  background: #fff3da;
+}
+
 .activityCopy {
   flex: 1;
 }
@@ -822,6 +834,57 @@
 
 .widePanel {
   grid-column: 1 / -1;
+}
+
+.quickLinksPanel {
+  grid-column: 1 / -1;
+}
+
+.quickLinks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.quickLink {
+  display: flex;
+  min-width: 0;
+  min-height: 44px;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  color: var(--text-secondary);
+  background: #fff;
+  font-size: 10px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color 140ms ease, color 140ms ease, background 140ms ease;
+}
+
+.quickLink:hover,
+.quickLink:focus-visible {
+  border-color: #c9c8fb;
+  color: var(--primary);
+  background: #fafaff;
+}
+
+.quickLink > span:first-child {
+  display: grid;
+  width: 23px;
+  height: 23px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 7px;
+  color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.quickArrow {
+  margin-left: auto;
+  color: #8c8bbd;
+  font-size: 14px;
 }
 
 .footer {
@@ -1023,7 +1086,7 @@
 
 .profilePanelHeader h2 {
   margin: 0;
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 700;
 }
 
@@ -1052,82 +1115,24 @@
   display: block;
   margin-bottom: 5px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 9px;
   font-weight: 650;
 }
 
 .profileFieldValue {
   display: block;
   overflow-wrap: anywhere;
-  min-height: 20px;
+  min-height: 17px;
   color: var(--text);
-  font-size: 13px;
+  font-size: 11px;
   font-weight: 600;
   line-height: 1.55;
-}
-
-.profileContactLink {
-  display: inline-block;
-  overflow-wrap: anywhere;
-  color: #4b49bf;
-  font-size: 13px;
-  font-weight: 650;
-  line-height: 1.55;
-  text-decoration: underline;
-  text-decoration-color: #c9c8ff;
-  text-underline-offset: 3px;
-}
-
-.profileContactLink:focus-visible {
-  border-radius: 3px;
-  outline: 2px solid #6a68ed;
-  outline-offset: 3px;
 }
 
 .profileFieldValue[data-empty="true"] {
   color: #9aa4b4;
   font-style: italic;
   font-weight: 450;
-}
-
-.profileGuardianList {
-  display: grid;
-  gap: 12px;
-}
-
-.profileGuardian {
-  display: grid;
-  gap: 14px;
-  padding: 15px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface-subtle);
-}
-
-.profileGuardianHeading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 7px 10px;
-}
-
-.profileGuardianHeading strong {
-  color: var(--text);
-  font-size: 12px;
-}
-
-.profileGuardianHeading span {
-  color: var(--muted);
-  font-size: 10px;
-}
-
-.profileGuardianHeading small {
-  padding: 3px 7px;
-  border-radius: 99px;
-  color: #4b49bf;
-  background: #eeedff;
-  font-size: 9px;
-  font-weight: 700;
 }
 
 .profileEnrollmentList {
@@ -2657,12 +2662,17 @@
     gap: 12px;
   }
 
-  .widePanel {
+  .widePanel,
+  .quickLinksPanel {
     grid-column: auto;
   }
 
   .panel {
     padding: 16px;
+  }
+
+  .quickLinks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .activityTime {
@@ -2671,27 +2681,9 @@
   }
 }
 
-.legacyAssignmentDetails {
-  margin-top: 18px;
-  border: 1px solid var(--student-border, #e4e9f2);
-  border-radius: 12px;
-  background: var(--student-surface, #fff);
-}
-
-.legacyAssignmentDetails > summary {
-  padding: 13px 16px;
-  color: var(--student-muted, #64748b);
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.legacyAssignmentDetails[open] > summary {
-  border-bottom: 1px solid var(--student-border, #e4e9f2);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .navigationLink,
+  .quickLink,
   .sidebar {
     transition: none;
   }
@@ -3184,589 +3176,5 @@
 
   .studentFilterReset {
     width: 100%;
-  }
-}
-
-/* Dashboard-specific legibility and hierarchy pass. */
-.navigation {
-  flex: 1 1 auto;
-  scrollbar-color: #3b475a transparent;
-  scrollbar-width: thin;
-}
-
-.sidebarFooter {
-  flex: 0 0 auto;
-}
-
-.dashboardContent {
-  padding-top: clamp(28px, 3vw, 42px);
-}
-
-.dashboardContent .pageHeading {
-  align-items: center;
-  gap: 24px;
-  margin-bottom: 24px;
-}
-
-.dashboardContent .breadcrumb {
-  margin-bottom: 16px;
-  font-size: 12px;
-}
-
-.dashboardContent .eyebrow,
-.dashboardContent .sectionEyebrow {
-  font-size: 11px;
-}
-
-.dashboardContent .pageHeading h1 {
-  font-size: clamp(32px, 3.2vw, 42px);
-  letter-spacing: -0.045em;
-}
-
-.dashboardContent .pageDescription {
-  margin-top: 10px;
-  font-size: 15px;
-  line-height: 1.6;
-}
-
-.dashboardContent .todayLabel {
-  padding: 10px 14px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.dashboardContent .profileSummary {
-  gap: 20px;
-  margin-bottom: 20px;
-  padding: 22px 24px;
-  border-radius: 16px;
-  box-shadow: 0 8px 24px rgb(26 39 71 / 5%);
-}
-
-.dashboardContent .profileSummaryAvatar {
-  width: 60px;
-  height: 60px;
-  font-size: 18px;
-}
-
-.dashboardContent .profileSummaryCopy .sectionEyebrow {
-  margin-bottom: 7px;
-}
-
-.dashboardContent .profileSummaryCopy h2 {
-  font-size: 18px;
-}
-
-.dashboardContent .profileSummaryCopy p:last-child {
-  margin-top: 7px;
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.dashboardContent .profileSummaryMeta {
-  min-width: 165px;
-  gap: 7px;
-  padding-left: 22px;
-}
-
-.dashboardContent .profileSummaryMeta span {
-  font-size: 12px;
-}
-
-.dashboardContent .profileSummaryMeta strong {
-  font-size: 14px;
-  overflow-wrap: anywhere;
-}
-
-.dashboardContent .metrics {
-  gap: 16px;
-  margin-bottom: 20px;
-}
-
-.dashboardContent .metricCard {
-  min-height: 132px;
-  gap: 14px;
-  padding: 20px;
-  border-radius: 15px;
-  box-shadow: 0 7px 20px rgb(26 39 71 / 5%);
-}
-
-.dashboardContent .metricIcon {
-  width: 46px;
-  height: 46px;
-  border-radius: 13px;
-}
-
-.dashboardContent .metricCard > div {
-  gap: 6px;
-}
-
-.dashboardContent .metricCard p {
-  font-size: 13px;
-  line-height: 1.35;
-}
-
-.dashboardContent .metricCard strong {
-  font-size: 29px;
-}
-
-.dashboardContent .metricCard small {
-  overflow: visible;
-  font-size: 12px;
-  line-height: 1.4;
-  text-overflow: clip;
-  white-space: normal;
-}
-
-.dashboardContent .dashboardGrid {
-  gap: 18px;
-}
-
-.dashboardContent .panel {
-  padding: 23px;
-  border-radius: 16px;
-  box-shadow: 0 7px 20px rgb(26 39 71 / 5%);
-}
-
-.dashboardContent .panelHeader {
-  margin-bottom: 18px;
-}
-
-.dashboardContent .panelHeader h2 {
-  font-size: 18px;
-  letter-spacing: -0.025em;
-}
-
-.dashboardContent .panelHeader p {
-  margin-top: 6px;
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.dashboardContent .courseCard,
-.dashboardContent .activityItem {
-  gap: 13px;
-  padding: 15px;
-  border-radius: 12px;
-}
-
-.dashboardContent .courseMark {
-  width: 42px;
-  height: 42px;
-}
-
-.dashboardContent .courseCopy,
-.dashboardContent .activityCopy {
-  gap: 5px;
-}
-
-.dashboardContent .courseCopy > strong,
-.dashboardContent .activityCopy > strong {
-  font-size: 14px;
-  line-height: 1.4;
-}
-
-.dashboardContent .courseCopy > span,
-.dashboardContent .activityCopy > small {
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-.dashboardContent .batchTag {
-  padding: 5px 9px;
-  border-radius: 999px;
-  font-size: 10px;
-}
-
-.dashboardContent .attendanceHeadline strong {
-  font-size: 34px;
-}
-
-.dashboardContent .attendanceHeadline span,
-.dashboardContent .helperText {
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-.dashboardContent .emptyState {
-  min-height: 144px;
-  gap: 10px;
-  padding: 20px;
-  border-radius: 12px;
-}
-
-.dashboardContent .emptyMark {
-  width: 34px;
-  height: 34px;
-}
-
-.dashboardContent .emptyState p {
-  max-width: 42ch;
-  font-size: 13px;
-  line-height: 1.55;
-}
-
-.emptyAction {
-  display: inline-flex;
-  min-height: 40px;
-  align-items: center;
-  gap: 8px;
-  padding: 0 12px;
-  border: 1px solid #d9d8fb;
-  border-radius: 9px;
-  color: #4b49bf;
-  background: #fff;
-  font-size: 12px;
-  font-weight: 700;
-  text-decoration: none;
-  transition: border-color 140ms ease, background-color 140ms ease,
-    transform 140ms ease;
-}
-
-.emptyAction:hover,
-.emptyAction:focus-visible {
-  border-color: #aaa8ec;
-  background: #f7f7ff;
-  transform: translateY(-1px);
-}
-
-.dashboardContent .dateBadge {
-  width: 48px;
-  min-height: 50px;
-}
-
-.dashboardContent .dateBadge strong {
-  font-size: 16px;
-}
-
-.dashboardContent .dateBadge small {
-  font-size: 10px;
-}
-
-.dashboardContent .activityTime {
-  font-size: 12px;
-}
-
-.dashboardContent .footer {
-  padding-top: 24px;
-  font-size: 11px;
-  line-height: 1.6;
-}
-
-@media (max-width: 850px) {
-  .dashboardContent .profileSummaryMeta {
-    min-width: 140px;
-  }
-}
-
-@media (max-width: 600px) {
-  .dashboardContent {
-    padding-top: 20px;
-  }
-
-  .dashboardContent .pageHeading {
-    display: grid;
-    gap: 12px;
-    margin-bottom: 18px;
-  }
-
-  .dashboardContent .breadcrumb {
-    margin-bottom: 12px;
-  }
-
-  .dashboardContent .pageHeading h1 {
-    font-size: 25px;
-    line-height: 1.12;
-    overflow-wrap: anywhere;
-  }
-
-  .dashboardContent .pageDescription {
-    max-width: 40ch;
-    font-size: 14px;
-  }
-
-  .dashboardContent .todayLabel {
-    justify-self: start;
-    padding: 8px 12px;
-    font-size: 12px;
-  }
-
-  .dashboardContent .profileSummary {
-    display: grid;
-    grid-template-columns: 52px minmax(0, 1fr);
-    gap: 12px;
-    padding: 17px;
-  }
-
-  .dashboardContent .profileSummaryAvatar {
-    grid-row: span 2;
-    width: 50px;
-    height: 50px;
-  }
-
-  .dashboardContent .profileSummaryCopy h2 {
-    font-size: 16px;
-  }
-
-  .dashboardContent .profileSummaryCopy p:last-child {
-    font-size: 12px;
-  }
-
-  .dashboardContent .profileSummaryMeta {
-    min-width: 0;
-    gap: 4px;
-    padding: 10px 0 0;
-    border-top: 1px solid var(--border);
-    border-left: 0;
-  }
-
-  .dashboardContent .profileSummaryMeta span {
-    font-size: 11px;
-  }
-
-  .dashboardContent .profileSummaryMeta strong {
-    font-size: 13px;
-  }
-
-  .dashboardContent .metrics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-  }
-
-  .dashboardContent .metricCard {
-    min-height: 126px;
-    flex-direction: column;
-    gap: 10px;
-    padding: 14px;
-  }
-
-  .dashboardContent .metricIcon {
-    width: 38px;
-    height: 38px;
-  }
-
-  .dashboardContent .metricCard p {
-    font-size: 12px;
-  }
-
-  .dashboardContent .metricCard strong {
-    font-size: 25px;
-  }
-
-  .dashboardContent .metricCard small {
-    font-size: 11px;
-  }
-
-  .dashboardContent .panel {
-    padding: 17px;
-  }
-
-  .dashboardContent .panelHeader h2 {
-    font-size: 17px;
-  }
-
-  .dashboardContent .panelHeader p {
-    font-size: 12px;
-  }
-
-  .dashboardContent .activityItem {
-    align-items: flex-start;
-    flex-wrap: wrap;
-  }
-
-  .dashboardContent .activityTime {
-    width: calc(100% - 61px);
-    max-width: none;
-    margin-left: 61px;
-    text-align: left;
-  }
-
-}
-
-@media (max-width: 360px) {
-  .dashboardContent .metrics {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .dashboardContent .metricCard {
-    min-height: 0;
-    flex-direction: row;
-  }
-}
-
-/* Shared Student Portal polish */
-.shell {
-  --background: #f3f6fb;
-  --surface: #ffffff;
-  --surface-subtle: #f8f9fd;
-  --text: #172033;
-  --text-secondary: #344054;
-  --muted: #66758b;
-  --border: #e2e8f1;
-  --primary: #5756c8;
-  --primary-soft: #eeedff;
-  background: var(--background);
-}
-
-.workspace {
-  background: var(--background);
-}
-
-.topbar {
-  min-height: 72px;
-  border-bottom-color: #e5e9f2;
-  background: rgb(255 255 255 / 96%);
-  box-shadow: 0 2px 10px rgb(25 39 68 / 3%);
-}
-
-.content {
-  width: min(100%, 1440px);
-  padding: clamp(26px, 3vw, 40px) clamp(22px, 3vw, 40px) 44px;
-}
-
-.pageHeading,
-.profileHeading {
-  align-items: flex-start;
-  margin-bottom: 26px;
-}
-
-.breadcrumb {
-  margin-bottom: 12px;
-  font-size: 12px;
-}
-
-.eyebrow,
-.sectionEyebrow {
-  font-size: 11px;
-  letter-spacing: 0.1em;
-}
-
-.pageHeading h1,
-.profileHeading h1 {
-  font-size: clamp(30px, 3vw, 38px);
-  font-weight: 720;
-  letter-spacing: -0.035em;
-  line-height: 1.14;
-}
-
-.pageDescription {
-  max-width: 68ch;
-  color: #66758b;
-  font-size: 14px;
-  line-height: 1.65;
-}
-
-.panel,
-.courseSummary,
-.studentFilterPanel,
-.courseListPanel,
-.courseDetailPanel,
-.attendancePanel,
-.profileInfoPanel,
-.profileHeroCard,
-.timetableDay,
-.statusCard {
-  border-color: #e2e8f1;
-  border-radius: 16px;
-  box-shadow: 0 5px 18px rgb(25 39 68 / 4%);
-}
-
-.panelHeader h2,
-.coursePanelHeader h2,
-.attendancePanelHeader h2,
-.profilePanelHeader h2 {
-  letter-spacing: -0.02em;
-}
-
-.courseDashboardLink,
-.quickLink,
-.signOut,
-.studentFilterReset,
-.timetableTodayButton {
-  min-height: 42px;
-  border-radius: 10px;
-  font-size: 13px;
-}
-
-.studentFilterPanel,
-.profileInfoPanel,
-.profileHeroCard,
-.attendancePanel {
-  padding: 22px;
-}
-
-.profileSections {
-  gap: 18px;
-}
-
-.profileFieldGrid {
-  gap: 18px 22px;
-}
-
-.footer {
-  color: #748096;
-}
-
-@media (max-width: 850px) {
-  .topbar {
-    min-height: 66px;
-  }
-
-  .content {
-    padding-right: 24px;
-    padding-left: 24px;
-  }
-}
-
-@media (max-width: 600px) {
-  .topbar {
-    min-height: 62px;
-    padding-right: 14px;
-    padding-left: 14px;
-  }
-
-  .content {
-    padding: 16px 16px 36px;
-  }
-
-  .pageHeading,
-  .profileHeading {
-    margin-bottom: 20px;
-  }
-
-  .pageHeading h1,
-  .profileHeading h1 {
-    font-size: 25px;
-  }
-
-  .pageDescription {
-    font-size: 13px;
-  }
-
-  .panel,
-  .courseSummary,
-  .courseListPanel,
-  .courseDetailPanel,
-  .attendancePanel,
-  .profileInfoPanel,
-  .profileHeroCard {
-    padding: 17px;
-    border-radius: 14px;
-  }
-
-  .profileSections {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 14px;
-  }
-
-  .profileInfoPanelWide {
-    grid-column: auto;
-  }
-
-  .profileFieldGrid {
-    gap: 15px;
   }
 }

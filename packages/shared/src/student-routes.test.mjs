@@ -274,33 +274,6 @@ test("Student Fees include only own records and issue receipt references for pai
   assert.equal(fees[1].receiptReference, paid.id);
 });
 
-test("Student profile exposes guardian, education, and primary course details", () => {
-  const service = createAdminDataService(createMemoryStorage());
-  const { student, course } = ensureDemoStudentData(service);
-  service.students.update(student.id, {
-    medium: "English",
-    academicStream: "Science",
-    primaryCourseId: course.id,
-    guardians: [{
-      id: "guardian-profile-test",
-      name: "Demo Guardian",
-      relation: "Parent",
-      phone: "202-555-0199",
-      email: "guardian@example.test",
-      occupation: "Teacher",
-      isPrimaryContact: true,
-      canPickup: true,
-    }],
-  });
-
-  const profile = buildStudentProfileData(service, student.id);
-  assert.equal(profile.student.medium, "English");
-  assert.equal(profile.student.academicStream, "Science");
-  assert.equal(profile.primaryCourse?.id, course.id);
-  assert.equal(profile.student.guardians[0].name, "Demo Guardian");
-  assert.equal(profile.student.guardians[0].canPickup, true);
-});
-
 test("Student Live Classes include only the Student's enrolled Batches", () => {
   const storage = createMemoryStorage();
   const service = createAdminDataService(storage);

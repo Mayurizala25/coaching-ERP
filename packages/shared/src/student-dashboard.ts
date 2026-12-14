@@ -157,10 +157,6 @@ export interface StudentProfileData {
     | "displayName"
     | "email"
     | "phone"
-    | "guardianName"
-    | "guardianEmail"
-    | "guardianPhone"
-    | "guardians"
     | "dateOfBirth"
     | "gender"
     | "bloodGroup"
@@ -169,9 +165,6 @@ export interface StudentProfileData {
     | "admissionNumber"
     | "currentSchool"
     | "currentClass"
-    | "medium"
-    | "academicStream"
-    | "primaryCourseId"
     | "city"
     | "state"
     | "pincode"
@@ -180,7 +173,6 @@ export interface StudentProfileData {
     | "accountState"
     | "createdAt"
   >;
-  primaryCourse: Pick<CourseRecord, "id" | "name" | "code"> | null;
   enrollments: StudentProfileEnrollment[];
 }
 
@@ -227,10 +219,6 @@ export function buildStudentProfileData(
     displayName: record.displayName,
     email: record.email,
     phone: record.phone,
-    guardianName: record.guardianName,
-    guardianEmail: record.guardianEmail,
-    guardianPhone: record.guardianPhone,
-    guardians: record.guardians,
     dateOfBirth: record.dateOfBirth,
     gender: record.gender,
     bloodGroup: record.bloodGroup,
@@ -239,9 +227,6 @@ export function buildStudentProfileData(
     admissionNumber: record.admissionNumber,
     currentSchool: record.currentSchool,
     currentClass: record.currentClass,
-    medium: record.medium,
-    academicStream: record.academicStream,
-    primaryCourseId: record.primaryCourseId,
     city: record.city,
     state: record.state,
     pincode: record.pincode,
@@ -251,17 +236,7 @@ export function buildStudentProfileData(
     createdAt: record.createdAt,
   };
 
-  const primaryCourse = record.primaryCourseId
-    ? service.courses.list().find(({ id }) => id === record.primaryCourseId)
-    : undefined;
-
-  return {
-    student,
-    primaryCourse: primaryCourse
-      ? { id: primaryCourse.id, name: primaryCourse.name, code: primaryCourse.code }
-      : null,
-    enrollments,
-  };
+  return { student, enrollments };
 }
 
 function localDateKey(date: Date) {

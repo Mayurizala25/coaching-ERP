@@ -23,7 +23,6 @@ import {
   signOutPortalUser,
 } from "../../../lib/portal-auth";
 import { getStudentNavigation } from "../../../lib/student-navigation";
-import { getStudentThemeStyle } from "../../../lib/portal-theme";
 import StudentNavigationIcon from "../../../components/student/StudentNavigationIcon";
 import styles from "../dashboard/student-foundation.module.css";
 
@@ -137,7 +136,7 @@ export default function StudentMyTimetablePage() {
             session.studentId,
             storage,
             new Date(),
-            true,
+            false,
           ),
         );
       } catch (caught) {
@@ -196,11 +195,7 @@ export default function StudentMyTimetablePage() {
   }
 
   return (
-    <div
-      className={styles.shell}
-      data-open={isMobileOpen}
-      style={getStudentThemeStyle()}
-    >
+    <div className={styles.shell} data-open={isMobileOpen}>
       <a className={styles.skipLink} href="#student-timetable-main">
         Skip to My Timetable
       </a>
@@ -476,10 +471,7 @@ export default function StudentMyTimetablePage() {
                                   {formatTime(classItem.endTime)}
                                 </span>
                                 <strong>{classItem.subject}</strong>
-                                <span>
-                                  {classItem.batchName}
-                                  {classItem.isDemo ? " · Sample schedule" : ""}
-                                </span>
+                                <span>{classItem.batchName}</span>
                                 <span
                                   className={styles.timetableStatus}
                                   data-status={classItem.status}

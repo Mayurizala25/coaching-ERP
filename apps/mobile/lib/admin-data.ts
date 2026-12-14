@@ -79,8 +79,9 @@ function createStorage(): KeyValueStorage {
 export type AdminTheme = "dark" | "light";
 
 export function readMobileAdminTheme(): AdminTheme {
-  const savedTheme = createStorage().getItem(ADMIN_THEME_STORAGE_KEY);
-  return savedTheme === "dark" ? "dark" : "light";
+  return createStorage().getItem(ADMIN_THEME_STORAGE_KEY) === "light"
+    ? "light"
+    : "dark";
 }
 
 export function writeMobileAdminTheme(theme: AdminTheme) {
