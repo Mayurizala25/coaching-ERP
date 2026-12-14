@@ -59,12 +59,6 @@ export const TEACHER_MODULES: TeacherModule[] = [
     access: "allowed",
   },
   {
-    slug: "doubt-management",
-    label: "Doubts & Messages",
-    description: "Review and respond to questions from your students.",
-    access: "allowed",
-  },
-  {
     slug: "my-profile",
     label: "My Profile",
     description: "View and manage your teacher profile.",

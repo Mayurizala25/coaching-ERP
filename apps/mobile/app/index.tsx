@@ -95,7 +95,7 @@ async function initializeAuth(): Promise<AuthInitialization> {
       error:
         caught instanceof Error
           ? caught.message
-          : "Unable to validate your Supabase session.",
+          : "Unable to restore your local demo session.",
       theme: null,
     };
   }
@@ -146,7 +146,7 @@ export default function HomeScreen() {
     signInStartedAtRef.current = loginTimingNow();
     const authenticationStartedAt = loginTimingNow();
     const nextSession = await signInPortalUser(email, password);
-    finishLoginTiming("supabase_authentication_and_role_check", authenticationStartedAt);
+    finishLoginTiming("local_demo_authentication_and_role_check", authenticationStartedAt);
     const { mobileData } = await loadPortalRuntime();
     dashboardRoleRef.current = nextSession.role;
     dashboardRedirectStartedAtRef.current = loginTimingNow();
@@ -174,7 +174,7 @@ export default function HomeScreen() {
     } catch (caught) {
       Alert.alert(
         "Sign out failed",
-        caught instanceof Error ? caught.message : "Unable to clear the Supabase session.",
+        caught instanceof Error ? caught.message : "Unable to clear the local session.",
       );
     }
   }

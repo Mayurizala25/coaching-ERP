@@ -231,9 +231,24 @@ export function ensureDemoStudentTimetableData(
   }
   if (student.admissionNumber !== DEMO_STUDENT_ADMISSION_NUMBER) return;
 
+  const studentBatchIds = new Set(
+    service.enrollments
+      .list()
+      .filter(({ studentId: enrolledStudentId }) => enrolledStudentId === studentId)
+      .map(({ batchId }) => batchId),
+  );
+  const teacherBatchIds = new Set(
+    service.teacherBatchAssignments.list().map(({ batchId }) => batchId),
+  );
   const demoBatches = service.batches
     .list()
-    .filter(({ code }) => code === DEMO_STUDENT_BATCH_CODE);
+    .filter(
+      ({ id, code }) =>
+        studentBatchIds.has(id) &&
+        !teacherBatchIds.has(id) &&
+        (code === DEMO_STUDENT_BATCH_CODE ||
+          code.startsWith(`${DEMO_STUDENT_BATCH_CODE}-`)),
+    );
   if (demoBatches.length !== 1) {
     throw new AdminDataError(
       demoBatches.length ? "duplicate" : "not-found",
@@ -251,20 +266,6 @@ export function ensureDemoStudentTimetableData(
       "The Student demo Batch must not be assigned to a Teacher.",
     );
   }
-  if (
-    !service.enrollments
-      .list()
-      .some(
-        ({ studentId: enrolledStudentId, batchId }) =>
-          enrolledStudentId === studentId && batchId === demoBatch.id,
-      )
-  ) {
-    throw new AdminDataError(
-      "relationship-conflict",
-      "The Student demo Batch is not linked to this Student.",
-    );
-  }
-
   const records = readTimetableRecords(storage);
   if (
     records.some(

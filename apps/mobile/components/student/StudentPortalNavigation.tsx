@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { studentColors } from "./student-colors";
 
 export type StudentPortalPage =
   | "dashboard"
@@ -18,11 +19,8 @@ export type StudentPortalPage =
   | "timetable"
   | "assignments"
   | "liveClasses"
-  | "tests"
   | "notes"
-  | "results"
   | "fees"
-  | "notifications"
   | "profile";
 
 type StudentIconName = React.ComponentProps<typeof Ionicons>["name"];
@@ -40,9 +38,7 @@ const navigationItems: {
   { page: "assignments", label: "Assignments", icon: "document-text-outline" },
   { page: "liveClasses", label: "Live Classes", icon: "videocam-outline" },
   { page: "notes", label: "Notes & Downloads", icon: "download-outline" },
-  { page: "results", label: "Test Results", icon: "document-text-outline" },
   { page: "fees", label: "Fees & Receipts", icon: "wallet-outline" },
-  { page: "notifications", label: "Notifications", icon: "notifications-outline" },
   { page: "profile", label: "My Profile", icon: "person-outline" },
 ];
 
@@ -51,11 +47,11 @@ const bottomNavigationItems: {
   label: string;
   icon: StudentIconName;
 }[] = [
-  { page: "dashboard", label: "Home", icon: "home-outline" },
-  { page: "courses", label: "Courses", icon: "book-outline" },
+  { page: "dashboard", label: "Dashboard", icon: "home-outline" },
+  { page: "courses", label: "My Courses", icon: "book-outline" },
   { page: "attendance", label: "Attendance", icon: "checkmark-done-outline" },
-  { page: "timetable", label: "Timetable", icon: "calendar-outline" },
-  { page: "profile", label: "Profile", icon: "person-outline" },
+  { page: "timetable", label: "My Timetable", icon: "calendar-outline" },
+  { page: "profile", label: "My Profile", icon: "person-outline" },
 ];
 
 export default function StudentPortalNavigation({
@@ -75,7 +71,7 @@ export default function StudentPortalNavigation({
         onPress={() => setOpen(true)}
         style={styles.menuButton}
       >
-        <Ionicons color="#344054" name="menu-outline" size={22} />
+        <Ionicons color={studentColors.textSecondary} name="menu-outline" size={22} />
       </Pressable>
       <Modal
         animationType="slide"
@@ -93,7 +89,7 @@ export default function StudentPortalNavigation({
           <SafeAreaView edges={["top", "right", "bottom", "left"]} style={styles.drawer}>
             <View style={styles.drawerBrand}>
               <View style={styles.brandMark}>
-                <Ionicons color="#fff" name="school-outline" size={21} />
+                <Ionicons color={studentColors.white} name="school-outline" size={21} />
               </View>
               <View>
                 <Text style={styles.brandTitle}>Skillora</Text>
@@ -102,7 +98,7 @@ export default function StudentPortalNavigation({
             </View>
             <View style={styles.identity}>
               <View style={styles.identityMark}>
-                <Ionicons color="#c7d2fe" name="person-outline" size={18} />
+                <Ionicons color={studentColors.sidebarSelectedText} name="person-outline" size={18} />
               </View>
               <View>
                 <Text style={styles.identityTitle}>Student Portal</Text>
@@ -126,7 +122,7 @@ export default function StudentPortalNavigation({
                   >
                     <View style={[styles.navigationMark, selected && styles.navigationMarkSelected]}>
                       <Ionicons
-                        color={selected ? "#fff" : "#c7d2fe"}
+                        color={selected ? studentColors.white : studentColors.sidebarSelectedText}
                         name={item.icon}
                         size={17}
                       />
@@ -170,7 +166,7 @@ export function StudentPortalBottomNavigation({
             style={styles.bottomItem}
           >
             <Ionicons
-              color={selected ? "#5756c8" : "#748096"}
+              color={selected ? studentColors.sidebarPrimary : studentColors.muted}
               name={item.icon}
               size={19}
             />
@@ -194,9 +190,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: "#e6eaf0",
+    borderColor: studentColors.border,
     borderRadius: 10,
-    backgroundColor: "#fff",
+    backgroundColor: studentColors.white,
   },
   drawerRoot: { flex: 1, flexDirection: "row" },
   drawerDismiss: {
@@ -212,15 +208,15 @@ const styles = StyleSheet.create({
     maxWidth: 340,
     flex: 1,
     paddingHorizontal: 14,
-    paddingBottom: 12,
-    backgroundColor: "#111827",
+    paddingBottom: studentColors.spacing.md,
+    backgroundColor: studentColors.sidebar,
   },
   drawerBrand: {
     minHeight: 56,
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    marginBottom: 12,
+    marginBottom: studentColors.spacing.md,
   },
   brandMark: {
     width: 36,
@@ -228,10 +224,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 11,
-    backgroundColor: "#5756c8",
+    backgroundColor: studentColors.sidebarPrimary,
   },
-  brandTitle: { color: "#f8fafc", fontSize: 14, fontWeight: "700" },
-  brandSubtitle: { marginTop: 2, color: "#9aa7ba", fontSize: 11 },
+  brandTitle: { color: studentColors.sidebarText, fontSize: 14, fontWeight: "700" },
+  brandSubtitle: { marginTop: 2, color: studentColors.sidebarMuted, fontSize: 11 },
   identity: {
     minHeight: 58,
     flexDirection: "row",
@@ -239,9 +235,9 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingHorizontal: 10,
     borderWidth: 1,
-    borderColor: "#273449",
+    borderColor: studentColors.sidebarBorder,
     borderRadius: 10,
-    backgroundColor: "#182132",
+    backgroundColor: studentColors.sidebarSurface,
   },
   identityMark: {
     width: 34,
@@ -249,19 +245,19 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 9,
-    backgroundColor: "#262957",
+    backgroundColor: studentColors.sidebarAccent,
   },
-  identityTitle: { color: "#f8fafc", fontSize: 12, fontWeight: "700" },
-  identitySubtitle: { marginTop: 3, color: "#9aa7ba", fontSize: 10 },
+  identityTitle: { color: studentColors.sidebarText, fontSize: 12, fontWeight: "700" },
+  identitySubtitle: { marginTop: 3, color: studentColors.sidebarMuted, fontSize: 10 },
   sectionTitle: {
     marginTop: 20,
-    marginBottom: 8,
-    color: "#9aa7ba",
+    marginBottom: studentColors.spacing.sm,
+    color: studentColors.sidebarMuted,
     fontSize: 10,
     fontWeight: "700",
     letterSpacing: 0.8,
   },
-  navigationList: { gap: 4, paddingBottom: 10 },
+  navigationList: { gap: studentColors.spacing.xs, paddingBottom: 10 },
   navigationItem: {
     minHeight: 44,
     flexDirection: "row",
@@ -270,37 +266,37 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     borderRadius: 9,
   },
-  navigationItemSelected: { backgroundColor: "#262957" },
+  navigationItemSelected: { backgroundColor: studentColors.sidebarAccent },
   navigationMark: {
     width: 27,
     height: 27,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 8,
-    backgroundColor: "#202c40",
+    backgroundColor: studentColors.sidebarHover,
   },
-  navigationMarkSelected: { backgroundColor: "#5756c8" },
-  navigationText: { flex: 1, color: "#d3dae6", fontSize: 12, fontWeight: "600" },
-  navigationTextSelected: { color: "#c7d2fe", fontWeight: "700" },
-  activeDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "#a5b4fc" },
+  navigationMarkSelected: { backgroundColor: studentColors.sidebarPrimary },
+  navigationText: { flex: 1, color: studentColors.sidebarTextSecondary, fontSize: 12, fontWeight: "600" },
+  navigationTextSelected: { color: studentColors.sidebarSelectedText, fontWeight: "700" },
+  activeDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: studentColors.sidebarFocus },
   drawerFooter: {
     gap: 5,
     marginTop: "auto",
-    paddingTop: 12,
+    paddingTop: studentColors.spacing.md,
     borderTopWidth: 1,
-    borderTopColor: "#273449",
+    borderTopColor: studentColors.sidebarBorder,
   },
-  footerTitle: { color: "#f8fafc", fontSize: 12, fontWeight: "700" },
-  footerDetail: { color: "#9aa7ba", fontSize: 10, lineHeight: 15 },
+  footerTitle: { color: studentColors.sidebarText, fontSize: 12, fontWeight: "700" },
+  footerDetail: { color: studentColors.sidebarMuted, fontSize: 10, lineHeight: 15 },
   bottomBar: {
     minHeight: 60,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-around",
-    paddingHorizontal: 4,
+    paddingHorizontal: studentColors.spacing.xs,
     borderTopWidth: 1,
-    borderTopColor: "#e6eaf0",
-    backgroundColor: "#fff",
+    borderTopColor: studentColors.border,
+    backgroundColor: studentColors.white,
   },
   bottomItem: {
     flex: 1,
@@ -311,6 +307,6 @@ const styles = StyleSheet.create({
     gap: 3,
     paddingHorizontal: 2,
   },
-  bottomText: { color: "#748096", fontSize: 8, fontWeight: "600" },
-  bottomTextSelected: { color: "#5756c8", fontWeight: "700" },
+  bottomText: { color: studentColors.muted, fontSize: 8, fontWeight: "600" },
+  bottomTextSelected: { color: studentColors.sidebarPrimary, fontWeight: "700" },
 });

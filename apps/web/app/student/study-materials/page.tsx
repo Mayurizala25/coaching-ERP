@@ -19,6 +19,7 @@ import {
   signOutPortalUser,
 } from "../../../lib/portal-auth";
 import { getStudentNavigation } from "../../../lib/student-navigation";
+import { getStudentThemeStyle } from "../../../lib/portal-theme";
 import StudentNavigationIcon from "../../../components/student/StudentNavigationIcon";
 import styles from "../dashboard/student-foundation.module.css";
 
@@ -109,7 +110,11 @@ export default function StudentStudyMaterialsPage() {
   });
 
   return (
-    <div className={styles.shell} data-open={isMobileOpen}>
+    <div
+      className={styles.shell}
+      data-open={isMobileOpen}
+      style={getStudentThemeStyle()}
+    >
       <a className={styles.skipLink} href="#student-resources-main">
         Skip to Notes & Downloads
       </a>

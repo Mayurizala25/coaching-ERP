@@ -60,8 +60,6 @@ type EnrollmentFilter = "all" | "enrolled" | "not-enrolled";
 type FeeForm = Pick<FeeRecord, "description" | "amount" | "dueDate" | "discount" | "planFrequency">;
 type AttendanceItem = ReturnType<ReturnType<typeof createBrowserAdminDataService>["attendanceRecords"]["list"]>[number];
 type AttendanceSessionItem = ReturnType<ReturnType<typeof createBrowserAdminDataService>["attendanceSessions"]["list"]>[number];
-type ResultItem = ReturnType<ReturnType<typeof createBrowserAdminDataService>["examResults"]["list"]>[number];
-type ExamItem = ReturnType<ReturnType<typeof createBrowserAdminDataService>["exams"]["list"]>[number];
 
 type StudentDialog =
   | { kind: "admit" }
@@ -196,8 +194,6 @@ export default function AdminStudents() {
   const [feeRecords, setFeeRecords] = useState<FeeRecord[]>([]);
   const [attendanceRecords, setAttendanceRecords] = useState<AttendanceItem[]>([]);
   const [attendanceSessions, setAttendanceSessions] = useState<AttendanceSessionItem[]>([]);
-  const [examResults, setExamResults] = useState<ResultItem[]>([]);
-  const [exams, setExams] = useState<ExamItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [search, setSearch] = useState("");
@@ -232,8 +228,6 @@ export default function AdminStudents() {
     setEnrollments(service.enrollments.list());
     setAttendanceRecords(service.attendanceRecords.list());
     setAttendanceSessions(service.attendanceSessions.list());
-    setExamResults(service.examResults.list());
-    setExams(service.exams.list());
     setFeeRecords(
       listedStudents.flatMap(({ id }) => service.fees.listForStudent(id)),
     );
@@ -329,9 +323,6 @@ export default function AdminStudents() {
       : [];
   const profileAttendance = dialog?.kind === "profile"
     ? attendanceRecords.filter(({ studentId }) => studentId === dialog.student.id)
-    : [];
-  const profileResults = dialog?.kind === "profile"
-    ? examResults.filter(({ studentId, status }) => studentId === dialog.student.id && status === "published")
     : [];
   const profileFeeTotals = profileFees.reduce(
     (totals, fee) => {
@@ -574,7 +565,7 @@ export default function AdminStudents() {
       "Address", "City", "State", "Pincode", "Guardian name", "Guardian phone", "Guardian email", "Additional guardians",
       "School", "Class", "Board", "Medium", "Stream", "Primary course", "Course subjects", "Enrolled courses", "Assigned batches", "Enrollment history", "Admission date",
       "Account status", "Account role", "Profile created at", "Fee plan count", "Fee plans", "Total fees", "Discounts", "Paid amount", "Remaining balance", "Fee payments",
-      "Attendance sessions", "Attendance present", "Attendance absent", "Attendance percentage", "Attendance history", "Exam results",
+      "Attendance sessions", "Attendance present", "Attendance absent", "Attendance percentage", "Attendance history",
     ];
     const csvCell = (value: unknown) => {
       const text = value === null || value === undefined ? "" : String(value);
@@ -594,10 +585,6 @@ export default function AdminStudents() {
       const attendance = attendanceRecords.filter(({ studentId }) => studentId === student.id);
       const present = attendance.filter(({ status }) => status === "present").length;
       const absent = attendance.filter(({ status }) => status === "absent").length;
-      const results = examResults.filter(({ studentId }) => studentId === student.id).map((result) => {
-        const exam = exams.find(({ id }) => id === result.examId);
-        return `${exam?.name ?? result.examId}: ${result.marksObtained}${exam?.totalMarks ? `/${exam.totalMarks}` : ""} (${result.status})`;
-      });
       const guardians = (student.guardians ?? []).map((guardian) => [guardian.name, guardian.relation, guardian.phone, guardian.email, guardian.occupation, guardian.isPrimaryContact ? "primary" : "", guardian.canPickup ? "can pick up" : ""].filter(Boolean).join(" · ")).join(" | ");
       const enrollmentHistory = studentEnrollments.map((enrollment) => {
         const batch = batches.find(({ id }) => id === enrollment.batchId);
@@ -615,7 +602,7 @@ export default function AdminStudents() {
         student.currentSchool, student.currentClass, student.educationBoard, student.medium, student.academicStream, studentCourses.find((course) => course?.id === student.primaryCourseId)?.name ?? "",
         courseSubjects.join("; "), studentCourses.map((course) => course?.name).filter(Boolean).join("; "), studentBatches.map((batch) => `${batch.name} [${batch.code}] · ${courses.find(({ id }) => id === batch.courseId)?.name ?? "Course unavailable"} · ${batch.startDate || ""}${batch.endDate ? ` to ${batch.endDate}` : ""}`).join("; "), enrollmentHistory, student.joinDate,
         accountStateLabels[student.accountState], "Student", student.createdAt, studentFees.length, feePlans, gross.toFixed(2), discounts.toFixed(2), paid.toFixed(2), balance.toFixed(2), payments,
-        attendance.length, present, absent, attendance.length ? `${((present / attendance.length) * 100).toFixed(2)}%` : "", attendanceHistory, results.join(" | "),
+        attendance.length, present, absent, attendance.length ? `${((present / attendance.length) * 100).toFixed(2)}%` : "", attendanceHistory,
       ];
       return cells.map(csvCell).join(",");
     });
@@ -667,16 +654,12 @@ export default function AdminStudents() {
     const paid = studentFees.reduce((sum, fee) => sum + fee.payments.reduce((paymentTotal, payment) => paymentTotal + Number(payment.amount), 0), 0);
     const balance = studentFees.reduce((sum, fee) => sum + feeOutstanding(fee), 0);
     const guardianDetails = (student.guardians ?? []).map((guardian) => [guardian.name, guardian.relation, guardian.phone, guardian.email, guardian.occupation, guardian.isPrimaryContact ? "Primary contact" : "", guardian.canPickup ? "Can pick up" : ""].filter(Boolean).join(" · ")).join(" | ");
-    const academicResults = examResults.filter(({ studentId }) => studentId === student.id).map((result) => {
-      const exam = exams.find(({ id }) => id === result.examId);
-      return `${exam?.name ?? result.examId}: ${result.marksObtained}${exam?.totalMarks ? `/${exam.totalMarks}` : ""} (${result.status})`;
-    }).join(" | ");
     const feeDetails = studentFees.map((fee) => `${fee.description} | Plan: ${fee.planFrequency} | Amount: ₹${fee.amount} | Discount: ₹${fee.discount} | Due: ${fee.dueDate || "—"} | Outstanding: ₹${feeOutstanding(fee).toFixed(2)}`).join(" || ");
     const paymentDetails = studentFees.flatMap((fee) => fee.payments.map((payment) => `${fee.description}: ₹${payment.amount} by ${payment.method} on ${payment.paidAt}${payment.receiptNumber ? ` (receipt ${payment.receiptNumber})` : ""}`)).join(" || ");
     const headers = [
       "Record type", "Student record ID", "Admission number", "Student name", "Email", "Phone", "Date of birth", "Gender", "Blood group", "Photo data URL",
       "Address", "City", "State", "Pincode", "Primary guardian", "Guardian phone", "Guardian email", "Additional guardians", "School",
-      "Class", "Board", "Medium", "Stream", "Primary course", "Enrolled courses", "Subjects", "Assigned batches", "Admission date", "Academic results",
+      "Class", "Board", "Medium", "Stream", "Primary course", "Enrolled courses", "Subjects", "Assigned batches", "Admission date",
       "Account status", "Account role", "Profile created at", "Fee plan count", "Fee plans", "Total fees", "Total discounts", "Paid amount", "Remaining balance", "Payment history",
       "Attendance period type", "Attendance period", "Attendance date", "Day of week", "Total sessions", "Present sessions", "Absent sessions", "Attendance percentage", "Session details",
     ];
@@ -691,7 +674,7 @@ export default function AdminStudents() {
       student.currentClass, student.educationBoard, student.medium, student.academicStream, studentCourses.find((course) => course?.id === student.primaryCourseId)?.name ?? "",
       studentCourses.map((course) => course?.name).filter(Boolean).join("; "), [...new Set(studentCourses.flatMap((course) => course?.subjects ?? []))].join("; "),
       studentBatches.map(({ batch }) => batch ? `${batch.name} [${batch.code}] · ${courses.find(({ id }) => id === batch.courseId)?.name ?? ""} · ${batch.startDate || ""}${batch.endDate ? ` to ${batch.endDate}` : ""}` : "Unknown batch").join("; "),
-      student.joinDate, academicResults, accountStateLabels[student.accountState], "Student", student.createdAt, studentFees.length, feeDetails, grossFees.toFixed(2), discounts.toFixed(2), paid.toFixed(2), balance.toFixed(2), paymentDetails,
+      student.joinDate, accountStateLabels[student.accountState], "Student", student.createdAt, studentFees.length, feeDetails, grossFees.toFixed(2), discounts.toFixed(2), paid.toFixed(2), balance.toFixed(2), paymentDetails,
     ];
     const makeSummaryRow = (type: "Yearly summary" | "Monthly summary" | "Daily attendance", item: (typeof daily)[number]) => {
       const day = type === "Daily attendance" && item.period !== "Unknown date"
@@ -1605,8 +1588,8 @@ export default function AdminStudents() {
                   </form>
                 </section>
 
-                <section aria-labelledby="academic-history-heading">
-                  <h3 className={styles.sectionTitle} id="academic-history-heading">Attendance &amp; exam history</h3>
+                <section aria-labelledby="attendance-history-heading">
+                  <h3 className={styles.sectionTitle} id="attendance-history-heading">Attendance history</h3>
                   {profileAttendance.length ? (
                     <>
                     <p className={styles.inlineEmpty}>Attendance: {profileAttendance.filter(({ status }) => status === "present").length} present of {profileAttendance.length} recorded sessions ({Math.round(profileAttendance.filter(({ status }) => status === "present").length / profileAttendance.length * 100)}%).</p>
@@ -1619,14 +1602,6 @@ export default function AdminStudents() {
                     </ul>
                     </>
                   ) : <p className={styles.inlineEmpty}>No attendance history recorded.</p>}
-                  {profileResults.length ? (
-                    <ul className={styles.enrollmentList}>
-                      {profileResults.map((result) => {
-                        const exam = exams.find(({ id }) => id === result.examId);
-                        return <li className={styles.enrollmentItem} key={result.id}><span><strong>{exam?.name || "Published exam"}</strong><small>{result.marksObtained} / {exam?.totalMarks ?? "—"} marks{result.publishedAt ? ` · Published ${formatDate(result.publishedAt)}` : ""}</small></span></li>;
-                      })}
-                    </ul>
-                  ) : <p className={styles.inlineEmpty}>No published exam results.</p>}
                 </section>
 
                 <section aria-labelledby="enrollments-heading">

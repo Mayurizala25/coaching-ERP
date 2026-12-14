@@ -6,7 +6,7 @@ import {
   markTeacherSelfAttendance,
   readTeacherAdminData,
   writeTeacherAdminData,
-} from "./teacher-management.ts";
+} from "../../../packages/shared/src/teacher-management.ts";
 
 function createMemoryStorage() {
   const values = new Map();

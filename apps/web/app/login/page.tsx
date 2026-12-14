@@ -25,8 +25,8 @@ export default function LoginPage() {
             </svg>
           </span>
           <span className={styles.brandText}>
-            <strong>Bright Future</strong>
-            <small>Coaching Center</small>
+            <strong>Skillora</strong>
+            <small>Institute ERP</small>
           </span>
         </div>
         <div className={styles.securityBadge}>
@@ -47,8 +47,7 @@ export default function LoginPage() {
             <span>Your workspace awaits.</span>
           </h1>
           <p className={styles.heroCopy}>
-            A focused space for the people who make learning happen. Sign in
-            with your account and continue where you left off.
+            Sign in to continue to your workspace.
           </p>
           <div className={styles.roleList} aria-label="Available portals">
             <div className={styles.roleItem}>
@@ -79,7 +78,7 @@ export default function LoginPage() {
       </main>
 
       <footer className={styles.pageFooter}>
-        <span>Bright Future Coaching Center</span>
+        <span>Skillora Institute ERP</span>
         <span>Secure access for your institute community</span>
       </footer>
     </div>
