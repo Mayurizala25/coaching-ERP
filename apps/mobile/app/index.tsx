@@ -6,7 +6,13 @@ import {
   useRef,
   useState,
 } from "react";
-import { ActivityIndicator, Alert, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  Text,
+  View,
+} from "react-native";
 import { StatusBar } from "expo-status-bar";
 import type { AdminTheme } from "../lib/admin-data";
 import type { MobilePortalSession } from "../lib/portal-auth";
@@ -62,6 +68,14 @@ async function initializeAuth(): Promise<AuthInitialization> {
   try {
     const session = await getCurrentPortalSession();
     if (session) {
+      if (session.authSource === "supabase") {
+        return {
+          session,
+          error: "",
+          theme: "dark",
+        };
+      }
+
       const { mobileData } = await loadPortalRuntime();
       let theme: AdminTheme | null = null;
       let error = "";
@@ -146,19 +160,24 @@ export default function HomeScreen() {
     signInStartedAtRef.current = loginTimingNow();
     const authenticationStartedAt = loginTimingNow();
     const nextSession = await signInPortalUser(email, password);
-    finishLoginTiming("local_demo_authentication_and_role_check", authenticationStartedAt);
-    const { mobileData } = await loadPortalRuntime();
-    dashboardRoleRef.current = nextSession.role;
-    dashboardRedirectStartedAtRef.current = loginTimingNow();
+    finishLoginTiming("portal_authentication_and_role_check", authenticationStartedAt);
     setSession(nextSession);
     setAuthError("");
-    setStatusBarTheme(
-      nextSession.role === "admin"
-        ? mobileData.readMobileAdminTheme()
-        : nextSession.role === "teacher"
-          ? mobileData.readMobileTeacherTheme()
-          : "dark",
-    );
+    if (nextSession.authSource === "local-demo") {
+      const { mobileData } = await loadPortalRuntime();
+      dashboardRoleRef.current = nextSession.role;
+      dashboardRedirectStartedAtRef.current = loginTimingNow();
+      setStatusBarTheme(
+        nextSession.role === "admin"
+          ? mobileData.readMobileAdminTheme()
+          : nextSession.role === "teacher"
+            ? mobileData.readMobileTeacherTheme()
+            : "dark",
+      );
+      return;
+    }
+
+    setStatusBarTheme("dark");
   }
 
   async function signOut() {
@@ -181,7 +200,9 @@ export default function HomeScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      {session?.role === "admin" ? (
+      {session?.authSource === "supabase" ? (
+        <SupabasePortalPending onSignOut={signOut} />
+      ) : session?.role === "admin" ? (
         <Suspense fallback={<PortalLoading />}>
           <AdminPortal
             onReady={onDashboardReady}
@@ -215,6 +236,46 @@ export default function HomeScreen() {
         />
       )}
       <StatusBar style={statusBarTheme === "dark" ? "light" : "dark"} />
+    </View>
+  );
+}
+
+function SupabasePortalPending({
+  onSignOut,
+}: {
+  onSignOut: () => Promise<void>;
+}) {
+  return (
+    <View
+      style={{
+        flex: 1,
+        justifyContent: "center",
+        gap: 20,
+        padding: 28,
+        backgroundColor: "#0a1020",
+      }}
+    >
+      <Text style={{ color: "#f8fafc", fontSize: 24, fontWeight: "700" }}>
+        Account verified
+      </Text>
+      <Text style={{ color: "#cbd5e1", fontSize: 16, lineHeight: 24 }}>
+        Shared ERP data is not connected yet. Business records remain local,
+        so this account cannot open local demo records.
+      </Text>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => void onSignOut()}
+        style={{
+          alignItems: "center",
+          borderRadius: 12,
+          backgroundColor: "#a5b4fc",
+          padding: 14,
+        }}
+      >
+        <Text style={{ color: "#10132a", fontSize: 16, fontWeight: "700" }}>
+          Sign out
+        </Text>
+      </Pressable>
     </View>
   );
 }

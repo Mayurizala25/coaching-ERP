@@ -1,0 +1,8 @@
+{
+  "terminal.integrated.env.windows": {
+    "FLUTTER_SUPPRESS_ANALYTICS": "true"
+  },
+  "dart.env": {
+    "FLUTTER_SUPPRESS_ANALYTICS": "true"
+  }
+}

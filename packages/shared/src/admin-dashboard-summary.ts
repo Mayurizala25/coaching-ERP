@@ -1,4 +1,5 @@
 import type { AttendanceRecord, FeeRecord } from "./admin-data";
+import { getFeeOutstandingAmount, getFeePaidAmount } from "./fee-calculations";
 
 export interface AdminDashboardSummarySource {
   attendanceRecords: readonly AttendanceRecord[];
@@ -42,10 +43,14 @@ export function getAdminDashboardSummary(
   source: AdminDashboardSummarySource,
 ): AdminDashboardSummary {
   const feeSummary = (status: FeeRecord["status"]) => {
-    const records = source.feeRecords.filter((fee) => fee.status === status);
+    const records = source.feeRecords.filter((fee) =>
+      status === "paid" ? getFeePaidAmount(fee) > 0 : getFeeOutstandingAmount(fee) > 0,
+    );
     return {
       count: records.length,
-      amount: sumExactAmounts(records.map((fee) => fee.amount)),
+      amount: sumExactAmounts(records.map((fee) =>
+        (status === "paid" ? getFeePaidAmount(fee) : getFeeOutstandingAmount(fee)).toFixed(2),
+      )),
     };
   };
 

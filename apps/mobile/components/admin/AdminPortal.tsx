@@ -38,6 +38,7 @@ import {
   createPasswordVerifier,
   getAdminAdmissionsTrend,
   getAdminDashboardSummary,
+  getFeePaidAmount,
   generateBatchCode,
   formatCourseFeeSchedule,
   isSupportedProfilePhotoMimeType,
@@ -1422,7 +1423,7 @@ export default function AdminPortal({
         html: buildFeeReceiptHtml({
           studentName: student.displayName,
           description: fee.description,
-          amount: fee.amount,
+          amount: getFeePaidAmount(fee).toFixed(2),
           paidAt: fee.paidAt,
           receiptReference: fee.id,
         }),
@@ -2948,13 +2949,9 @@ export default function AdminPortal({
     ).length ?? 0;
   const monthRevenue = sumExactAmounts(
     (data?.feeRecords ?? [])
-      .filter(
-        (fee) =>
-          fee.status === "paid" &&
-          fee.paidAt !== null &&
-          getLocalDateKey(new Date(fee.paidAt)).slice(0, 7) === monthKey,
-      )
-      .map((fee) => fee.amount),
+      .flatMap((fee) => fee.payments)
+      .filter((payment) => getLocalDateKey(new Date(payment.paidAt)).slice(0, 7) === monthKey)
+      .map((payment) => payment.amount),
   );
   const dashboardSummary = getAdminDashboardSummary({
     feeRecords: data?.feeRecords ?? [],
@@ -3263,7 +3260,7 @@ export default function AdminPortal({
                       return (
                         <View key={status} style={styles.summaryValueCard}>
                           <Text style={styles.summaryLabel}>
-                            {status === "paid" ? "Paid" : "Unpaid"}
+                            {status === "paid" ? "Paid" : "Outstanding"}
                           </Text>
                           <Text style={styles.summaryValue}>
                             ₹{feeSummary.amount}
@@ -4277,7 +4274,7 @@ export default function AdminPortal({
                     <Text style={styles.detailText}>
                       Fee: {fee.description}
                     </Text>
-                    <Text style={styles.detailText}>Amount: ₹{fee.amount}</Text>
+                    <Text style={styles.detailText}>Amount: ₹{getFeePaidAmount(fee).toFixed(2)}</Text>
                     <Text style={styles.detailText}>
                       Receipt reference: {fee.id}
                     </Text>

@@ -7,6 +7,9 @@ import {
   COURSE_LANGUAGE_SUGGESTIONS,
   COURSE_STREAM_SUGGESTIONS,
   formatCourseFeeSchedule,
+  getFeeNetAmount,
+  getFeePaidAmount,
+  getFeeOutstandingAmount,
   type AccountState,
   type BatchRecord,
   type EnrollmentRecord,
@@ -136,8 +139,7 @@ function formatCurrency(value: number) {
 }
 
 function feeOutstanding(fee: FeeRecord) {
-  const paid = fee.payments.reduce((sum, payment) => sum + Number(payment.amount), 0);
-  return Math.max(0, Number(fee.amount) - Number(fee.discount) - paid);
+  return getFeeOutstandingAmount(fee);
 }
 
 function StudentActions({
@@ -293,7 +295,7 @@ export default function AdminStudents() {
       const matchesBoard = boardFilter === "all" || student.educationBoard === boardFilter;
       const matchesMedium = mediumFilter === "all" || student.medium === mediumFilter;
       const studentFees = feeRecords.filter((fee) => fee.studentId === student.id);
-      const outstanding = studentFees.reduce((sum, fee) => sum + Math.max(0, Number(fee.amount) - Number(fee.discount) - fee.payments.reduce((paid, payment) => paid + Number(payment.amount), 0)), 0);
+      const outstanding = studentFees.reduce((sum, fee) => sum + feeOutstanding(fee), 0);
       const matchesFee = feeFilter === "all" || (feeFilter === "due" && outstanding > 0) || (feeFilter === "clear" && studentFees.length > 0 && outstanding === 0) || (feeFilter === "no-fees" && studentFees.length === 0);
 
       return matchesSearch && matchesAccount && matchesEnrollment && matchesClass && matchesBoard && matchesMedium && matchesFee;
@@ -326,10 +328,9 @@ export default function AdminStudents() {
     : [];
   const profileFeeTotals = profileFees.reduce(
     (totals, fee) => {
-      const amount = Number(fee.amount) || 0;
-      totals.billed += amount;
-      if (fee.status === "paid") totals.paid += amount;
-      else totals.outstanding += amount;
+      totals.billed += getFeeNetAmount(fee);
+      totals.paid += getFeePaidAmount(fee);
+      totals.outstanding += feeOutstanding(fee);
       return totals;
     },
     { billed: 0, paid: 0, outstanding: 0 },
@@ -546,8 +547,8 @@ export default function AdminStudents() {
   const enrolledCount = new Set(enrollments.map(({ studentId }) => studentId))
     .size;
   const feeDashboardTotals = feeRecords.reduce((totals, fee) => {
-    totals.billed += Number(fee.amount) - Number(fee.discount);
-    totals.paid += fee.payments.reduce((sum, payment) => sum + Number(payment.amount), 0);
+    totals.billed += getFeeNetAmount(fee);
+    totals.paid += getFeePaidAmount(fee);
     totals.outstanding += feeOutstanding(fee);
     return totals;
   }, { billed: 0, paid: 0, outstanding: 0 });
@@ -576,7 +577,7 @@ export default function AdminStudents() {
       const studentFees = feeRecords.filter((fee) => fee.studentId === student.id);
       const gross = studentFees.reduce((sum, fee) => sum + Number(fee.amount), 0);
       const discounts = studentFees.reduce((sum, fee) => sum + Number(fee.discount), 0);
-      const paid = studentFees.reduce((sum, fee) => sum + fee.payments.reduce((paymentSum, payment) => paymentSum + Number(payment.amount), 0), 0);
+      const paid = studentFees.reduce((sum, fee) => sum + getFeePaidAmount(fee), 0);
       const balance = studentFees.reduce((sum, fee) => sum + feeOutstanding(fee), 0);
       const studentEnrollments = enrollments.filter(({ studentId }) => studentId === student.id);
       const studentBatches = studentEnrollments.map(({ batchId }) => batches.find(({ id }) => id === batchId)).filter((batch): batch is BatchRecord => Boolean(batch));

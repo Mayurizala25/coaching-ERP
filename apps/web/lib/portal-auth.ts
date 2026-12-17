@@ -11,6 +11,7 @@ import { createBrowserAdminDataService } from "./admin-data";
 import { getSupabaseClient } from "./supabase";
 
 export interface WebPortalSession extends VerifiedPortalUser {
+  authSource: "local-demo" | "supabase";
   teacherId?: string;
   studentId?: string;
 }
@@ -42,6 +43,7 @@ function getLocalAdminDemoSession(): WebPortalSession | null {
     id: "local-admin-demo",
     email: getLocalAdminDemoConfig()?.email ?? "admin.test@gmail.com",
     role: "admin",
+    authSource: "local-demo",
   };
 }
 
@@ -74,7 +76,13 @@ function resolveLocalTeacherIdentity(email: string): WebPortalSession {
   if (matches.length !== 1 || matches[0]?.accountState !== "active") {
     throw new Error("The local demo Teacher profile is unavailable or inactive.");
   }
-  return { id: matches[0].id, email, role: "teacher", teacherId: matches[0].id };
+  return {
+    id: matches[0].id,
+    email,
+    role: "teacher",
+    authSource: "local-demo",
+    teacherId: matches[0].id,
+  };
 }
 
 function getLocalTeacherDemoSession(): WebPortalSession | null {
@@ -145,6 +153,7 @@ async function signInLocalAdminDemo(
     id: "local-admin-demo",
     email: config.email,
     role: "admin",
+    authSource: "local-demo",
   };
 }
 
@@ -162,7 +171,7 @@ export function getPortalPath(role: PortalRole): string {
 async function mapLocalIdentity(
   user: VerifiedPortalUser,
 ): Promise<WebPortalSession> {
-  if (user.role === "admin") return user;
+  if (user.role === "admin") return { ...user, authSource: "local-demo" };
 
   const service = createBrowserAdminDataService();
   if (process.env.NODE_ENV === "development") ensureDemoStudentData(service);
@@ -177,7 +186,11 @@ async function mapLocalIdentity(
     if (matches.length !== 1 || matches[0]?.accountState !== "active") {
       throw new Error("The signed-in Teacher has no active local portal identity.");
     }
-    return { ...user, teacherId: matches[0].id };
+    return {
+      ...user,
+      authSource: "local-demo",
+      teacherId: matches[0].id,
+    };
   }
 
   if (user.email.toLowerCase() !== DEMO_ACCOUNT_EMAILS.student.toLowerCase()) {
@@ -189,7 +202,11 @@ async function mapLocalIdentity(
   if (matches.length !== 1 || matches[0]?.accountState !== "active") {
     throw new Error("The local Student demo identity is unavailable or inactive.");
   }
-  return { ...user, studentId: matches[0].id };
+  return {
+    ...user,
+    authSource: "local-demo",
+    studentId: matches[0].id,
+  };
 }
 
 async function resolveLocalIdentity(
@@ -218,7 +235,7 @@ export async function getCurrentPortalSession(): Promise<WebPortalSession | null
   if (localStudentDemoSession) return localStudentDemoSession;
 
   const user = await getCurrentVerifiedPortalUser(getSupabaseClient());
-  return user ? resolveLocalIdentity(user) : null;
+  return user ? { ...user, authSource: "supabase" } : null;
 }
 
 export async function signInPortalUser(
@@ -237,7 +254,7 @@ export async function signInPortalUser(
     email,
     password,
   );
-  return resolveLocalIdentity(user);
+  return { ...user, authSource: "supabase" };
 }
 
 export async function signOutPortalUser(): Promise<void> {

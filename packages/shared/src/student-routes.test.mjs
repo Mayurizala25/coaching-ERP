@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   createAdminDataService,
   ensureDemoStudentData,
+  DEMO_STUDENT_ADMISSION_NUMBER,
 } from "./admin-data.ts";
 import {
   buildStudentFees,
@@ -31,6 +32,36 @@ function createMemoryStorage() {
     setItem: (key, value) => values.set(key, value),
   };
 }
+
+test("fresh Student demo login seed uses valid academic data and preserves real students", () => {
+  const storage = createMemoryStorage();
+  const service = createAdminDataService(storage);
+  const realStudentsBefore = service.students
+    .list()
+    .filter(({ admissionNumber }) => admissionNumber !== DEMO_STUDENT_ADMISSION_NUMBER);
+  const realEnrollmentsBefore = service.enrollments
+    .list()
+    .filter(({ studentId }) => realStudentsBefore.some(({ id }) => id === studentId));
+
+  const { student, course, batch } = ensureDemoStudentData(service);
+
+  assert.equal(student.admissionNumber, DEMO_STUDENT_ADMISSION_NUMBER);
+  assert.ok(service.courses.list().some(({ id }) => id === course.id));
+  assert.equal(batch.courseId, course.id);
+  assert.ok(service.enrollments.list().some(
+    ({ studentId, batchId }) => studentId === student.id && batchId === batch.id,
+  ));
+  assert.deepEqual(
+    service.students.list().filter(({ admissionNumber }) => admissionNumber !== DEMO_STUDENT_ADMISSION_NUMBER),
+    realStudentsBefore,
+  );
+  assert.deepEqual(
+    service.enrollments.list().filter(
+      ({ studentId }) => realStudentsBefore.some(({ id }) => id === studentId),
+    ),
+    realEnrollmentsBefore,
+  );
+});
 
 test("Student timetable can hide demo rows without writing or discarding stored data", () => {
   const storage = createMemoryStorage();
@@ -271,7 +302,12 @@ test("Student Fees include only own records and issue receipt references for pai
     [unpaid.id, paid.id],
   );
   assert.equal(fees[0].receiptReference, null);
-  assert.equal(fees[1].receiptReference, paid.id);
+  assert.match(fees[1].receiptReference, /^RCP-/);
+  assert.equal(fees[0].netAmount, 125);
+  assert.equal(fees[0].paidAmount, 0);
+  assert.equal(fees[0].outstandingAmount, 125);
+  assert.equal(fees[1].paidAmount, 250);
+  assert.equal(fees[1].outstandingAmount, 0);
 });
 
 test("Student profile exposes guardian, education, and primary course details", () => {
@@ -282,7 +318,7 @@ test("Student profile exposes guardian, education, and primary course details", 
     academicStream: "Science",
     primaryCourseId: course.id,
     guardians: [{
-      id: "guardian-profile-test",
+      id: "66666666-6666-4666-8666-666666666666",
       name: "Demo Guardian",
       relation: "Parent",
       phone: "202-555-0199",

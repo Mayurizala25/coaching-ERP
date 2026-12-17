@@ -1,5 +1,5 @@
-import { notFound } from "next/navigation";
+import AdminNotifications from "../../../components/admin/AdminNotifications";
 
-export default function AdminNotificationsPage(): never {
-  notFound();
+export default function AdminNotificationsPage() {
+  return <AdminNotifications />;
 }

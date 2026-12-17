@@ -36,6 +36,20 @@ const {
   formatCourseFeeSchedule,
   validateAcademicClassDetails,
 } = await import(pathToFileURL(courseOptionsPath).href);
+for (const name of ["fee-calculations", "admin-dashboard-summary", "student-fees"]) {
+  const moduleSource = readFileSync(new URL(`./${name}.ts`, import.meta.url), "utf8");
+  const moduleCompiled = ts.transpileModule(moduleSource, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  writeFileSync(path.join(moduleDirectory, `${name}.js`), moduleCompiled);
+}
+const { getAdminDashboardSummary } = await import(
+  pathToFileURL(path.join(moduleDirectory, "admin-dashboard-summary.js")).href,
+);
+const { buildStudentFees } = await import(
+  pathToFileURL(path.join(moduleDirectory, "student-fees.js")).href,
+);
+const { buildFeeReceiptHtml } = await import(new URL("./fee-receipt.ts", import.meta.url));
 after(() => rmSync(moduleDirectory, { recursive: true, force: true }));
 
 function createMemoryStorage() {
@@ -273,6 +287,44 @@ test("fee ledgers support discounts, due dates, plans, partial payments, and rec
 
   const persistedFee = createAdminDataService(storage).fees.listForStudent(student.id).find(({ id }) => id === fee.id);
   assert.equal(persistedFee?.payments.length, 2);
+});
+
+test("discounted paid totals, Student fee details, dashboard revenue, and receipts use recorded payments", () => {
+  const service = createAdminDataService(createMemoryStorage());
+  const student = service.students.list()[0];
+  const fee = service.fees.create(student.id, {
+    description: "Discounted tuition",
+    amount: "10000",
+    discount: "1000",
+  });
+  const partial = service.fees.recordPayment(fee.id, { amount: "4000", method: "upi" });
+  assert.equal(buildStudentFees(service, student.id).find(({ id }) => id === fee.id)?.paidAmount, 4000);
+  assert.equal(buildStudentFees(service, student.id).find(({ id }) => id === fee.id)?.outstandingAmount, 5000);
+  const completed = service.fees.recordPayment(fee.id, { amount: "5000", method: "cash" });
+
+  assert.equal(partial.status, "unpaid");
+  assert.equal(completed.status, "paid");
+  assert.equal(completed.payments.reduce((sum, payment) => sum + Number(payment.amount), 0), 9000);
+  const studentFee = buildStudentFees(service, student.id).find(({ id }) => id === fee.id);
+  assert.equal(studentFee?.netAmount, 9000);
+  assert.equal(studentFee?.paidAmount, 9000);
+  assert.equal(studentFee?.outstandingAmount, 0);
+  assert.match(studentFee?.receiptReference ?? "", /RCP-/);
+  const receipt = buildFeeReceiptHtml({
+    studentName: student.displayName,
+    description: "Discounted tuition",
+    amount: studentFee.paidAmount.toFixed(2),
+    paidAt: completed.paidAt,
+    receiptReference: studentFee.receiptReference,
+  });
+  assert.match(receipt, /₹9000\.00/);
+
+  const summary = getAdminDashboardSummary({
+    feeRecords: [completed],
+    attendanceRecords: [],
+  });
+  assert.equal(summary.fees.paid.amount, "9000");
+  assert.equal(summary.fees.unpaid.amount, "0");
 });
 
 test("schema migration preserves existing students and turns paid legacy fees into receipt history", () => {

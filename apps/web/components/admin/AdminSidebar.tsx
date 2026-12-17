@@ -10,7 +10,8 @@ type IconName =
   | "teachers"
   | "batches"
   | "courses"
-  | "academic";
+  | "academic"
+  | "notifications";
 
 const navigationGroups: Array<{
   label: string;
@@ -37,6 +38,16 @@ const navigationGroups: Array<{
       },
     ],
   },
+  {
+    label: "Communication",
+    items: [
+      {
+        label: "Notifications",
+        href: "/admin/notifications",
+        icon: "notifications",
+      },
+    ],
+  },
 ];
 
 const iconPaths: Record<IconName, string> = {
@@ -50,6 +61,8 @@ const iconPaths: Record<IconName, string> = {
   courses: "M4 5.5A3.5 3.5 0 0 1 7.5 2H20v17H7.5A3.5 3.5 0 0 0 4 22V5.5ZM4 6h16M8 10h8M8 14h6",
   academic:
     "M4 4h16v17H4zM8 2v4M16 2v4M4 9h16M8 13h3M8 17h3",
+  notifications:
+    "M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4",
 };
 
 interface AdminSidebarProps {

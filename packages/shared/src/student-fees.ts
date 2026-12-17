@@ -1,9 +1,13 @@
 import type { AdminDataService, FeeRecord } from "./admin-data";
+import { getFeeNetAmount, getFeeOutstandingAmount, getFeePaidAmount } from "./fee-calculations";
 
 export type StudentFeeView = Pick<
   FeeRecord,
   "id" | "description" | "amount" | "status" | "createdAt" | "paidAt"
 > & {
+  netAmount: number;
+  paidAmount: number;
+  outstandingAmount: number;
   receiptReference: string | null;
 };
 
@@ -23,7 +27,12 @@ export function buildStudentFees(
     status: fee.status,
     createdAt: fee.createdAt,
     paidAt: fee.paidAt,
+    netAmount: getFeeNetAmount(fee),
+    paidAmount: getFeePaidAmount(fee),
+    outstandingAmount: getFeeOutstandingAmount(fee),
     receiptReference:
-      fee.status === "paid" && fee.paidAt ? fee.id : null,
+      fee.status === "paid" && fee.paidAt
+        ? fee.payments.map(({ receiptNumber }) => receiptNumber).join(", ")
+        : null,
   }));
 }

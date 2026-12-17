@@ -19,4 +19,5 @@ export * from "./student-results";
 export * from "./notification-center";
 export * from "./student-attendance";
 export * from "./student-fees";
+export * from "./fee-calculations";
 export * from "./fee-receipt";

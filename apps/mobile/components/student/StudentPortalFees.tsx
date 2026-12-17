@@ -93,7 +93,7 @@ export default function StudentPortalFees({
         html: buildFeeReceiptHtml({
           studentName: student.displayName,
           description: fee.description,
-          amount: fee.amount,
+          amount: fee.paidAmount.toFixed(2),
           paidAt: fee.paidAt,
           receiptReference: fee.receiptReference,
         }),
@@ -180,11 +180,12 @@ export default function StudentPortalFees({
                           : styles.unpaidText,
                       ]}
                     >
-                      {fee.status === "paid" ? "Paid" : "Unpaid"}
+                      {fee.outstandingAmount === 0 && fee.paidAmount > 0 ? "Paid" : fee.paidAmount > 0 ? "Partially paid" : "Outstanding"}
                     </Text>
                   </View>
                 </View>
-                <Text style={styles.amount}>₹{fee.amount}</Text>
+                <Text style={styles.amount}>₹{fee.netAmount.toFixed(2)}</Text>
+                <Text style={styles.receiptDetail}>Paid ₹{fee.paidAmount.toFixed(2)} · Outstanding ₹{fee.outstandingAmount.toFixed(2)}</Text>
                 {fee.receiptReference && fee.paidAt ? (
                   <View style={styles.receipt}>
                     <Text style={styles.receiptTitle}>Payment receipt</Text>

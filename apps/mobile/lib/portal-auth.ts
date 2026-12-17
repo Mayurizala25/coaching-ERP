@@ -3,15 +3,23 @@ import {
   DEMO_ACCOUNT_EMAILS,
   DEMO_STUDENT_ADMISSION_NUMBER,
   ensureDemoStudentData,
+  getCurrentVerifiedPortalUser,
+  signInWithVerifiedPortalRole,
 } from "@coaching-erp/shared";
 import { createMobileAdminDataService } from "./admin-data";
+import {
+  getMobileSupabaseClient,
+  isMobileSupabaseConfigured,
+} from "./supabase";
 
 export type MobilePortalRole = "admin" | "teacher" | "student";
+export type MobileAuthSource = "local-demo" | "supabase";
 
 export interface MobilePortalSession {
   id: string;
   email: string;
   role: MobilePortalRole;
+  authSource: MobileAuthSource;
   teacherId?: string;
   studentId?: string;
 }
@@ -51,7 +59,9 @@ function mapLocalIdentity(
   role: MobilePortalRole,
   email: string,
 ): MobilePortalSession {
-  if (role === "admin") return { id: "local-demo-admin", email, role };
+  if (role === "admin") {
+    return { id: "local-demo-admin", email, role, authSource: "local-demo" };
+  }
 
   const service = createMobileAdminDataService();
   if (__DEV__) ensureDemoStudentData(service);
@@ -67,6 +77,7 @@ function mapLocalIdentity(
       id: matches[0].id,
       email,
       role,
+      authSource: "local-demo",
       teacherId: matches[0].id,
     };
   }
@@ -81,6 +92,7 @@ function mapLocalIdentity(
     id: matches[0].id,
     email,
     role,
+    authSource: "local-demo",
     studentId: matches[0].id,
   };
 }
@@ -127,46 +139,71 @@ async function restoreStoredSession(): Promise<MobilePortalSession | null> {
 }
 
 export async function getCurrentPortalSession(): Promise<MobilePortalSession | null> {
-  return restoreStoredSession();
+  const demoSession = await restoreStoredSession();
+  if (demoSession) return demoSession;
+  if (!isMobileSupabaseConfigured()) return null;
+
+  const user = await getCurrentVerifiedPortalUser(getMobileSupabaseClient());
+  return user ? { ...user, authSource: "supabase" } : null;
 }
 
 export async function signInPortalUser(
   email: string,
   password: string,
 ): Promise<MobilePortalSession> {
-  if (!__DEV__) {
-    throw new Error("Local demo sign-in is available only in Expo Go development mode.");
-  }
-
   const normalizedEmail = email.trim().toLowerCase();
   const configured = getDemoCredentials();
+  const demoEmails = getMobileDemoAccountEmails();
   const matches = (Object.keys(configured) as MobilePortalRole[]).filter(
-    (role) => configured[role].email.toLowerCase() === normalizedEmail,
+    (role) => demoEmails[role].toLowerCase() === normalizedEmail,
   );
-  if (matches.length !== 1) {
-    throw new Error("This email is not configured for an Admin, Teacher, or Student demo account.");
+
+  if (matches.length > 1) {
+    throw new Error("The local demo account configuration is ambiguous.");
   }
 
-  const role = matches[0];
-  if (!role || !configured[role].password) {
-    throw new Error("The local demo credentials are not configured. Check apps/mobile/.env.");
-  }
-  if (password !== configured[role].password) {
-    throw new Error("Invalid email or password.");
+  const demoRole = matches[0];
+  if (demoRole) {
+    if (!__DEV__) {
+      throw new Error("Local demo sign-in is available only in Expo Go development mode.");
+    }
+
+    const credentials = configured[demoRole];
+    if (!credentials.email || !credentials.password) {
+      throw new Error("The local demo credentials are not configured. Check apps/mobile/.env.");
+    }
+    if (password !== credentials.password) {
+      throw new Error("Invalid email or password.");
+    }
+
+    const session = mapLocalIdentity(demoRole, credentials.email);
+    const storedSession: StoredSession = {
+      version: 1,
+      role: demoRole,
+      email: session.email,
+    };
+    await SecureStore.setItemAsync(SESSION_KEY, JSON.stringify(storedSession));
+    return session;
   }
 
-  const session = mapLocalIdentity(role, configured[role].email);
-  const storedSession: StoredSession = {
-    version: 1,
-    role,
-    email: session.email,
-  };
-  await SecureStore.setItemAsync(SESSION_KEY, JSON.stringify(storedSession));
-  return session;
+  const user = await signInWithVerifiedPortalRole(
+    getMobileSupabaseClient(),
+    email,
+    password,
+  );
+  return { ...user, authSource: "supabase" };
 }
 
 export async function signOutPortalUser(): Promise<void> {
-  await SecureStore.deleteItemAsync(SESSION_KEY);
+  const demoSession = await SecureStore.getItemAsync(SESSION_KEY);
+  if (demoSession) {
+    await SecureStore.deleteItemAsync(SESSION_KEY);
+    return;
+  }
+
+  if (!isMobileSupabaseConfigured()) return;
+  const { error } = await getMobileSupabaseClient().auth.signOut();
+  if (error) throw new Error("Unable to sign out. Please try again.");
 }
 
 export function getPortalPath(role: MobilePortalRole): string {

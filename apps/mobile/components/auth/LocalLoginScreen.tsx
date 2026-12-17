@@ -130,7 +130,7 @@ export default function LocalLoginScreen({
               <View style={styles.cardHeading}>
                 <Text style={styles.sectionTitle}>Sign in</Text>
                 <Text style={styles.sectionDescription}>
-                  Use your account email and password.
+                  Use your institute account. Demo sign-in below stays local to this device.
                 </Text>
               </View>
 

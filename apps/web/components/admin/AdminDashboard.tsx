@@ -290,13 +290,9 @@ export default function AdminDashboard() {
   const currentMonthKey = todayKey.slice(0, 7);
   const monthRevenue = sumExactAmounts(
     feeRecords
-      .filter(
-        (fee) =>
-          fee.status === "paid" &&
-          fee.paidAt !== null &&
-          getLocalDateKey(new Date(fee.paidAt)).slice(0, 7) === currentMonthKey,
-      )
-      .map((fee) => fee.amount),
+      .flatMap((fee) => fee.payments)
+      .filter((payment) => getLocalDateKey(new Date(payment.paidAt)).slice(0, 7) === currentMonthKey)
+      .map((payment) => payment.amount),
   );
   const activeBatches = batches.filter(
     (batch) => !batch.endDate || batch.endDate >= todayKey,
@@ -416,7 +412,7 @@ export default function AdminDashboard() {
               const feeSummary = summary.fees[status];
               return (
                 <div className={styles.summaryValue} key={status}>
-                  <span>{status === "paid" ? "Paid" : "Unpaid"}</span>
+                  <span>{status === "paid" ? "Paid" : "Outstanding"}</span>
                   <strong>
                     {isDataLoading
                       ? "…"

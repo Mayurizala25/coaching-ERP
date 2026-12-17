@@ -3239,14 +3239,6 @@ export function ensureDemoStudentData(
   service: AdminDataService,
 ): { student: StudentRecord; course: CourseRecord; batch: BatchRecord } {
   const courses = service.courses.list();
-  const course = courses.find(({ name }) => name === "Mathematics");
-  if (!course) {
-    throw new AdminDataError(
-      "not-found",
-      "The existing demo Mathematics course is unavailable.",
-    );
-  }
-
   const demoBatches = service.batches
     .list()
     .filter(
@@ -3254,6 +3246,16 @@ export function ensureDemoStudentData(
         code === DEMO_STUDENT_BATCH_CODE ||
         code.startsWith(`${DEMO_STUDENT_BATCH_CODE}-`),
     );
+  const course =
+    courses.find(({ id }) =>
+      demoBatches.some((batch) => batch.courseId === id),
+    ) ?? courses[0];
+  if (!course) {
+    throw new AdminDataError(
+      "not-found",
+      "No academic course is available for the Student demo account.",
+    );
+  }
   if (
     demoBatches.filter(({ code }) => code === DEMO_STUDENT_BATCH_CODE).length > 1
   ) {
@@ -3262,12 +3264,6 @@ export function ensureDemoStudentData(
   const preferredBatch = demoBatches.find(
     ({ code }) => code === DEMO_STUDENT_BATCH_CODE,
   );
-  if (preferredBatch && preferredBatch.courseId !== course.id) {
-    throw new AdminDataError(
-      "relationship-conflict",
-      "The Student demo Batch is assigned to a different course.",
-    );
-  }
   const teacherBatchIds = new Set(
     service.teacherBatchAssignments.list().map(({ batchId }) => batchId),
   );
@@ -3287,7 +3283,9 @@ export function ensureDemoStudentData(
         enrolledDemoBatchIds.has(candidate.id) &&
         !teacherBatchIds.has(candidate.id),
     ) ??
-    (preferredBatch && !teacherBatchIds.has(preferredBatch.id)
+    (preferredBatch &&
+    preferredBatch.courseId === course.id &&
+    !teacherBatchIds.has(preferredBatch.id)
       ? preferredBatch
       : undefined) ??
     demoBatches.find(
@@ -3295,13 +3293,6 @@ export function ensureDemoStudentData(
         candidate.courseId === course.id &&
         !teacherBatchIds.has(candidate.id),
     );
-  if (!batch && demoBatches.some(({ courseId }) => courseId !== course.id)) {
-    throw new AdminDataError(
-      "relationship-conflict",
-      "A Student demo Batch is assigned to a different course.",
-    );
-  }
-
   const students = service.students.list();
   const matchingStudents = students.filter(
     ({ admissionNumber }) =>

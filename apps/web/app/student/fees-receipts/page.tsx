@@ -116,7 +116,7 @@ export default function StudentFeesReceiptsPage() {
         buildFeeReceiptHtml({
           studentName: student.displayName,
           description: fee.description,
-          amount: fee.amount,
+          amount: fee.paidAmount.toFixed(2),
           paidAt: fee.paidAt,
           receiptReference: fee.receiptReference,
         }),
@@ -283,9 +283,13 @@ export default function StudentFeesReceiptsPage() {
                               </time>
                             </div>
                             <div className={styles.resultScore}>
-                              <strong>₹{fee.amount}</strong>
-                              <span>{fee.status === "paid" ? "Paid" : "Unpaid"}</span>
+                              <strong>₹{fee.netAmount.toFixed(2)}</strong>
+                              <span>{fee.outstandingAmount === 0 && fee.paidAmount > 0 ? "Paid" : fee.paidAmount > 0 ? "Partially paid" : "Outstanding"}</span>
                             </div>
+                          </div>
+                          <div className={styles.resultSubjectList}>
+                            <div className={styles.resultSubjectRow}><span>Paid</span><strong>₹{fee.paidAmount.toFixed(2)}</strong></div>
+                            <div className={styles.resultSubjectRow}><span>Outstanding</span><strong>₹{fee.outstandingAmount.toFixed(2)}</strong></div>
                           </div>
                           {fee.receiptReference && fee.paidAt ? (
                             <>

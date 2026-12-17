@@ -1,6 +1,7 @@
 .env
 .env.*
 !.env.example
+/APIKEY.txt
 supabase/.temp/
 node_modules/
 .next/
@@ -9,3 +10,13 @@ dist/
 build/
 coverage/
 *.tsbuildinfo
+
+# Playwright
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+/playwright/.auth/
+
+# TestSprite failure artifacts
+.testsprite/

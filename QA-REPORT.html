@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Coaching Institute ERP - QA Report</title>
+    <style>
+      :root { color-scheme: light; font-family: Segoe UI, Arial, sans-serif; color: #172033; background: #f3f5f9; }
+      body { max-width: 1080px; margin: 0 auto; padding: 32px 20px 56px; line-height: 1.55; }
+      header, section { margin-bottom: 20px; padding: 22px; border: 1px solid #dfe4ec; border-radius: 12px; background: #fff; }
+      h1, h2 { margin-top: 0; color: #18243a; }
+      h1 { margin-bottom: 4px; font-size: 30px; }
+      h2 { margin-bottom: 12px; font-size: 19px; }
+      p { margin: 8px 0; }
+      .meta, .muted { color: #596579; }
+      .status { display: inline-block; padding: 4px 10px; border-radius: 99px; color: #075b3b; background: #e6f7ee; font-weight: 700; }
+      .caution { padding: 12px 14px; border-left: 4px solid #d58a14; background: #fff7e8; }
+      table { width: 100%; border-collapse: collapse; }
+      th, td { padding: 10px 8px; border-bottom: 1px solid #e8ebf0; text-align: left; vertical-align: top; }
+      th { color: #3a4659; font-size: 13px; }
+      code { padding: 2px 5px; border-radius: 4px; background: #f0f2f6; }
+      a { color: #3156bb; }
+      ul { margin: 8px 0 0; padding-left: 22px; }
+      li { margin: 5px 0; }
+      @media (max-width: 640px) { body { padding: 16px 10px 32px; } header, section { padding: 16px; } table { font-size: 13px; } }
+    </style>
+  </head>
+  <body>
+    <header>
+      <p class="meta">Coaching Institute ERP | QA run: 2026-12-15</p>
+      <h1>Quality Assurance Report</h1>
+      <p><span class="status">Local QA passed</span></p>
+      <p>
+        Verified the current Website demo workflows, shared business rules, and
+        local login/RLS foundation. Browser tests used isolated Playwright
+        contexts and fictional demo records; no existing user records were
+        reset or changed.
+      </p>
+      <p><a href="./playwright-report/index.html">Open detailed Playwright HTML results</a></p>
+    </header>
+
+    <section>
+      <h2>Validation summary</h2>
+      <table>
+        <thead><tr><th>Check</th><th>Result</th><th>Scope</th></tr></thead>
+        <tbody>
+          <tr><td>Playwright</td><td>34 passed, 0 failed</td><td>17 checks each in Google Chrome Desktop and Pixel 7 mobile emulation</td></tr>
+          <tr><td>Shared tests</td><td>43 passed, 0 failed</td><td>Fees, dashboard totals, student/teacher boundaries, notification drafts, and verified account roles</td></tr>
+          <tr><td>Lint</td><td>Passed</td><td><code>pnpm lint</code></td></tr>
+          <tr><td>Typecheck</td><td>Passed</td><td><code>pnpm typecheck</code> across shared, web, and mobile packages</td></tr>
+          <tr><td>Auth/RLS migration</td><td>Passed local integration checks</td><td>Disposable PostgreSQL 16 with stubbed Supabase Auth objects; no remote project used</td></tr>
+          <tr><td>Production web build</td><td>Passed before the notification UI addition</td><td>Final notification UI was verified by lint, typecheck, and both Playwright projects; the build was not rerun to avoid disrupting the active shared development server</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>Portal coverage</h2>
+      <table>
+        <thead><tr><th>Portal</th><th>Coverage</th><th>Result</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>Admin</td>
+            <td>All current Admin route destinations; student admission advances from Personal to Academic; notification template preview, local draft save, and persistence after reload.</td>
+            <td>Passed</td>
+          </tr>
+          <tr>
+            <td>Teacher</td>
+            <td>All current Teacher destinations; attendance marking validates the roster and saves marks only to the isolated local demo store.</td>
+            <td>Passed</td>
+          </tr>
+          <tr>
+            <td>Student</td>
+            <td>All current Student destinations; fee records remain read-only; Student sessions are redirected away from Admin and Teacher routes.</td>
+            <td>Passed</td>
+          </tr>
+          <tr>
+            <td>Login</td>
+            <td>Form validation, password visibility, demo-account controls, local demo sign-in, and rejected credentials.</td>
+            <td>Passed</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>Issues resolved</h2>
+      <ul>
+        <li>Added reproducible shared-test commands and repaired the invalid guardian UUID in the shared student-route fixture.</li>
+        <li>Prepared verified Supabase Auth sessions, Expo SecureStore persistence, and default-deny profile/role RLS without exposing a service-role key. Supabase-authenticated sessions cannot open local demo records.</li>
+        <li>Restored the approved Website Admin notifications workflow that previously returned 404. It reuses shared local draft/preview rules and does not send messages.</li>
+        <li>Documented the restored login/role migration and its validation boundary in the README and decision log.</li>
+        <li>Confirmed root <code>APIKEY.txt</code> is ignored and untracked. Its contents were not printed or included in this report.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Remaining limits and open decisions</h2>
+      <p class="caution">
+        This is not a production-readiness or cross-platform synchronization sign-off.
+      </p>
+      <ul>
+        <li>Website and Expo business records remain in separate local stores. No records were imported, and no operational Website-Expo sync is implemented.</li>
+        <li>The migration was exercised only on disposable local PostgreSQL with Auth stubs. It was not applied to, or tested against, any Supabase project.</li>
+        <li>Operational-table schemas and mappings, business-data RLS, provisioning beyond the first Admin, conflict handling, and an isolated non-production Supabase target remain open under D0-52.</li>
+        <li>Expo Go device interactions were not tested on a physical device or emulator in this run.</li>
+        <li>Committed-secret history was not audited. The APIKEY check covered only the local file's ignore/tracking status; its value remains undisclosed.</li>
+        <li>The final production build was not repeated after the notifications UI change because a shared development server was active. That change passed typecheck, lint, and desktop/mobile browser tests.</li>
+      </ul>
+    </section>
+
+    <p class="meta">Detailed test artifacts and traces, when available, are included in the linked Playwright report.</p>
+  </body>
+</html>

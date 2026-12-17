@@ -1,0 +1,54 @@
+Coaching ERP Playwright QA Report
+Date: 2026-12-14 (Asia/Calcutta)
+
+Scope
+-----
+Ran the existing root Playwright suite only. The configured projects are Google Chrome Desktop and Google Chrome Mobile (Pixel 7 emulation). The suite currently covers the Skillora ERP login page: page elements, empty and malformed input validation, password visibility, demo email buttons, and rejection of incorrect credentials. The existing webServer command started the web application through the project configuration.
+
+Configuration and constraints
+-----------------------------
+Used the existing pnpm installation, dependencies, Playwright configuration, tests, and local web server setup. No packages were downloaded, installed, or added. No authentication behavior was bypassed, and no successful sign-in or protected route was simulated. No other development work was performed.
+
+Initial test run
+----------------
+Command: pnpm exec playwright test
+Result: 18 test cases were scheduled (9 per project). The run reached all 18 cases. Four passed and fourteen failed because broad getByLabel('Email') and getByLabel('Password') locators also matched demo buttons whose aria-label values contain those words. Playwright reported strict mode violations. This affected seven cases in each project. These failures were test selector errors; the visible inputs had the expected values in the captured contexts. The incorrect-credentials case did not reach credential submission because its locator failed first.
+
+Changes made
+-------------
+Updated tests/example.spec.ts to target the form inputs with getByRole('textbox', { name: 'Email' }) and getByRole('textbox', { name: 'Password' }). Applied to visibility assertions, input fills, demo-button email assertions, and the incorrect-credentials test. This narrows ambiguous locators while preserving all assertions and normal authentication behavior. No application source, application configuration, test expectations, or authentication code was changed.
+
+Rerun status
+------------
+The selector-corrected suite was rerun with the existing command, pnpm exec playwright test. Playwright scheduled all 18 cases across desktop and mobile and printed progress through [18/18] with no assertion failure output. After the last case, the runner remained open without printing its summary. It was interrupted to regain control, so the command exited with code 1 and did not provide a final pass/fail summary. A subsequent read-only attempt to inspect its result files was blocked by CreateProcessWithLogonW error 1909. Thus individual assertion outcomes are not independently verified from a completed Playwright result.
+
+Tests passed/failed
+-------------------
+Initial run before correction: 4 passed and 14 failed due to ambiguous Playwright locators. Follow-up corrected run: all 18 cases reached Playwright's final [18/18] progress marker, without any failure details printed, but the runner did not exit or emit a summary and was interrupted (exit code 1). Do not count this as a verified full pass. Final pass/fail totals after correction remain unavailable.
+
+Bugs fixed
+----------
+Fixed ambiguous test selectors that matched both form inputs and demo controls. This repairs the test harness; the observed evidence does not establish an application bug.
+
+Not changed
+-----------
+Application behavior and source, login/authentication flow, credentials, test coverage and expected outcomes, Playwright configuration, dependency versions, and installed packages. No tests were weakened or skipped.
+
+Unresolved issues
+-----------------
+1. Playwright's corrected run hung after reporting [18/18], without a final summary; determine why the test process or web server did not shut down, then rerun to obtain a clean exit and verified totals.
+2. The shell launcher returned CreateProcessWithLogonW error 1909 for a subsequent result-file inspection. The current shell had worked to start Playwright, but the follow-up shell could not start.
+3. Although the incorrect-credentials case reached its test progress step and emitted no visible assertion error, its result is not confirmed by a completed test summary.
+4. The suite covers only login-page behavior; other ERP routes and workflows were not exercised.
+
+Follow-up verification attempt (2026-12-14)
+-------------------------------------------
+The first attempt after the selector correction could not start because process creation returned CreateProcessWithLogonW error 1909. On a later attempt, the shell started and the existing test command ran through all 18 Playwright progress steps. The Playwright command did not finish or print a summary; it was interrupted. A subsequent read-only result inspection again failed at shell process creation with error 1909. No packages were installed or downloaded. During this follow-up, no test or application source was changed; this run exercised the selector correction already present in tests/example.spec.ts.
+
+Final verified results
+----------------------
+Desktop and mobile were both exercised: the configured run reached all 18 test progress steps. No failure details were printed after the earlier locator fix, but the runner hung after [18/18], was interrupted, and exited with code 1 without a summary. The only verified numerical outcomes are from the original pre-fix run (4 passed, 14 failed). There is no verified post-fix pass/fail total. Resolve the runner shutdown and intermittent shell-launch failure, then rerun pnpm exec playwright test and capture its final summary.
+
+Investigation follow-up (2026-12-14)
+------------------------------------
+Attempted read-only inspection of playwright.config.ts, tests/example.spec.ts, package.json, the last-run marker, test-results artifacts, and active Node/Chrome processes before changing anything. The command could not start because the shell launcher again returned CreateProcessWithLogonW error 1909. Therefore no process inventory, completed test result, or server shutdown status could be verified in this follow-up. No configuration, cleanup code, application code, tests, or dependencies were changed. No new test run started. The cause of the post-[18/18] hang remains undiagnosed; it cannot yet be attributed to test cleanup, browser processes, or webServer shutdown. Next action is to restore shell process creation, inspect the Playwright result artifacts and process tree, then make a narrowly evidenced cleanup/configuration fix and rerun both projects to completion.
