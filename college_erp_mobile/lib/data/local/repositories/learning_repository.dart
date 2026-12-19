@@ -89,9 +89,13 @@ class LearningRepository {
     final rows = await db.rawQuery(
       '''
       SELECT a.*, c.name AS course_name, b.name AS batch_name
+             , s.file_path AS submission_path, s.submitted_at
       FROM student_assignments a
       JOIN batches b ON b.id = a.batch_id AND b.student_id = a.student_id
       JOIN courses c ON c.id = b.course_id
+      LEFT JOIN student_assignment_submissions s
+        ON s.assignment_id = COALESCE(a.teacher_assignment_id, a.id)
+        AND s.student_id = a.student_id
       WHERE a.student_id = ?
       ORDER BY a.due_at, a.title
       ''',
@@ -106,7 +110,7 @@ class LearningRepository {
     final db = await database.database;
     final rows = await db.rawQuery(
       '''
-      SELECT a.id, a.title, a.due_at, b.id AS batch_id, b.name AS batch_name,
+      SELECT a.id, a.title, a.due_at, a.file_path, b.id AS batch_id, b.name AS batch_name,
              c.id AS course_id, c.name AS course_name
       FROM teacher_assignments a
       JOIN batches b ON b.id = a.batch_id AND b.teacher_id = a.teacher_id
@@ -122,6 +126,7 @@ class LearningRepository {
             id: row['id']! as String,
             title: row['title']! as String,
             dueAt: DateTime.parse(row['due_at']! as String),
+            filePath: row['file_path'] as String?,
             batchId: row['batch_id']! as String,
             batchName: row['batch_name']! as String,
             courseId: row['course_id']! as String,
@@ -129,6 +134,159 @@ class LearningRepository {
           ),
         )
         .toList();
+  }
+
+  Future<void> createTeacherAssignment({
+    required String teacherId,
+    required String batchId,
+    required String title,
+    required DateTime dueAt,
+    required String filePath,
+  }) async {
+    final db = await database.database;
+    final batch = await db.query(
+      'batches',
+      columns: ['id', 'course_id'],
+      where: 'id = ? AND teacher_id = ?',
+      whereArgs: [batchId, teacherId],
+      limit: 1,
+    );
+    if (batch.isEmpty) {
+      throw ArgumentError('Choose one of your assigned batches.');
+    }
+    final nowId = DateTime.now().microsecondsSinceEpoch.toString();
+    final assignmentId = 'assignment-$nowId';
+    final enrolled = await db.query(
+      'batches',
+      columns: ['id', 'student_id'],
+      where: 'course_id = ? AND student_id IS NOT NULL',
+      whereArgs: [batch.first['course_id']],
+    );
+    await db.transaction((txn) async {
+      await txn.insert('teacher_assignments', {
+        'id': assignmentId,
+        'teacher_id': teacherId,
+        'batch_id': batchId,
+        'title': title.trim(),
+        'due_at': dueAt.toIso8601String(),
+        'file_path': filePath,
+      });
+      for (final row in enrolled) {
+        await txn.insert('student_assignments', {
+          'id': '$assignmentId:${row['student_id']}',
+          'student_id': row['student_id'],
+          'batch_id': row['id'],
+          'title': title.trim(),
+          'due_at': dueAt.toIso8601String(),
+          'file_path': filePath,
+          'teacher_assignment_id': assignmentId,
+        });
+      }
+    });
+  }
+
+  Future<void> submitStudentAssignment({
+    required String studentId,
+    required String assignmentId,
+    required String filePath,
+  }) async {
+    final db = await database.database;
+    final enrollment = await db.query(
+      'student_assignments',
+      columns: ['id', 'teacher_assignment_id'],
+      where: '(id = ? OR teacher_assignment_id = ?) AND student_id = ?',
+      whereArgs: [assignmentId, assignmentId, studentId],
+      limit: 1,
+    );
+    if (enrollment.isEmpty) {
+      throw ArgumentError('This assignment is not linked to your account.');
+    }
+    final linkedAssignmentId =
+        enrollment.first['teacher_assignment_id'] as String? ?? assignmentId;
+    await db.insert(
+      'student_assignment_submissions',
+      {
+        'assignment_id': linkedAssignmentId,
+        'student_id': studentId,
+        'file_path': filePath,
+        'submitted_at': DateTime.now().toIso8601String(),
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<void> publishTeacherNote({
+    required String teacherId,
+    required String batchId,
+    required String name,
+    required String filePath,
+  }) async {
+    final db = await database.database;
+    final assigned = await db.query(
+      'batches',
+      columns: ['course_id'],
+      where: 'id = ? AND teacher_id = ?',
+      whereArgs: [batchId, teacherId],
+    );
+    if (assigned.isEmpty) {
+      throw ArgumentError('Choose one of your assigned batches.');
+    }
+    final rows = await db.query(
+      'batches',
+      columns: ['id', 'student_id'],
+      where: 'course_id = ? AND student_id IS NOT NULL',
+      whereArgs: [assigned.first['course_id']],
+    );
+    final id = DateTime.now().microsecondsSinceEpoch.toString();
+    final moduleId = 'teacher-note-module-$id';
+    await db.transaction((txn) async {
+      await txn.insert('teacher_content_modules', {
+        'id': moduleId,
+        'teacher_id': teacherId,
+        'batch_id': batchId,
+        'title': 'Notes · $name',
+        'is_published': 1,
+      });
+      await txn.insert('teacher_academic_materials', {
+        'id': 'teacher-note-$id',
+        'teacher_id': teacherId,
+        'batch_id': batchId,
+        'module_id': moduleId,
+        'name': name,
+        'type': 'PDF notes',
+        'is_published': 1,
+        'file_path': filePath,
+      });
+      for (final row in rows) {
+        final studentId = row['student_id'] as String?;
+        if (studentId == null) continue;
+        await txn.insert('student_materials', {
+          'id': 'student-note-$id:$studentId',
+          'student_id': studentId,
+          'batch_id': row['id'],
+          'name': name,
+          'format': 'PDF',
+          'uploaded_at': DateTime.now().toIso8601String(),
+          'is_published': 1,
+          'file_path': filePath,
+        });
+      }
+    });
+  }
+
+  Future<List<Map<String, Object?>>> getTeacherSubmissions({
+    required String teacherId,
+    required String assignmentId,
+  }) async {
+    final db = await database.database;
+    return db.rawQuery('''
+      SELECT s.student_id, s.file_path, s.submitted_at
+      FROM student_assignment_submissions s
+      JOIN teacher_assignments a ON a.id = s.assignment_id
+      JOIN batches b ON b.id = a.batch_id AND b.teacher_id = a.teacher_id
+      WHERE a.teacher_id = ? AND a.id = ?
+      ORDER BY s.submitted_at DESC
+    ''', [teacherId, assignmentId]);
   }
 
   Future<List<LocalStudentMaterial>> getStudentMaterials(
@@ -297,7 +455,7 @@ class LearningRepository {
 
     final materialRows = await db.rawQuery(
       '''
-      SELECT r.id, r.name, r.type, r.batch_id, m.title AS module_title,
+      SELECT r.id, r.name, r.type, r.batch_id, r.file_path, m.title AS module_title,
              c.name AS course_name, b.name AS batch_name
       FROM teacher_academic_materials r
       JOIN teacher_content_modules m
@@ -319,6 +477,7 @@ class LearningRepository {
             courseName: row['course_name']! as String,
             batchId: row['batch_id']! as String,
             batchName: row['batch_name']! as String,
+            filePath: row['file_path'] as String?,
           ),
         )
         .toList();
@@ -661,5 +820,69 @@ class LearningRepository {
         }, conflictAlgorithm: ConflictAlgorithm.replace);
       }
     });
+  }
+
+  Future<List<LocalTeacherSelfAttendance>> getTeacherSelfAttendance(
+    String teacherId,
+  ) async {
+    final db = await database.database;
+    final rows = await db.query(
+      'teacher_self_attendance',
+      where: 'teacher_id = ?',
+      whereArgs: [teacherId],
+      orderBy: 'attendance_date DESC',
+    );
+    return rows
+        .map(
+          (row) => LocalTeacherSelfAttendance(
+            date: row['attendance_date'] as String,
+            status: row['status'] as String,
+            markedAt: row['marked_at'] as String,
+          ),
+        )
+        .toList();
+  }
+
+  Future<LocalTeacherSelfAttendance> saveTeacherSelfAttendance({
+    required String teacherId,
+    required String date,
+    required String status,
+  }) async {
+    if (status != 'present' && status != 'absent') {
+      throw ArgumentError('Choose Present or Absent.');
+    }
+    final db = await database.database;
+    final existing = await db.query(
+      'teacher_self_attendance',
+      where: 'teacher_id = ? AND attendance_date = ?',
+      whereArgs: [teacherId, date],
+      limit: 1,
+    );
+    if (existing.isNotEmpty) {
+      return LocalTeacherSelfAttendance(
+        date: existing.first['attendance_date'] as String,
+        status: existing.first['status'] as String,
+        markedAt: existing.first['marked_at'] as String,
+      );
+    }
+    final markedAt = DateTime.now().toIso8601String();
+    await db.insert('teacher_self_attendance', {
+      'teacher_id': teacherId,
+      'attendance_date': date,
+      'status': status,
+      'marked_at': markedAt,
+    }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    final rows = await db.query(
+      'teacher_self_attendance',
+      where: 'teacher_id = ? AND attendance_date = ?',
+      whereArgs: [teacherId, date],
+      limit: 1,
+    );
+    final row = rows.single;
+    return LocalTeacherSelfAttendance(
+      date: row['attendance_date'] as String,
+      status: row['status'] as String,
+      markedAt: row['marked_at'] as String,
+    );
   }
 }

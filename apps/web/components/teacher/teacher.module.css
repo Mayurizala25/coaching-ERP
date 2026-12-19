@@ -5017,3 +5017,31 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Final compact layout values after module-specific styling. */
+.sidebar { width: 248px; }
+.workspace { margin-left: 248px; }
+.brand { min-height: 68px; }
+.workspaceLabel { margin-top: 14px; }
+.navigationLink { min-height: 38px; }
+.topbar { min-height: 68px; }
+.content { padding: 26px clamp(20px, 2.5vw, 34px) 28px; }
+.page { gap: 20px; }
+.pageHeader h1 { font-size: clamp(27px, 2.5vw, 34px); }
+.dashboard, .stack { gap: 16px; }
+.kpiGrid, .studentSummary { gap: 12px; }
+.kpiCard { min-height: 122px; padding: 17px; }
+.panel { padding: clamp(17px, 1.8vw, 22px); }
+.panelHeader { margin-bottom: 16px; }
+
+@media (max-width: 780px) {
+  .sidebar { width: 252px; }
+  .workspace { margin-left: 0; }
+}
+
+@media (max-width: 520px) {
+  .content { padding: 16px 14px 28px; }
+  .page { gap: 16px; }
+  .panel { padding: 15px; }
+  .kpiGrid, .studentSummary { gap: 9px; }
+}

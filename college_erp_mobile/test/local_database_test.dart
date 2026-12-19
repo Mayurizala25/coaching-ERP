@@ -124,24 +124,51 @@ void main() {
     expect(await teachers.getById(teacher.id), isNull);
   });
 
+  test('Teacher self-attendance persists once per local date', () async {
+    final first = await learning.saveTeacherSelfAttendance(
+      teacherId: 'TCH-DEMO-001',
+      date: '2026-12-17',
+      status: 'present',
+    );
+    final duplicate = await learning.saveTeacherSelfAttendance(
+      teacherId: 'TCH-DEMO-001',
+      date: '2026-12-17',
+      status: 'absent',
+    );
+    final history = await learning.getTeacherSelfAttendance('TCH-DEMO-001');
+    final savedForDate = history.where((record) => record.date == '2026-12-17');
+
+    expect(duplicate.status, first.status);
+    expect(duplicate.markedAt, first.markedAt);
+    expect(savedForDate, hasLength(1));
+    expect(savedForDate.single.status, 'present');
+  });
+
   test(
     'Student learning screens read only their persisted local records',
     () async {
       expect(
-        (await learning.getStudentCourses('STU-DEMO-001')).single.code,
-        'MTH-101',
+        (await learning.getStudentCourses(
+          'STU-DEMO-001',
+        )).map((course) => course.code),
+        containsAll(<String>{
+          'MTH-101',
+          'PHY-101',
+          'ENG-101',
+          'CSC-101',
+          'HST-101',
+        }),
       );
+      expect((await learning.getStudentBatches('STU-DEMO-001')), hasLength(5));
+      expect(await learning.getStudentSessions('STU-DEMO-001'), hasLength(10));
+      expect(await learning.getStudentAttendance('STU-DEMO-001'), hasLength(5));
       expect(
-        (await learning.getStudentBatches('STU-DEMO-001')).single.id,
-        'STU-DEMO-BATCH',
+        (await learning.getStudentLiveClasses(
+          'STU-DEMO-001',
+        )).map((liveClass) => liveClass.title),
+        contains('Algebra doubt-clearing session'),
       );
-      expect(await learning.getStudentSessions('STU-DEMO-001'), hasLength(4));
-      expect(await learning.getStudentAttendance('STU-DEMO-001'), hasLength(2));
-      expect(
-        (await learning.getStudentLiveClasses('STU-DEMO-001')).single.title,
-        'Algebra doubt-clearing session',
-      );
-      expect(await learning.getStudentFees('STU-DEMO-001'), hasLength(2));
+      expect(await learning.getStudentFees('STU-DEMO-001'), hasLength(5));
       expect(await learning.getTeacherRoster('TCH-DEMO-001'), hasLength(5));
       expect(await learning.getTeacherRoster('TCH-OTHER'), isEmpty);
     },
@@ -266,13 +293,29 @@ void main() {
       });
 
       final academic = await learning.getTeacherAcademicData('TCH-DEMO-001');
-      expect(academic.courses, hasLength(1));
-      expect(academic.courses.single.name, 'Mathematics');
-      expect(academic.courses.single.batches.single.id, 'math-morning');
-      expect(academic.modules, hasLength(2));
+      expect(academic.courses, hasLength(5));
+      expect(
+        academic.courses.map((course) => course.name),
+        containsAll(<String>{
+          'Mathematics',
+          'Applied Sciences',
+          'English Foundations',
+          'Computer Fundamentals',
+          'World History',
+        }),
+      );
+      expect(
+        academic.courses
+            .singleWhere((course) => course.name == 'Mathematics')
+            .batches
+            .single
+            .id,
+        'math-morning',
+      );
+      expect(academic.modules, hasLength(5));
       expect(academic.modules.first.lessons, hasLength(2));
       expect(academic.modules.first.resourceCount, 2);
-      expect(academic.materials, hasLength(4));
+      expect(academic.materials, hasLength(10));
 
       final unrelatedTeacher = await learning.getTeacherAcademicData(
         'TCH-OTHER',
@@ -308,13 +351,13 @@ void main() {
       final academic = await LearningRepository(
         upgradedDatabase,
       ).getTeacherAcademicData('TCH-DEMO-001');
-      expect(academic.modules, hasLength(2));
-      expect(academic.materials, hasLength(4));
+      expect(academic.modules, hasLength(5));
+      expect(academic.materials, hasLength(10));
       expect(
         (await LearningRepository(
           upgradedDatabase,
         ).getTeacherLiveClasses('TCH-DEMO-001')),
-        hasLength(1),
+        hasLength(5),
       );
     } finally {
       await upgradedDatabase.deleteDatabase();
@@ -380,12 +423,15 @@ void main() {
 
   test('Teacher Operations load only assigned SQLite records', () async {
     final operations = await learning.getTeacherOperationsData('TCH-DEMO-001');
-    expect(operations.batches.map((batch) => batch.id), ['math-morning']);
-    expect(operations.sessions, hasLength(3));
+    expect(operations.batches, hasLength(5));
+    expect(operations.sessions, hasLength(5));
     expect(operations.learners, hasLength(6));
     expect(operations.attendance['attendance-yesterday'], hasLength(6));
-    expect(operations.liveClasses, hasLength(1));
-    expect(operations.liveClasses.single.title, 'Algebra practice session');
+    expect(operations.liveClasses, hasLength(5));
+    expect(
+      operations.liveClasses.map((liveClass) => liveClass.title),
+      contains('Algebra practice session'),
+    );
 
     final otherTeacher = await learning.getTeacherOperationsData('TCH-OTHER');
     expect(otherTeacher.batches, isEmpty);
@@ -524,9 +570,9 @@ void main() {
       container.read(studentBatchesProvider.future),
       container.read(studentSessionsProvider.future),
     ]);
-    expect(results[0], hasLength(1));
-    expect(results[1], hasLength(1));
-    expect(results[2], hasLength(4));
+    expect(results[0], hasLength(5));
+    expect(results[1], hasLength(5));
+    expect(results[2], hasLength(greaterThanOrEqualTo(5)));
     container.dispose();
   });
 }

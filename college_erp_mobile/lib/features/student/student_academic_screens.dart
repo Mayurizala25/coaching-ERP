@@ -40,6 +40,17 @@ class _StudentAcademicScreenState extends ConsumerState<StudentAcademicScreen> {
   }
 
   @override
+  void didUpdateWidget(covariant StudentAcademicScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.moduleId != widget.moduleId) {
+      _searchController.clear();
+      _courseFilter = '';
+      _selectedBatch = '';
+      _contentTab = 'modules';
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final courses = ref.watch(studentCoursesProvider);
     final batches = ref.watch(studentBatchesProvider);
@@ -92,6 +103,7 @@ class _StudentAcademicScreenState extends ConsumerState<StudentAcademicScreen> {
         : 'Classes scheduled for your enrolled batches.';
 
     return SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: responsivePagePadding(context),
       child: Center(
         child: ConstrainedBox(
@@ -100,18 +112,15 @@ class _StudentAcademicScreenState extends ConsumerState<StudentAcademicScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Student  /  $title',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 10),
-              Text(
                 title,
                 key: ValueKey('student-${widget.moduleId}-title'),
-                style: Theme.of(context).textTheme.titleLarge,
+                style: Theme.of(
+                  context,
+                ).textTheme.titleLarge?.copyWith(fontSize: 22, height: 1.15),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 3),
               Text(subtitle, style: Theme.of(context).textTheme.bodyMedium),
-              const SizedBox(height: 16),
+              const SizedBox(height: 8),
               if (_isCourses)
                 _buildCourses(context, courses, batches)
               else if (_isBatches)
@@ -165,7 +174,7 @@ class _StudentAcademicScreenState extends ConsumerState<StudentAcademicScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         _Panel(
           title: 'Search courses and batches',
           subtitle: 'Find an enrolled course by name, code, or batch.',
@@ -175,15 +184,48 @@ class _StudentAcademicScreenState extends ConsumerState<StudentAcademicScreen> {
               TextField(
                 key: const ValueKey('student-course-search'),
                 controller: _searchController,
-                decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.search),
-                  hintText: 'Search course, code, or batch',
-                ),
+                textInputAction: TextInputAction.search,
+                decoration:
+                    const InputDecoration(
+                      prefixIcon: Icon(Icons.search),
+                      hintText: 'Search course, code, or batch',
+                    ).copyWith(
+                      suffixIcon: _searchController.text.isEmpty
+                          ? null
+                          : IconButton(
+                              key: const ValueKey(
+                                'student-course-clear-search',
+                              ),
+                              tooltip: 'Clear search',
+                              onPressed: () {
+                                _searchController.clear();
+                                setState(() {});
+                              },
+                              icon: const Icon(Icons.close_rounded),
+                            ),
+                    ),
                 onChanged: (_) => setState(() {}),
               ),
-              const SizedBox(height: 12),
-              Text('Category', style: Theme.of(context).textTheme.bodySmall),
-              const SizedBox(height: 6),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Category',
+                      style: Theme.of(context).textTheme.labelLarge,
+                    ),
+                  ),
+                  if (_courseFilter.isNotEmpty ||
+                      _searchController.text.isNotEmpty)
+                    TextButton.icon(
+                      key: const ValueKey('student-course-clear-filters'),
+                      onPressed: _clearAcademicFilters,
+                      icon: const Icon(Icons.restart_alt, size: 17),
+                      label: const Text('Reset'),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 4),
               _ChoiceChips(
                 selected: _courseFilter,
                 options: [
@@ -195,7 +237,7 @@ class _StudentAcademicScreenState extends ConsumerState<StudentAcademicScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         _SectionHeading(
           title: 'Enrolled courses',
           detail: '${matchingCourses.length} of ${courses.length} courses',
@@ -213,95 +255,80 @@ class _StudentAcademicScreenState extends ConsumerState<StudentAcademicScreen> {
                 .where((batch) => batch.courseId == course.id)
                 .toList();
             return Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Column(
-                children: [
-                  _SelectableRecord(
-                    selected: true,
-                    icon: Icons.functions,
-                    title: course.name,
-                    detail: '${course.code} · ${course.category}',
-                    meta: courseBatches.map((batch) => batch.name).join(', '),
-                    onTap: () {},
-                  ),
-                  const SizedBox(height: 12),
-                  _Panel(
-                    title: course.name,
-                    subtitle: 'Enrolled course · ${course.code}',
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+              padding: const EdgeInsets.only(bottom: 10),
+              child: _Panel(
+                title: course.name,
+                subtitle: '${course.code} · ${course.category} · enrolled',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
                       children: [
-                        Wrap(
-                          spacing: 10,
-                          runSpacing: 10,
-                          children: [
-                            const _Fact(
-                              label: 'Duration',
-                              value: 'Not provided',
-                            ),
-                            _Fact(
-                              label: 'Batches',
-                              value: '${courseBatches.length}',
-                            ),
-                            _Fact(label: 'Progress', value: 'Not tracked'),
-                          ],
+                        const _Fact(label: 'Duration', value: 'Not provided'),
+                        _Fact(
+                          label: 'Batches',
+                          value: '${courseBatches.length}',
                         ),
-                        const SizedBox(height: 16),
-                        Text(
-                          'Your batches',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Select an enrolled batch to view its content.',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                        const SizedBox(height: 8),
-                        _ChoiceChips(
-                          selected:
-                              courseBatches.any(
-                                (batch) => batch.id == _selectedBatch,
-                              )
-                              ? _selectedBatch
-                              : courseBatches.firstOrNull?.id ?? '',
-                          options: courseBatches
-                              .map((batch) => (batch.id, batch.name))
-                              .toList(),
-                          onSelected: (value) =>
-                              setState(() => _selectedBatch = value),
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          'Course content',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: 8),
-                        _ChoiceChips(
-                          selected: _contentTab,
-                          options: const [
-                            ('modules', 'Modules & lessons'),
-                            ('resources', 'Learning resources'),
-                          ],
-                          onSelected: (value) =>
-                              setState(() => _contentTab = value),
-                        ),
-                        const SizedBox(height: 12),
-                        _EmptyState(
-                          icon: Icons.menu_book_outlined,
-                          message: _contentTab == 'modules'
-                              ? 'Course modules and lessons are not available in the Student learning records yet.'
-                              : 'No Student-accessible learning resources are present for this course and batch in the local records.',
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Course progress is not shown because lesson completion data is not available.',
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: colors.onSurfaceVariant),
-                        ),
+                        _Fact(label: 'Progress', value: 'Not tracked'),
                       ],
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 12),
+                    Text(
+                      'Your batches',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Select an enrolled batch to view its content.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 8),
+                    _ChoiceChips(
+                      selected:
+                          courseBatches.any(
+                            (batch) => batch.id == _selectedBatch,
+                          )
+                          ? _selectedBatch
+                          : courseBatches.firstOrNull?.id ?? '',
+                      options: courseBatches
+                          .map((batch) => (batch.id, batch.name))
+                          .toList(),
+                      onSelected: (value) =>
+                          setState(() => _selectedBatch = value),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Course content',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 8),
+                    _ChoiceChips(
+                      selected: _contentTab,
+                      options: const [
+                        ('modules', 'Modules & lessons'),
+                        ('resources', 'Learning resources'),
+                      ],
+                      onSelected: (value) =>
+                          setState(() => _contentTab = value),
+                    ),
+                    const SizedBox(height: 12),
+                    _EmptyState(
+                      icon: Icons.menu_book_outlined,
+                      message: _contentTab == 'modules'
+                          ? 'Course modules and lessons are not available in the Student learning records yet.'
+                          : 'No Student-accessible learning resources are present for this course and batch in the local records.',
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Course progress is not shown because lesson completion data is not available.',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             );
           }),
@@ -345,39 +372,55 @@ class _StudentAcademicScreenState extends ConsumerState<StudentAcademicScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _Panel(
-          title: 'Enrolled batches',
-          subtitle: 'Count reflects your recorded enrollment only.',
-          child: Row(
-            children: [
-              _SummaryValue(
-                label: 'Enrolled batches',
-                value: '${batches.length}',
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        _Panel(
           title: 'Find a batch',
-          subtitle: 'Search by course or batch name and code.',
+          subtitle:
+              '${batches.length} enrolled · Search by course or batch name and code.',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               TextField(
                 key: const ValueKey('student-batch-search'),
                 controller: _searchController,
-                decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.search),
-                  hintText: 'Search course or batch',
-                ),
+                textInputAction: TextInputAction.search,
+                decoration:
+                    const InputDecoration(
+                      prefixIcon: Icon(Icons.search),
+                      hintText: 'Search course or batch',
+                    ).copyWith(
+                      suffixIcon: _searchController.text.isEmpty
+                          ? null
+                          : IconButton(
+                              key: const ValueKey('student-batch-clear-search'),
+                              tooltip: 'Clear search',
+                              onPressed: () {
+                                _searchController.clear();
+                                setState(() {});
+                              },
+                              icon: const Icon(Icons.close_rounded),
+                            ),
+                    ),
                 onChanged: (_) => setState(() {}),
               ),
-              const SizedBox(height: 12),
-              Text(
-                'Filter by course',
-                style: Theme.of(context).textTheme.bodySmall,
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Filter by course',
+                      style: Theme.of(context).textTheme.labelLarge,
+                    ),
+                  ),
+                  if (_courseFilter.isNotEmpty ||
+                      _searchController.text.isNotEmpty)
+                    TextButton.icon(
+                      key: const ValueKey('student-batch-clear-filters'),
+                      onPressed: _clearAcademicFilters,
+                      icon: const Icon(Icons.restart_alt, size: 17),
+                      label: const Text('Reset'),
+                    ),
+                ],
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 4),
               _ChoiceChips(
                 selected: _courseFilter,
                 options: [
@@ -389,7 +432,7 @@ class _StudentAcademicScreenState extends ConsumerState<StudentAcademicScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         if (selectedBatch != null) ...[
           _Panel(
             title: 'Your batches (${matchingBatches.length})',
@@ -444,6 +487,14 @@ class _StudentAcademicScreenState extends ConsumerState<StudentAcademicScreen> {
     );
   }
 
+  void _clearAcademicFilters() {
+    _searchController.clear();
+    setState(() {
+      _courseFilter = '';
+      _selectedBatch = '';
+    });
+  }
+
   Widget _buildTimetable(
     BuildContext context,
     List<LocalClassSession> allSessions,
@@ -477,6 +528,15 @@ class _StudentAcademicScreenState extends ConsumerState<StudentAcademicScreen> {
           session.batchName == _selectedTimetableBatch;
       return inRange && matchesSearch && matchesCourse && matchesBatch;
     }).toList();
+    final visibleDates = _timetableView == 'week'
+        ? dates
+              .where(
+                (day) => sessions.any(
+                  (session) => DateUtils.isSameDay(session.startsAt, day),
+                ),
+              )
+              .toList()
+        : dates;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -541,14 +601,45 @@ class _StudentAcademicScreenState extends ConsumerState<StudentAcademicScreen> {
               TextField(
                 key: const ValueKey('student-timetable-search'),
                 controller: _searchController,
-                decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.search),
-                  hintText: 'Search subject, batch, or teacher',
-                ),
+                textInputAction: TextInputAction.search,
+                decoration:
+                    const InputDecoration(
+                      prefixIcon: Icon(Icons.search),
+                      hintText: 'Search subject, batch, or teacher',
+                    ).copyWith(
+                      suffixIcon: _searchController.text.isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: 'Clear search',
+                              onPressed: () {
+                                _searchController.clear();
+                                setState(() {});
+                              },
+                              icon: const Icon(Icons.close_rounded),
+                            ),
+                    ),
                 onChanged: (_) => setState(() {}),
               ),
               const SizedBox(height: 12),
-              Text('Course', style: Theme.of(context).textTheme.bodySmall),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Course',
+                      style: Theme.of(context).textTheme.labelLarge,
+                    ),
+                  ),
+                  if (_searchController.text.isNotEmpty ||
+                      _selectedTimetableCourse.isNotEmpty ||
+                      _selectedTimetableBatch.isNotEmpty)
+                    TextButton.icon(
+                      key: const ValueKey('student-timetable-clear-filters'),
+                      onPressed: _clearTimetableFilters,
+                      icon: const Icon(Icons.restart_alt, size: 17),
+                      label: const Text('Reset'),
+                    ),
+                ],
+              ),
               const SizedBox(height: 6),
               _ChoiceChips(
                 selected: _selectedTimetableCourse,
@@ -588,10 +679,10 @@ class _StudentAcademicScreenState extends ConsumerState<StudentAcademicScreen> {
             icon: Icons.event_busy_outlined,
             message: _searchController.text.trim().isNotEmpty
                 ? 'No classes match your search in this date range.'
-                : 'No sample classes are scheduled for this date range.',
+                : 'No local class records are available for this date range.',
           )
         else
-          ...dates.map((day) {
+          ...visibleDates.map((day) {
             final daySessions = sessions
                 .where((session) => DateUtils.isSameDay(session.startsAt, day))
                 .toList();
@@ -652,6 +743,14 @@ class _StudentAcademicScreenState extends ConsumerState<StudentAcademicScreen> {
     final days = _timetableView == 'week' ? 7 : 1;
     setState(() => _date = _date.add(Duration(days: direction * days)));
   }
+
+  void _clearTimetableFilters() {
+    _searchController.clear();
+    setState(() {
+      _selectedTimetableCourse = '';
+      _selectedTimetableBatch = '';
+    });
+  }
 }
 
 class _Panel extends StatelessWidget {
@@ -669,14 +768,14 @@ class _Panel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(title, style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 3),
+            const SizedBox(height: 2),
             Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
-            const SizedBox(height: 10),
+            const SizedBox(height: 7),
             child,
           ],
         ),
@@ -798,23 +897,33 @@ class _ChoiceChips extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: options.map((option) {
-        final isSelected = selected == option.$1;
-        return ChoiceChip(
-          label: Text(option.$2),
-          selected: isSelected,
-          onSelected: (_) => onSelected(option.$1),
-          selectedColor: colors.primary.withValues(alpha: 0.15),
-          labelStyle: TextStyle(
-            color: isSelected ? colors.primary : colors.onSurfaceVariant,
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-          ),
-        );
-      }).toList(),
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (final (index, option) in options.indexed) ...[
+            if (index > 0) const SizedBox(width: 8),
+            Builder(
+              builder: (context) {
+                final isSelected = selected == option.$1;
+                return ChoiceChip(
+                  label: Text(option.$2),
+                  selected: isSelected,
+                  onSelected: (_) => onSelected(option.$1),
+                  selectedColor: colors.primary.withValues(alpha: 0.15),
+                  labelStyle: TextStyle(
+                    color: isSelected
+                        ? colors.primary
+                        : colors.onSurfaceVariant,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                );
+              },
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -899,7 +1008,7 @@ class _EmptyState extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(22),
+        padding: const EdgeInsets.all(16),
         child: Center(
           child: Column(
             children: [
@@ -994,7 +1103,7 @@ class _SessionDetails extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(16),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1006,7 +1115,7 @@ class _SessionDetails extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'CLASS DETAILS · SAMPLE',
+                      'CLASS DETAILS',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                     Text(

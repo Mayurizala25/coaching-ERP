@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
 
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_mode_provider.dart';
@@ -10,7 +11,53 @@ import 'features/role/portal_shell.dart';
 import 'features/student/student_modules.dart';
 import 'features/teacher/teacher_modules.dart';
 
-void main() => runApp(const ProviderScope(child: MyApp()));
+const _settingsChannel = MethodChannel('com.skillora.erp/local_settings');
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final settings = await _settingsChannel
+      .invokeMapMethod<String, Object?>('load')
+      .catchError((Object _) => null);
+  runApp(
+    ProviderScope(
+      overrides: [
+        themeModeProvider.overrideWith(
+          () => _InitialThemeModeController(
+            (settings?['dark'] as bool?) ?? false,
+          ),
+        ),
+        authSessionProvider.overrideWith(
+          () => _InitialAuthSessionController(
+            role: settings?['role'] as String?,
+            email: settings?['email'] as String?,
+          ),
+        ),
+      ],
+      child: const MyApp(),
+    ),
+  );
+}
+
+class _InitialThemeModeController extends ThemeModeController {
+  _InitialThemeModeController(this.dark);
+  final bool dark;
+  @override
+  ThemeMode build() => dark ? ThemeMode.dark : ThemeMode.light;
+}
+
+class _InitialAuthSessionController extends AuthSessionController {
+  _InitialAuthSessionController({required this.role, required this.email});
+  final String? role;
+  final String? email;
+  @override
+  LocalLoginResult? build() {
+    if (email == null || (role != 'student' && role != 'teacher')) return null;
+    return LocalLoginResult(
+      role: role == 'student' ? LocalUserRole.student : LocalUserRole.teacher,
+      email: email!,
+    );
+  }
+}
 
 class MyApp extends ConsumerWidget {
   const MyApp({super.key});
@@ -25,7 +72,7 @@ class MyApp extends ConsumerWidget {
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: themeMode,
-      initialRoute: '/login',
+      initialRoute: '/',
       onGenerateRoute: (settings) => _createGuardedRoute(settings, ref),
     );
   }

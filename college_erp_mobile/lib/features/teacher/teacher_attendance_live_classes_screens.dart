@@ -11,6 +11,7 @@ import '../auth/local_login_service.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'teacher_demo_store.dart';
+import '../../shared/services/local_pdf_service.dart';
 
 class TeacherAttendanceScreen extends ConsumerStatefulWidget {
   const TeacherAttendanceScreen({super.key, required this.onNavigate});
@@ -44,7 +45,16 @@ class _TeacherAttendanceScreenState
     return ref
         .watch(teacherOperationsDataProvider)
         .when(
-          data: (data) => _buildAttendance(context, data),
+          data: (data) => ref
+              .watch(teacherSelfAttendanceProvider)
+              .when(
+                data: (selfAttendance) =>
+                    _buildAttendance(context, data, selfAttendance),
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (error, _) => Center(
+                  child: Text('Unable to load Teacher attendance: $error'),
+                ),
+              ),
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, _) => Center(
             child: Text('Unable to load assigned attendance data: $error'),
@@ -55,6 +65,7 @@ class _TeacherAttendanceScreenState
   Widget _buildAttendance(
     BuildContext context,
     LocalTeacherOperationsData data,
+    List<LocalTeacherSelfAttendance> selfAttendance,
   ) {
     final marks = {
       for (final entry in data.attendance.entries)
@@ -81,6 +92,12 @@ class _TeacherAttendanceScreenState
     final absentCount = allMarks
         .where((status) => status == TeacherAttendanceStatus.absent)
         .length;
+    final today = DateUtils.dateOnly(DateTime.now());
+    final todayKey =
+        '${today.year}-${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}';
+    final todayMark = selfAttendance
+        .where((item) => item.date == todayKey)
+        .firstOrNull;
 
     return _TeacherPage(
       breadcrumb: 'Teacher  /  Attendance',
@@ -92,26 +109,182 @@ class _TeacherAttendanceScreenState
       notice:
           'Assigned-batch sessions only · Present/Absent marks · saved on this device',
       children: [
+        _Panel(
+          title: 'My attendance',
+          subtitle: _formatDate(context, today),
+          child: todayMark == null
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const _StatusBadge(
+                          label: 'Not marked',
+                          color: Color(0xFF8A5B10),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Record your attendance for today.',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: FilledButton.icon(
+                            key: const ValueKey(
+                              'teacher-self-attendance-present',
+                            ),
+                            onPressed: () =>
+                                _saveSelfAttendance(todayKey, 'present'),
+                            icon: const Icon(Icons.check_circle_outline),
+                            label: const Text('Present'),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            key: const ValueKey(
+                              'teacher-self-attendance-absent',
+                            ),
+                            onPressed: () =>
+                                _saveSelfAttendance(todayKey, 'absent'),
+                            icon: const Icon(Icons.cancel_outlined),
+                            label: const Text('Absent'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                )
+              : Row(
+                  children: [
+                    _StatusBadge(
+                      label: todayMark.status == 'present'
+                          ? 'Present'
+                          : 'Absent',
+                      color: todayMark.status == 'present'
+                          ? const Color(0xFF16845B)
+                          : const Color(0xFFD64B55),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Recorded ${_formatMarkedAt(context, todayMark.markedAt)}',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                  ],
+                ),
+        ),
+        const SizedBox(height: 12),
+        _Panel(
+          title: 'My attendance history',
+          subtitle: '${selfAttendance.length} locally recorded days',
+          child: selfAttendance.isEmpty
+              ? const _EmptyState(
+                  title: 'No attendance history',
+                  message: 'Daily Teacher attendance marks will appear here.',
+                  icon: Icons.history,
+                )
+              : ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  childrenPadding: EdgeInsets.zero,
+                  title: const Text('View attendance history'),
+                  subtitle: Text(
+                    'Latest: ${_formatDate(context, DateTime.tryParse('${selfAttendance.first.date}T00:00:00') ?? today)}',
+                  ),
+                  children: [
+                    for (
+                      var index = 0;
+                      index < selfAttendance.length;
+                      index++
+                    ) ...[
+                      if (index > 0) const Divider(height: 1),
+                      _SelfAttendanceHistoryRow(
+                        status: selfAttendance[index].status,
+                        date: _formatDate(
+                          context,
+                          DateTime.tryParse(
+                                '${selfAttendance[index].date}T00:00:00',
+                              ) ??
+                              today,
+                        ),
+                        time: _formatMarkedAt(
+                          context,
+                          selfAttendance[index].markedAt,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+        ),
+        const SizedBox(height: 12),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2),
+          child: Text(
+            'Learner attendance overview',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+        ),
+        const SizedBox(height: 6),
         Wrap(
           spacing: 10,
           runSpacing: 10,
           children: [
             _SummaryCard(
-              label: 'Assigned sessions',
-              value: '${data.sessions.length}',
-              detail: 'Existing sessions only',
+              label: 'Present',
+              value: '$presentCount',
+              detail: 'Marked present',
+              icon: Icons.check_circle_rounded,
+              color: const Color(0xFF16845B),
             ),
             _SummaryCard(
-              label: 'Attendance marks',
+              label: 'Absent',
+              value: '$absentCount',
+              detail: 'Marked absent',
+              icon: Icons.cancel_rounded,
+              color: const Color(0xFFD64B55),
+            ),
+            _SummaryCard(
+              label: 'Total',
               value: '${presentCount + absentCount}',
-              detail: '$presentCount present · $absentCount absent',
-            ),
-            _SummaryCard(
-              label: 'Assigned learners',
-              value: '${data.learners.length}',
-              detail: 'Names withheld',
+              detail: 'Recorded marks',
+              icon: Icons.fact_check_rounded,
+              color: Theme.of(context).colorScheme.primary,
             ),
           ],
+        ),
+        const SizedBox(height: 8),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          decoration: BoxDecoration(
+            color: Theme.of(
+              context,
+            ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                Icons.groups_2_outlined,
+                size: 17,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '${data.sessions.length} assigned sessions · ${data.learners.length} assigned learners',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 12),
         _Panel(
@@ -120,6 +293,30 @@ class _TeacherAttendanceScreenState
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              TextField(
+                key: const ValueKey('teacher-attendance-search'),
+                controller: _searchController,
+                onChanged: (_) => setState(() {
+                  _selectedSessionId = '';
+                  _resetDraft();
+                }),
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.search_rounded),
+                  hintText: 'Search topic, batch, course, or date',
+                  suffixIcon: _searchController.text.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Clear search',
+                          onPressed: () => setState(() {
+                            _searchController.clear();
+                            _selectedSessionId = '';
+                            _resetDraft();
+                          }),
+                          icon: const Icon(Icons.close_rounded),
+                        ),
+                ),
+              ),
+              const SizedBox(height: 10),
               _FilterGroup(
                 title: 'Filter by assigned course',
                 selected: _courseFilter,
@@ -136,7 +333,7 @@ class _TeacherAttendanceScreenState
                   _resetDraft();
                 }),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 6),
               _FilterGroup(
                 title: 'Filter by assigned batch',
                 selected: _batchFilter,
@@ -155,7 +352,7 @@ class _TeacherAttendanceScreenState
                   _resetDraft();
                 }),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 6),
               _FilterGroup(
                 title: 'Filter by month',
                 selected: _monthFilter,
@@ -171,31 +368,22 @@ class _TeacherAttendanceScreenState
                   _resetDraft();
                 }),
               ),
-              const SizedBox(height: 10),
-              TextField(
-                key: const ValueKey('teacher-attendance-search'),
-                controller: _searchController,
-                onChanged: (_) => setState(() {
-                  _selectedSessionId = '';
-                  _resetDraft();
-                }),
-                decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.search),
-                  hintText: 'Search topic, batch, course, or date',
-                ),
-              ),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: TextButton(
-                  key: const ValueKey('teacher-attendance-clear-filters'),
-                  onPressed: _clearFilters,
-                  child: const Text('Clear filters'),
-                ),
-              ),
-              Text(
-                '${sessions.length} matching assigned session${sessions.length == 1 ? '' : 's'}',
-                key: const ValueKey('teacher-attendance-result-count'),
-                style: Theme.of(context).textTheme.bodySmall,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${sessions.length} matching session${sessions.length == 1 ? '' : 's'}',
+                      key: const ValueKey('teacher-attendance-result-count'),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                  TextButton.icon(
+                    key: const ValueKey('teacher-attendance-clear-filters'),
+                    onPressed: _clearFilters,
+                    icon: const Icon(Icons.filter_alt_off_outlined, size: 16),
+                    label: const Text('Reset'),
+                  ),
+                ],
               ),
               const SizedBox(height: 8),
               if (sessions.isEmpty)
@@ -225,6 +413,11 @@ class _TeacherAttendanceScreenState
                 if (selectedSession != null) ...[
                   const SizedBox(height: 10),
                   _SessionDetails(session: selectedSession),
+                  const SizedBox(height: 6),
+                  _RosterProgress(
+                    learnerCount: selectedLearners.length,
+                    markedCount: marks[selectedSession.id]?.length ?? 0,
+                  ),
                   const SizedBox(height: 8),
                   if (selectedLearners.isEmpty)
                     const _EmptyState(
@@ -422,6 +615,41 @@ class _TeacherAttendanceScreenState
     }
   }
 
+  Future<void> _saveSelfAttendance(String date, String status) async {
+    final activeSession = ref.read(authSessionProvider);
+    if (activeSession?.role != LocalUserRole.teacher ||
+        activeSession?.email != LocalLoginService.teacherEmail) {
+      return;
+    }
+    try {
+      await ref
+          .read(learningRepositoryProvider)
+          .saveTeacherSelfAttendance(
+            teacherId: demoTeacherId,
+            date: date,
+            status: status,
+          );
+      if (!mounted) return;
+      ref.invalidate(teacherSelfAttendanceProvider);
+      setState(() {
+        _error = '';
+        _notice = 'Your attendance was saved on this device.';
+      });
+    } on DatabaseException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = 'Unable to save your attendance: $error';
+        _notice = '';
+      });
+    } on ArgumentError catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error.message.toString();
+        _notice = '';
+      });
+    }
+  }
+
   void _clearFilters() {
     setState(() {
       _searchController.clear();
@@ -516,6 +744,26 @@ class _TeacherLiveClassesScreenState
                 label: const Text('Schedule session'),
               ),
               const SizedBox(height: 12),
+              TextField(
+                key: const ValueKey('teacher-live-class-search'),
+                controller: _searchController,
+                onChanged: (_) => setState(() => _selectedId = ''),
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.search_rounded),
+                  hintText: 'Search title, course, batch, date, or link',
+                  suffixIcon: _searchController.text.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Clear search',
+                          onPressed: () => setState(() {
+                            _searchController.clear();
+                            _selectedId = '';
+                          }),
+                          icon: const Icon(Icons.close_rounded),
+                        ),
+                ),
+              ),
+              const SizedBox(height: 8),
               _FilterGroup(
                 title: 'Filter by assigned course',
                 selected: _courseFilter,
@@ -531,7 +779,7 @@ class _TeacherLiveClassesScreenState
                   _batchFilter = '';
                 }),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 6),
               _FilterGroup(
                 title: 'Filter by assigned batch',
                 selected: _batchFilter,
@@ -547,7 +795,7 @@ class _TeacherLiveClassesScreenState
                 ],
                 onSelected: (value) => setState(() => _batchFilter = value),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 6),
               _FilterGroup(
                 title: 'Filter by month',
                 selected: _monthFilter,
@@ -559,28 +807,22 @@ class _TeacherLiveClassesScreenState
                 ],
                 onSelected: (value) => setState(() => _monthFilter = value),
               ),
-              const SizedBox(height: 10),
-              TextField(
-                key: const ValueKey('teacher-live-class-search'),
-                controller: _searchController,
-                onChanged: (_) => setState(() => _selectedId = ''),
-                decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.search),
-                  hintText: 'Search title, course, batch, date, or link',
-                ),
-              ),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: TextButton(
-                  key: const ValueKey('teacher-live-class-clear-filters'),
-                  onPressed: _clearFilters,
-                  child: const Text('Clear filters'),
-                ),
-              ),
-              Text(
-                '${classes.length} matching assigned session${classes.length == 1 ? '' : 's'}',
-                key: const ValueKey('teacher-live-class-result-count'),
-                style: Theme.of(context).textTheme.bodySmall,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${classes.length} matching session${classes.length == 1 ? '' : 's'}',
+                      key: const ValueKey('teacher-live-class-result-count'),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                  TextButton.icon(
+                    key: const ValueKey('teacher-live-class-clear-filters'),
+                    onPressed: _clearFilters,
+                    icon: const Icon(Icons.filter_alt_off_outlined, size: 16),
+                    label: const Text('Reset'),
+                  ),
+                ],
               ),
               const SizedBox(height: 8),
               if (classes.isEmpty)
@@ -929,11 +1171,11 @@ class _TeacherAssignmentsScreenState
       breadcrumb: 'Teacher  /  Assignments',
       title: 'Assignments',
       titleKey: const ValueKey('teacher-assignments-title'),
-      subtitle: 'Read-only assignment metadata for your assigned batches.',
+      subtitle: 'Share assignments and review work from your assigned courses.',
       activeModule: 'assignments',
       onNavigate: widget.onNavigate,
       notice:
-          'Assigned-batch metadata only · Student submissions and grading details are unavailable',
+          'PDF assignments stay on this device · Students can submit one PDF per assignment',
       children: [
         _Panel(
           title: 'Assignments',
@@ -942,6 +1184,35 @@ class _TeacherAssignmentsScreenState
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: FilledButton.icon(
+                  key: const ValueKey('teacher-assignment-create'),
+                  onPressed: batches.isEmpty
+                      ? null
+                      : () => _openAssignmentForm(batches),
+                  icon: const Icon(Icons.upload_file_outlined),
+                  label: const Text('Upload assignment PDF'),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                key: const ValueKey('teacher-assignment-search'),
+                controller: _searchController,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.search_rounded),
+                  hintText: 'Search title, course, batch, or due date',
+                  suffixIcon: _searchController.text.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Clear search',
+                          onPressed: () => setState(_searchController.clear),
+                          icon: const Icon(Icons.close_rounded),
+                        ),
+                ),
+              ),
+              const SizedBox(height: 8),
               _FilterGroup(
                 title: 'Filter by assigned course',
                 selected: _courseFilter,
@@ -957,7 +1228,7 @@ class _TeacherAssignmentsScreenState
                   _batchFilter = '';
                 }),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 6),
               _FilterGroup(
                 title: 'Filter by assigned batch',
                 selected: _batchFilter,
@@ -979,30 +1250,20 @@ class _TeacherAssignmentsScreenState
                 ],
                 onSelected: (value) => setState(() => _monthFilter = value),
               ),
-              const SizedBox(height: 10),
-              TextField(
-                key: const ValueKey('teacher-assignment-search'),
-                controller: _searchController,
-                onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.search),
-                  hintText: 'Search title, course, batch, or due date',
-                ),
-              ),
-              Wrap(
-                spacing: 10,
-                runSpacing: 4,
-                crossAxisAlignment: WrapCrossAlignment.center,
+              Row(
                 children: [
-                  Text(
-                    '${assignments.length} matching assigned assignment${assignments.length == 1 ? '' : 's'}',
-                    key: const ValueKey('teacher-assignment-result-count'),
-                    style: Theme.of(context).textTheme.bodySmall,
+                  Expanded(
+                    child: Text(
+                      '${assignments.length} matching assignment${assignments.length == 1 ? '' : 's'}',
+                      key: const ValueKey('teacher-assignment-result-count'),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
                   ),
-                  TextButton(
+                  TextButton.icon(
                     key: const ValueKey('teacher-assignment-clear-filters'),
                     onPressed: _clearFilters,
-                    child: const Text('Clear filters'),
+                    icon: const Icon(Icons.filter_alt_off_outlined, size: 16),
+                    label: const Text('Reset'),
                   ),
                 ],
               ),
@@ -1060,12 +1321,39 @@ class _TeacherAssignmentsScreenState
                         label: 'Due date',
                         value: _formatDate(context, selectedAssignment.dueAt),
                       ),
+                      if (selectedAssignment.filePath?.isNotEmpty == true) ...[
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            OutlinedButton.icon(
+                              onPressed: () => _runAssignmentPdfAction(
+                                () => LocalPdfService.openLocalPdf(
+                                  selectedAssignment.filePath!,
+                                ),
+                              ),
+                              icon: const Icon(Icons.picture_as_pdf_outlined),
+                              label: const Text('Open PDF'),
+                            ),
+                            OutlinedButton.icon(
+                              onPressed: () => _runAssignmentPdfAction(
+                                () => LocalPdfService.saveLocalPdf(
+                                  selectedAssignment.filePath!,
+                                  '${selectedAssignment.title}.pdf',
+                                ),
+                              ),
+                              icon: const Icon(Icons.download_outlined),
+                              label: const Text('Download'),
+                            ),
+                          ],
+                        ),
+                      ],
                       const SizedBox(height: 8),
                       OutlinedButton.icon(
                         key: const ValueKey('teacher-assignment-review'),
-                        onPressed: null,
-                        icon: const Icon(Icons.lock_outline),
-                        label: const Text('Review submissions'),
+                        onPressed: () => _showSubmissions(selectedAssignment),
+                        icon: const Icon(Icons.inbox_outlined),
+                        label: const Text('View submissions'),
                       ),
                     ],
                   ),
@@ -1073,7 +1361,7 @@ class _TeacherAssignmentsScreenState
               ],
               const SizedBox(height: 4),
               Text(
-                'Submission content, grading, uploads, edits, and individual student details remain unavailable.',
+                'Submissions are linked to enrolled students and remain available on this device. Grading is not provided.',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ],
@@ -1092,6 +1380,232 @@ class _TeacherAssignmentsScreenState
       _selectedAssignmentId = '';
     });
   }
+
+  Future<void> _openAssignmentForm(
+    List<LocalTeacherAssignedBatch> batches,
+  ) async {
+    final draft = await showDialog<_AssignmentDraft>(
+      context: context,
+      builder: (context) => _TeacherAssignmentFormDialog(batches: batches),
+    );
+    if (draft == null || !mounted) return;
+    try {
+      await ref
+          .read(learningRepositoryProvider)
+          .createTeacherAssignment(
+            teacherId: demoTeacherId,
+            batchId: draft.batchId,
+            title: draft.title,
+            dueAt: draft.dueAt,
+            filePath: draft.filePath,
+          );
+      ref.invalidate(teacherAssignmentsProvider);
+      ref.invalidate(studentWorkProvider);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Assignment shared with its enrolled students.'),
+        ),
+      );
+    } catch (error) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Unable to save the assignment: $error')),
+      );
+    }
+  }
+
+  Future<void> _showSubmissions(LocalTeacherAssignment assignment) async {
+    final rows = await ref
+        .read(learningRepositoryProvider)
+        .getTeacherSubmissions(
+          teacherId: demoTeacherId,
+          assignmentId: assignment.id,
+        );
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+          children: [
+            Text(
+              'Submissions · ${assignment.title}',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 8),
+            if (rows.isEmpty)
+              const ListTile(title: Text('No submissions yet'))
+            else
+              for (final (index, row) in rows.indexed)
+                ListTile(
+                  leading: const Icon(Icons.picture_as_pdf_outlined),
+                  title: Text('Submission ${rows.length - index}'),
+                  subtitle: Text('Submitted ${row['submitted_at']}'),
+                  trailing: IconButton(
+                    tooltip: 'Open or download submission',
+                    icon: const Icon(Icons.download_outlined),
+                    onPressed: () => _runAssignmentPdfAction(
+                      () => LocalPdfService.openLocalPdf(
+                        row['file_path']! as String,
+                      ),
+                    ),
+                  ),
+                ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _runAssignmentPdfAction(Future<void> Function() action) async {
+    try {
+      await action();
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Unable to open the PDF: $error')),
+        );
+      }
+    }
+  }
+}
+
+class _AssignmentDraft {
+  const _AssignmentDraft(this.title, this.batchId, this.dueAt, this.filePath);
+  final String title;
+  final String batchId;
+  final DateTime dueAt;
+  final String filePath;
+}
+
+class _TeacherAssignmentFormDialog extends StatefulWidget {
+  const _TeacherAssignmentFormDialog({required this.batches});
+  final List<LocalTeacherAssignedBatch> batches;
+
+  @override
+  State<_TeacherAssignmentFormDialog> createState() =>
+      _TeacherAssignmentFormDialogState();
+}
+
+class _TeacherAssignmentFormDialogState
+    extends State<_TeacherAssignmentFormDialog> {
+  final _title = TextEditingController();
+  String? _batchId;
+  DateTime _dueAt = DateUtils.dateOnly(
+    DateTime.now().add(const Duration(days: 7)),
+  );
+  String? _pdfPath;
+  String? _pdfName;
+  bool _picking = false;
+
+  @override
+  void dispose() {
+    _title.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickPdf() async {
+    setState(() => _picking = true);
+    try {
+      final file = await LocalPdfService.pickPdf();
+      if (!mounted) return;
+      setState(() {
+        _pdfPath = file?['path'] as String?;
+        _pdfName = file?['name'] as String?;
+        _picking = false;
+      });
+    } on PlatformException catch (error) {
+      if (!mounted) return;
+      setState(() => _picking = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.message ?? 'Unable to choose a PDF.')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Upload assignment'),
+    content: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextField(
+            controller: _title,
+            autofocus: true,
+            onChanged: (_) => setState(() {}),
+            decoration: const InputDecoration(labelText: 'Assignment title'),
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            value: _batchId,
+            decoration: const InputDecoration(labelText: 'Assigned batch'),
+            items: widget.batches
+                .map(
+                  (batch) => DropdownMenuItem(
+                    value: batch.id,
+                    child: Text(
+                      '${batch.courseName} · ${batch.name}',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                )
+                .toList(),
+            onChanged: (value) => setState(() => _batchId = value),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: _picking ? null : _pickPdf,
+            icon: const Icon(Icons.picture_as_pdf_outlined),
+            label: Text(
+              _pdfName ??
+                  (_picking ? 'Choosing PDF…' : 'Choose assignment PDF'),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Due ${MaterialLocalizations.of(context).formatMediumDate(_dueAt)}',
+          ),
+          TextButton.icon(
+            onPressed: () async {
+              final date = await showDatePicker(
+                context: context,
+                initialDate: _dueAt,
+                firstDate: DateUtils.dateOnly(DateTime.now()),
+                lastDate: DateTime(2100),
+              );
+              if (date != null && mounted) setState(() => _dueAt = date);
+            },
+            icon: const Icon(Icons.calendar_month_outlined),
+            label: const Text('Change due date'),
+          ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        onPressed:
+            _title.text.trim().isEmpty || _batchId == null || _pdfPath == null
+            ? null
+            : () => Navigator.pop(
+                context,
+                _AssignmentDraft(
+                  _title.text.trim(),
+                  _batchId!,
+                  _dueAt,
+                  _pdfPath!,
+                ),
+              ),
+        child: const Text('Share with students'),
+      ),
+    ],
+  );
 }
 
 class TeacherCourseContentScreen extends ConsumerStatefulWidget {
@@ -1240,9 +1754,19 @@ class _TeacherCourseContentScreenState
                               _selectedModuleId = '';
                               _selectedLessonId = '';
                             }),
-                            decoration: const InputDecoration(
-                              prefixIcon: Icon(Icons.search),
+                            decoration: InputDecoration(
+                              prefixIcon: const Icon(Icons.search_rounded),
                               hintText: 'Search topics or modules',
+                              suffixIcon: _moduleSearchController.text.isEmpty
+                                  ? null
+                                  : IconButton(
+                                      tooltip: 'Clear search',
+                                      onPressed: () => setState(() {
+                                        _moduleSearchController.clear();
+                                        _selectedLessonId = '';
+                                      }),
+                                      icon: const Icon(Icons.close_rounded),
+                                    ),
                             ),
                           ),
                         ],
@@ -1294,7 +1818,7 @@ class _TeacherCourseContentScreenState
                     title: selectedBatch?.courseName ?? 'Course outline',
                     subtitle: selectedBatch == null
                         ? 'Assigned-batch content'
-                        : '${selectedBatch.name} · Published demo metadata only',
+                        : '${selectedBatch.name} · Published records only',
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -1354,8 +1878,18 @@ class _TeacherCourseContentScreenState
                           onChanged: (_) =>
                               setState(() => _selectedLessonId = ''),
                           decoration: InputDecoration(
-                            prefixIcon: const Icon(Icons.search),
+                            prefixIcon: const Icon(Icons.search_rounded),
                             hintText: 'Search $_activeTab metadata',
+                            suffixIcon: _metadataSearchController.text.isEmpty
+                                ? null
+                                : IconButton(
+                                    tooltip: 'Clear search',
+                                    onPressed: () => setState(() {
+                                      _metadataSearchController.clear();
+                                      _selectedLessonId = '';
+                                    }),
+                                    icon: const Icon(Icons.close_rounded),
+                                  ),
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -1364,7 +1898,7 @@ class _TeacherCourseContentScreenState
                             icon: Icons.menu_book_outlined,
                             title: 'No published content metadata',
                             message:
-                                'No published demo metadata is available for this assigned batch.',
+                                'No published records are available for this assigned batch.',
                           )
                         else if (_activeTab == 'lessons')
                           lessons.isEmpty
@@ -1454,7 +1988,7 @@ class _TeacherCourseContentScreenState
                           ),
                         const SizedBox(height: 8),
                         Text(
-                          'Fictional local-demo metadata only. Unpublished content and lesson text are withheld; file access and authoring are disabled.',
+                          'Local records have not been institution-verified. No files are attached to these entries.',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
@@ -1499,91 +2033,129 @@ class _TeacherBatchesScreenState extends ConsumerState<TeacherBatchesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final data = ref.watch(teacherDemoStoreProvider);
-    final query = _searchController.text.trim().toLowerCase();
-    final batches = teacherDemoBatches.where((batch) {
-      return (_courseFilter.isEmpty || batch.courseId == _courseFilter) &&
-          '${batch.name} ${batch.courseName}'.toLowerCase().contains(query);
-    }).toList();
+    return ref
+        .watch(teacherOperationsDataProvider)
+        .when(
+          data: (data) {
+            final query = _searchController.text.trim().toLowerCase();
+            final batches = data.batches.where((batch) {
+              return (_courseFilter.isEmpty ||
+                      batch.courseId == _courseFilter) &&
+                  '${batch.name} ${batch.courseName} ${batch.code}'
+                      .toLowerCase()
+                      .contains(query);
+            }).toList();
 
-    return _TeacherPage(
-      breadcrumb: 'Teacher  /  My Batches',
-      title: 'My Batches',
-      titleKey: const ValueKey('teacher-my-batches-title'),
-      subtitle: 'Read-only batch details linked to your assignments.',
-      activeModule: 'my-batches',
-      onNavigate: widget.onNavigate,
-      notice:
-          'Assigned batches only · Anonymized totals · No student identifiers or batch edits',
-      children: [
-        _Panel(
-          title: 'Find assigned batches',
-          subtitle: 'Search and filter batches linked to your Teacher account.',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _FilterGroup(
-                title: 'Filter by assigned course',
-                selected: _courseFilter,
-                options: [('', 'All assigned courses'), ...teacherDemoCourses],
-                onSelected: (value) => setState(() => _courseFilter = value),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                key: const ValueKey('teacher-batch-search'),
-                controller: _searchController,
-                onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.search),
-                  hintText: 'Search batch or course',
+            return _TeacherPage(
+              breadcrumb: 'Teacher  /  My Batches',
+              title: 'My Batches',
+              titleKey: const ValueKey('teacher-my-batches-title'),
+              subtitle: 'Read-only batch details linked to your assignments.',
+              activeModule: 'my-batches',
+              onNavigate: widget.onNavigate,
+              notice:
+                  'Assigned batches only · Anonymized totals · No student identifiers or batch edits',
+              children: [
+                _Panel(
+                  title: 'Find assigned batches',
+                  subtitle:
+                      'Search and filter batches linked to your Teacher account.',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _FilterGroup(
+                        title: 'Filter by assigned course',
+                        selected: _courseFilter,
+                        options: [
+                          ('', 'All assigned courses'),
+                          ...{
+                            for (final batch in data.batches)
+                              batch.courseId: batch.courseName,
+                          }.entries.map((entry) => (entry.key, entry.value)),
+                        ],
+                        onSelected: (value) =>
+                            setState(() => _courseFilter = value),
+                      ),
+                      const SizedBox(height: 10),
+                      TextField(
+                        key: const ValueKey('teacher-batch-search'),
+                        controller: _searchController,
+                        onChanged: (_) => setState(() {}),
+                        decoration: InputDecoration(
+                          prefixIcon: const Icon(Icons.search_rounded),
+                          hintText: 'Search batch or course',
+                          suffixIcon: _searchController.text.isEmpty
+                              ? null
+                              : IconButton(
+                                  tooltip: 'Clear search',
+                                  onPressed: () =>
+                                      setState(_searchController.clear),
+                                  icon: const Icon(Icons.close_rounded),
+                                ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        '${batches.length} of ${data.batches.length} assigned batches',
+                        key: const ValueKey('teacher-batch-result-count'),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                '${batches.length} of ${teacherDemoBatches.length} assigned batches',
-                key: const ValueKey('teacher-batch-result-count'),
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        if (batches.isEmpty)
-          const _EmptyState(
-            icon: Icons.search_off_outlined,
-            title: 'No assigned batches match',
-            message: 'Try another search or course filter.',
-          )
-        else
-          ...batches.map((batch) {
-            final sessions = data.sessions
-                .where((session) => session.batchId == batch.id)
-                .length;
-            return _Panel(
-              title: batch.name,
-              subtitle: batch.courseName,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _MetadataDetail(label: 'Course', value: batch.courseName),
-                  _MetadataDetail(
-                    label: 'Assigned learners',
-                    value: '${data.learners.length}',
-                  ),
-                  _MetadataDetail(
-                    label: 'Recorded sessions',
-                    value: '$sessions',
-                  ),
-                  Text(
-                    'Schedule presence is derived from existing session records; no recurrence or batch status is inferred.',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
-              ),
+                const SizedBox(height: 12),
+                if (batches.isEmpty)
+                  const _EmptyState(
+                    icon: Icons.search_off_outlined,
+                    title: 'No assigned batches match',
+                    message: 'Try another search or course filter.',
+                  )
+                else
+                  ...batches.map((batch) {
+                    final sessions = data.sessions
+                        .where((session) => session.batchId == batch.id)
+                        .length;
+                    final learners = data.learners
+                        .where((learner) => learner.batchId == batch.id)
+                        .length;
+                    return _Panel(
+                      title: batch.name,
+                      subtitle: batch.courseName,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _MetadataDetail(
+                            label: 'Course',
+                            value: batch.courseName,
+                          ),
+                          _MetadataDetail(
+                            label: 'Assigned learners',
+                            value: '$learners',
+                          ),
+                          _MetadataDetail(
+                            label: 'Recorded sessions',
+                            value: '$sessions',
+                          ),
+                          Text(
+                            'Schedule presence is derived from existing session records; no recurrence or batch status is inferred.',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
+              ],
             );
-          }),
-      ],
-    );
+          },
+          loading: () =>
+              const Center(child: CircularProgressIndicator.adaptive()),
+          error: (error, _) => Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text('Unable to load assigned batches: $error'),
+            ),
+          ),
+        );
   }
 }
 
@@ -1609,6 +2181,16 @@ class _TeacherTimetableScreenState
   void dispose() {
     _searchController.dispose();
     super.dispose();
+  }
+
+  void _clearFilters() {
+    setState(() {
+      _searchController.clear();
+      _courseFilter = '';
+      _batchFilter = '';
+      _monthFilter = '';
+      _selectedSessionId = '';
+    });
   }
 
   @override
@@ -1657,11 +2239,31 @@ class _TeacherTimetableScreenState
           'Assigned sessions only · Existing dates and times · No recurrence or timezone is inferred',
       children: [
         _Panel(
-          title: 'Find scheduled sessions',
-          subtitle: 'Search and filter existing assigned-batch sessions.',
+          title: 'Search & filter',
+          subtitle: 'Narrow your assigned schedule by course, batch, or month.',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              TextField(
+                key: const ValueKey('teacher-timetable-search'),
+                controller: _searchController,
+                onChanged: (_) => setState(() => _selectedSessionId = ''),
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.search_rounded),
+                  hintText: 'Search topic, course, batch, or date',
+                  suffixIcon: _searchController.text.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Clear search',
+                          onPressed: () => setState(() {
+                            _searchController.clear();
+                            _selectedSessionId = '';
+                          }),
+                          icon: const Icon(Icons.close_rounded),
+                        ),
+                ),
+              ),
+              const SizedBox(height: 10),
               _FilterGroup(
                 title: 'Filter by assigned course',
                 selected: _courseFilter,
@@ -1678,7 +2280,7 @@ class _TeacherTimetableScreenState
                   _selectedSessionId = '';
                 }),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 6),
               _FilterGroup(
                 title: 'Filter by assigned batch',
                 selected: _batchFilter,
@@ -1691,7 +2293,7 @@ class _TeacherTimetableScreenState
                   _selectedSessionId = '';
                 }),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 6),
               _FilterGroup(
                 title: 'Filter by month',
                 selected: _monthFilter,
@@ -1706,21 +2308,22 @@ class _TeacherTimetableScreenState
                   _selectedSessionId = '';
                 }),
               ),
-              const SizedBox(height: 10),
-              TextField(
-                key: const ValueKey('teacher-timetable-search'),
-                controller: _searchController,
-                onChanged: (_) => setState(() => _selectedSessionId = ''),
-                decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.search),
-                  hintText: 'Search topic, course, batch, or date',
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                '${sessions.length} matching assigned sessions',
-                key: const ValueKey('teacher-timetable-result-count'),
-                style: Theme.of(context).textTheme.bodySmall,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${sessions.length} assigned session${sessions.length == 1 ? '' : 's'}',
+                      key: const ValueKey('teacher-timetable-result-count'),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                  TextButton.icon(
+                    key: const ValueKey('teacher-timetable-clear-filters'),
+                    onPressed: _clearFilters,
+                    icon: const Icon(Icons.filter_alt_off_outlined, size: 16),
+                    label: const Text('Reset'),
+                  ),
+                ],
               ),
             ],
           ),
@@ -1735,52 +2338,57 @@ class _TeacherTimetableScreenState
         else
           _Panel(
             title: 'Assigned sessions',
-            subtitle: 'Recorded schedule details only.',
+            subtitle: 'Tap a class to highlight it in your schedule.',
             child: Column(
               children: [
                 for (final session in sessions)
-                  Card(
-                    color: session.id == selectedSession?.id
-                        ? Theme.of(context).colorScheme.primaryContainer
-                        : null,
-                    child: ListTile(
-                      key: ValueKey('teacher-timetable-${session.id}'),
-                      selected: session.id == selectedSession?.id,
-                      leading: const Icon(Icons.event_outlined),
-                      title: Text(session.topic),
-                      subtitle: Text(
-                        '${session.courseName} · ${session.batchName}\n${_formatDate(context, session.date)} · ${_formatTime(context, _parseTime(session.startTime))} – ${_formatTime(context, _parseTime(session.endTime))}',
+                  SizedBox(
+                    width: double.infinity,
+                    child: Card(
+                      color: session.id == selectedSession?.id
+                          ? Theme.of(context).colorScheme.primaryContainer
+                          : null,
+                      child: ListTile(
+                        key: ValueKey('teacher-timetable-${session.id}'),
+                        selected: session.id == selectedSession?.id,
+                        dense: true,
+                        visualDensity: VisualDensity.compact,
+                        leading: CircleAvatar(
+                          radius: 19,
+                          backgroundColor: Theme.of(
+                            context,
+                          ).colorScheme.primaryContainer,
+                          foregroundColor: Theme.of(
+                            context,
+                          ).colorScheme.onPrimaryContainer,
+                          child: Text(
+                            '${session.date.day}',
+                            style: Theme.of(context).textTheme.labelLarge,
+                          ),
+                        ),
+                        title: Text(session.topic),
+                        subtitle: Text(
+                          '${session.courseName} · ${session.batchName}\n${_formatDate(context, session.date)}',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        isThreeLine: true,
+                        trailing: SizedBox(
+                          width: 74,
+                          child: Text(
+                            '${_formatTime(context, _parseTime(session.startTime))}–${_formatTime(context, _parseTime(session.endTime))}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.end,
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(fontSize: 10, height: 1.1),
+                          ),
+                        ),
+                        onTap: () =>
+                            setState(() => _selectedSessionId = session.id),
                       ),
-                      isThreeLine: true,
-                      onTap: () =>
-                          setState(() => _selectedSessionId = session.id),
                     ),
                   ),
-                if (selectedSession != null) ...[
-                  const SizedBox(height: 8),
-                  _Panel(
-                    title: 'Session details',
-                    subtitle: selectedSession.topic,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _MetadataDetail(
-                          label: 'Assigned batch',
-                          value: selectedSession.batchName,
-                        ),
-                        _MetadataDetail(
-                          label: 'Date',
-                          value: _formatDate(context, selectedSession.date),
-                        ),
-                        _MetadataDetail(
-                          label: 'Time',
-                          value:
-                              '${_formatTime(context, _parseTime(selectedSession.startTime))} – ${_formatTime(context, _parseTime(selectedSession.endTime))}',
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
               ],
             ),
           ),
@@ -1849,9 +2457,16 @@ class _TeacherCoursesScreenState extends State<TeacherCoursesScreen> {
                 key: const ValueKey('teacher-course-search'),
                 controller: _searchController,
                 onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.search),
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.search_rounded),
                   hintText: 'Search course or batch',
+                  suffixIcon: _searchController.text.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Clear search',
+                          onPressed: () => setState(_searchController.clear),
+                          icon: const Icon(Icons.close_rounded),
+                        ),
                 ),
               ),
               const SizedBox(height: 12),
@@ -1976,6 +2591,26 @@ class _TeacherStudyMaterialsScreenState
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              TextField(
+                key: const ValueKey('teacher-study-material-search'),
+                controller: _searchController,
+                onChanged: (_) => setState(() => _selectedResourceId = ''),
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.search_rounded),
+                  hintText: 'Search name, type, course, or batch',
+                  suffixIcon: _searchController.text.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Clear search',
+                          onPressed: () => setState(() {
+                            _searchController.clear();
+                            _selectedResourceId = '';
+                          }),
+                          icon: const Icon(Icons.close_rounded),
+                        ),
+                ),
+              ),
+              const SizedBox(height: 8),
               _FilterGroup(
                 title: 'Filter by assigned course',
                 selected: _courseFilter,
@@ -1986,7 +2621,7 @@ class _TeacherStudyMaterialsScreenState
                   _selectedResourceId = '';
                 }),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 6),
               _FilterGroup(
                 title: 'Filter by assigned batch',
                 selected: _batchFilter,
@@ -1999,7 +2634,7 @@ class _TeacherStudyMaterialsScreenState
                   _selectedResourceId = '';
                 }),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 6),
               _FilterGroup(
                 title: 'Filter by resource type',
                 selected: _typeFilter,
@@ -2013,21 +2648,27 @@ class _TeacherStudyMaterialsScreenState
                   _selectedResourceId = '';
                 }),
               ),
-              const SizedBox(height: 10),
-              TextField(
-                key: const ValueKey('teacher-study-material-search'),
-                controller: _searchController,
-                onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.search),
-                  hintText: 'Search name, type, course, or batch',
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                '${materials.length} of ${allResources.length} assigned resources',
-                key: const ValueKey('teacher-study-material-count'),
-                style: Theme.of(context).textTheme.bodySmall,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${materials.length} of ${allResources.length} assigned resources',
+                      key: const ValueKey('teacher-study-material-count'),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => setState(() {
+                      _searchController.clear();
+                      _courseFilter = '';
+                      _batchFilter = '';
+                      _typeFilter = '';
+                      _selectedResourceId = '';
+                    }),
+                    icon: const Icon(Icons.filter_alt_off_outlined, size: 16),
+                    label: const Text('Reset'),
+                  ),
+                ],
               ),
             ],
           ),
@@ -2150,6 +2791,7 @@ class _TeacherPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: responsivePagePadding(context),
       child: Center(
         child: ConstrainedBox(
@@ -2157,22 +2799,30 @@ class _TeacherPage extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(breadcrumb, style: Theme.of(context).textTheme.bodySmall),
-              const SizedBox(height: 10),
+              Text(
+                breadcrumb.toUpperCase(),
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  letterSpacing: .8,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 5),
               Text(
                 title,
                 key: titleKey,
-                style: Theme.of(context).textTheme.titleLarge,
+                style: Theme.of(
+                  context,
+                ).textTheme.titleLarge?.copyWith(fontSize: 22, height: 1.15),
               ),
               const SizedBox(height: 4),
               Text(subtitle, style: Theme.of(context).textTheme.bodyMedium),
-              const SizedBox(height: 10),
+              const SizedBox(height: 6),
               _NoticeBanner(notice),
-              const SizedBox(height: 10),
+              const SizedBox(height: 7),
               ...children,
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               Text(
-                'Skillora Institute ERP · Local demo data only',
+                'Local records · not institution-verified',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodySmall,
               ),
@@ -2218,44 +2868,72 @@ class _SummaryCard extends StatelessWidget {
     required this.label,
     required this.value,
     required this.detail,
+    required this.icon,
+    required this.color,
   });
 
   final String label;
   final String value;
   final String detail;
+  final IconData icon;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final width = constraints.maxWidth < 520
-            ? (constraints.maxWidth - 10) / 2
-            : 190.0;
+        final columns = constraints.maxWidth < 360 ? 2 : 3;
+        final width = ((constraints.maxWidth - 10 * (columns - 1)) / columns)
+            .clamp(0.0, 240.0)
+            .toDouble();
         return SizedBox(
           width: width,
           child: Card(
+            color: color.withValues(alpha: 0.08),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(color: color.withValues(alpha: 0.24)),
+            ),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              child: Row(
+              padding: const EdgeInsets.all(9),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
+                  Row(
+                    children: [
+                      Icon(icon, color: color, size: 20),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
                           label,
-                          style: Theme.of(context).textTheme.labelLarge,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.labelLarge
+                              ?.copyWith(
+                                color: color,
+                                fontWeight: FontWeight.w700,
+                              ),
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          detail,
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    value,
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      color: color,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 22,
+                      height: 1,
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Text(value, style: Theme.of(context).textTheme.titleLarge),
+                  const SizedBox(height: 4),
+                  Text(
+                    detail,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
                 ],
               ),
             ),
@@ -2264,6 +2942,113 @@ class _SummaryCard extends StatelessWidget {
       },
     );
   }
+}
+
+class _StatusBadge extends StatelessWidget {
+  const _StatusBadge({required this.label, required this.color});
+
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: .1),
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: Text(
+      label,
+      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+        color: color,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+  );
+}
+
+class _SelfAttendanceHistoryRow extends StatelessWidget {
+  const _SelfAttendanceHistoryRow({
+    required this.status,
+    required this.date,
+    required this.time,
+  });
+
+  final String status;
+  final String date;
+  final String time;
+
+  @override
+  Widget build(BuildContext context) {
+    final present = status == 'present';
+    final color = present ? const Color(0xFF16845B) : const Color(0xFFD64B55);
+    return ListTile(
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(
+        present ? Icons.check_circle_rounded : Icons.cancel_rounded,
+        color: color,
+        size: 20,
+      ),
+      title: Text(date, style: Theme.of(context).textTheme.labelLarge),
+      subtitle: Text(time, style: Theme.of(context).textTheme.bodySmall),
+      trailing: _StatusBadge(
+        label: present ? 'Present' : 'Absent',
+        color: color,
+      ),
+    );
+  }
+}
+
+class _RosterProgress extends StatelessWidget {
+  const _RosterProgress({
+    required this.learnerCount,
+    required this.markedCount,
+  });
+
+  final int learnerCount;
+  final int markedCount;
+
+  @override
+  Widget build(BuildContext context) {
+    final remaining = (learnerCount - markedCount).clamp(0, learnerCount);
+    return Wrap(
+      spacing: 12,
+      runSpacing: 4,
+      children: [
+        _RosterStat(
+          icon: Icons.groups_2_outlined,
+          value: '$learnerCount learners',
+        ),
+        _RosterStat(
+          icon: Icons.check_circle_outline,
+          value: '$markedCount marked',
+        ),
+        if (remaining > 0)
+          _RosterStat(
+            icon: Icons.pending_outlined,
+            value: '$remaining remaining',
+          ),
+      ],
+    );
+  }
+}
+
+class _RosterStat extends StatelessWidget {
+  const _RosterStat({required this.icon, required this.value});
+
+  final IconData icon;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(icon, size: 15, color: Theme.of(context).colorScheme.primary),
+      const SizedBox(width: 5),
+      Text(value, style: Theme.of(context).textTheme.bodySmall),
+    ],
+  );
 }
 
 class _Panel extends StatelessWidget {
@@ -2279,18 +3064,21 @@ class _Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 3),
-            Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
-            const SizedBox(height: 10),
-            child,
-          ],
+    return SizedBox(
+      width: double.infinity,
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 3),
+              Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+              const SizedBox(height: 7),
+              child,
+            ],
+          ),
         ),
       ),
     );
@@ -2317,30 +3105,52 @@ class _FilterGroup extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: Theme.of(context).textTheme.bodySmall),
-        const SizedBox(height: 6),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: options.map((option) {
-            final active = selected == option.$1;
-            return ChoiceChip(
-              key: ValueKey(
-                'teacher-choice-$groupKey-${option.$1.isEmpty ? 'all' : option.$1}',
-              ),
-              label: Text(option.$2),
-              selected: active,
-              onSelected: (_) => onSelected(option.$1),
-              selectedColor: colors.primary.withValues(alpha: 0.15),
-              labelStyle: TextStyle(
-                color: active ? colors.primary : colors.onSurfaceVariant,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
-            );
-          }).toList(),
+        Text(
+          title,
+          style: Theme.of(
+            context,
+          ).textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 4),
+        SizedBox(
+          height: 38,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (var index = 0; index < options.length; index++) ...[
+                  if (index > 0) const SizedBox(width: 7),
+                  _buildOption(context, colors, groupKey, options[index]),
+                ],
+              ],
+            ),
+          ),
         ),
       ],
+    );
+  }
+
+  Widget _buildOption(
+    BuildContext context,
+    ColorScheme colors,
+    String groupKey,
+    (String, String) option,
+  ) {
+    final active = selected == option.$1;
+    return ChoiceChip(
+      key: ValueKey(
+        'teacher-choice-$groupKey-${option.$1.isEmpty ? 'all' : option.$1}',
+      ),
+      label: Text(option.$2),
+      selected: active,
+      onSelected: (_) => onSelected(option.$1),
+      selectedColor: colors.primary.withValues(alpha: 0.15),
+      labelStyle: TextStyle(
+        color: active ? colors.onPrimaryContainer : colors.onSurfaceVariant,
+        fontSize: 11,
+        fontWeight: FontWeight.w600,
+      ),
+      visualDensity: VisualDensity.compact,
     );
   }
 }
@@ -2358,20 +3168,32 @@ class _SessionSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: sessions.map((session) {
-        final selected = session.id == selectedId;
-        return ChoiceChip(
-          key: ValueKey('attendance-session-${session.id}'),
-          label: Text(
-            '${_formatDate(context, session.date)} · ${session.batchName}',
-          ),
-          selected: selected,
-          onSelected: (_) => onSelected(session),
-        );
-      }).toList(),
+    return SizedBox(
+      height: 38,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (var index = 0; index < sessions.length; index++) ...[
+              if (index > 0) const SizedBox(width: 7),
+              _sessionChip(context, sessions[index]),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _sessionChip(BuildContext context, LocalTeacherSession session) {
+    final selected = session.id == selectedId;
+    return ChoiceChip(
+      key: ValueKey('attendance-session-${session.id}'),
+      label: Text(
+        '${_formatDate(context, session.date)} · ${session.batchName}',
+      ),
+      selected: selected,
+      onSelected: (_) => onSelected(session),
+      visualDensity: VisualDensity.compact,
     );
   }
 }
@@ -2383,21 +3205,60 @@ class _SessionDetails extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(11),
       decoration: BoxDecoration(
-        color: Theme.of(
-          context,
-        ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
-        borderRadius: BorderRadius.circular(10),
+        color: colors.primaryContainer.withValues(alpha: .45),
+        borderRadius: BorderRadius.circular(12),
       ),
-      child: Text(
-        '${session.topic} · ${session.courseName} · ${session.batchName} · ${_formatDate(context, session.date)} · ${_formatTime(context, _parseTime(session.startTime))} – ${_formatTime(context, _parseTime(session.endTime))}',
-        style: Theme.of(context).textTheme.bodyMedium,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(session.topic, style: Theme.of(context).textTheme.labelLarge),
+          const SizedBox(height: 2),
+          Text(
+            '${session.courseName} · ${session.batchName}',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 7),
+          Wrap(
+            spacing: 14,
+            runSpacing: 4,
+            children: [
+              _SessionMeta(
+                icon: Icons.calendar_today_outlined,
+                label: _formatDate(context, session.date),
+              ),
+              _SessionMeta(
+                icon: Icons.schedule_rounded,
+                label:
+                    '${_formatTime(context, _parseTime(session.startTime))} – ${_formatTime(context, _parseTime(session.endTime))}',
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
+}
+
+class _SessionMeta extends StatelessWidget {
+  const _SessionMeta({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(icon, size: 14, color: Theme.of(context).colorScheme.primary),
+      const SizedBox(width: 5),
+      Text(label, style: Theme.of(context).textTheme.labelSmall),
+    ],
+  );
 }
 
 class _AttendanceMarkRow extends StatelessWidget {
@@ -2419,40 +3280,43 @@ class _AttendanceMarkRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(learner, style: Theme.of(context).textTheme.labelLarge),
-            const SizedBox(height: 3),
-            Text(
-              '$course · $batch',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            Text(
-              saved == null
-                  ? 'Not marked yet'
-                  : 'Saved mark: ${_statusLabel(saved!)}',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              children: TeacherAttendanceStatus.values.map((status) {
-                final label = _statusLabel(status);
-                return ChoiceChip(
-                  key: ValueKey(
-                    'attendance-mark-${learner.replaceAll(' ', '-')}-${status.name}',
-                  ),
-                  label: Text(label),
-                  selected: selected == status,
-                  onSelected: (_) => onSelected(status),
-                );
-              }).toList(),
-            ),
-          ],
+    return SizedBox(
+      width: double.infinity,
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(learner, style: Theme.of(context).textTheme.labelLarge),
+              const SizedBox(height: 2),
+              Text(
+                '$course · $batch',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              Text(
+                saved == null
+                    ? 'Not marked yet'
+                    : 'Saved mark: ${_statusLabel(saved!)}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 5),
+              Wrap(
+                spacing: 8,
+                children: TeacherAttendanceStatus.values.map((status) {
+                  final label = _statusLabel(status);
+                  return ChoiceChip(
+                    key: ValueKey(
+                      'attendance-mark-${learner.replaceAll(' ', '-')}-${status.name}',
+                    ),
+                    label: Text(label),
+                    selected: selected == status,
+                    onSelected: (_) => onSelected(status),
+                  );
+                }).toList(),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -2555,7 +3419,7 @@ class _EmptyState extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: colors.surfaceContainerHighest.withValues(alpha: 0.45),
         borderRadius: BorderRadius.circular(10),
@@ -2908,6 +3772,13 @@ String _formatDate(BuildContext context, DateTime date) =>
 
 String _formatTime(BuildContext context, TimeOfDay time) =>
     MaterialLocalizations.of(context).formatTimeOfDay(time);
+
+String _formatMarkedAt(BuildContext context, String value) {
+  final date = DateTime.tryParse(value)?.toLocal();
+  if (date == null) return value;
+  final localizations = MaterialLocalizations.of(context);
+  return '${localizations.formatMediumDate(date)} · ${localizations.formatTimeOfDay(TimeOfDay.fromDateTime(date))}';
+}
 
 String _monthLabel(BuildContext context, String month) {
   final parts = month.split('-');

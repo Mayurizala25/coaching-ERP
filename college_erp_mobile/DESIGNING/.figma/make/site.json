@@ -1,0 +1,10 @@
+{
+  "description": "A mobile-friendly college ERP experience for teachers and students to manage courses, attendance, schedules, assignments, fees, and academic updates in one place.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

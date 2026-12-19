@@ -3770,3 +3770,39 @@
     gap: 15px;
   }
 }
+
+/* Final shared density overrides for Student screens. */
+.sidebar { width: 256px; }
+.workspace { margin-left: 256px; }
+.brand { min-height: 72px; padding-inline: 20px; }
+.workspaceLabel { margin: 14px 20px 8px; }
+.navigationLink { min-height: 40px; }
+.topbar { min-height: 66px; }
+.content { width: min(100%, 1520px); padding: 24px clamp(20px, 2.5vw, 34px) 32px; }
+.pageHeading, .profileHeading { margin-bottom: 18px; }
+.pageHeading h1 { font-size: clamp(26px, 2.5vw, 34px); }
+.dashboardContent { padding-top: 26px; }
+.dashboardContent .pageHeading { margin-bottom: 16px; }
+.dashboardContent .breadcrumb { margin-bottom: 10px; }
+.dashboardContent .pageHeading h1 { font-size: clamp(29px, 2.7vw, 36px); }
+.dashboardContent .profileSummary { margin-bottom: 14px; padding: 17px 20px; }
+.dashboardContent .metrics { gap: 12px; margin-bottom: 14px; }
+.dashboardContent .metricCard { min-height: 116px; padding: 16px; }
+.dashboardContent .dashboardGrid { gap: 14px; }
+.dashboardContent .panel { padding: 19px; }
+.dashboardContent .emptyState { min-height: 116px; padding: 16px; }
+
+@media (max-width: 850px) {
+  .sidebar { width: 272px; }
+  .workspace { margin-left: 0; }
+}
+
+@media (max-width: 600px) {
+  .topbar { min-height: 62px; padding-inline: 12px; }
+  .content { padding: 18px 14px 28px; }
+  .dashboardContent { padding-top: 18px; }
+  .dashboardContent .profileSummary { margin-bottom: 12px; padding: 14px; }
+  .dashboardContent .metrics { gap: 8px; margin-bottom: 12px; }
+  .dashboardContent .metricCard { min-height: 112px; padding: 12px; }
+  .dashboardContent .panel { padding: 15px; }
+}

@@ -1,8 +1,13 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
 
+import '../../data/local/models/learning_models.dart';
 import '../../shared/ui/page_layout.dart';
 import '../../data/local/providers.dart';
+import '../../shared/services/local_pdf_service.dart';
 
 class StudentReadOnlyScreen extends ConsumerStatefulWidget {
   const StudentReadOnlyScreen({
@@ -56,6 +61,7 @@ class _StudentReadOnlyScreenState extends ConsumerState<StudentReadOnlyScreen> {
   Widget _buildScreen(BuildContext context, StudentWorkData data) {
     final title = _isAssignments ? 'Assignments' : 'Notes & Downloads';
     return SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: responsivePagePadding(context),
       child: Center(
         child: ConstrainedBox(
@@ -64,39 +70,25 @@ class _StudentReadOnlyScreenState extends ConsumerState<StudentReadOnlyScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Student  /  $title',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 10),
-              Text(
                 title,
                 key: ValueKey('student-${widget.moduleId}-title'),
-                style: Theme.of(context).textTheme.titleLarge,
+                style: Theme.of(
+                  context,
+                ).textTheme.titleLarge?.copyWith(fontSize: 22, height: 1.15),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 3),
               Text(
                 _isAssignments
-                    ? 'Review recorded coursework for your enrolled courses. Submission and grading actions are not available.'
+                    ? 'Open assignment PDFs and submit completed work for your enrolled courses.'
                     : 'Find published resources for your enrolled courses and batches.',
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
-              const SizedBox(height: 16),
-              _ReadOnlyBanner(
-                text: _isAssignments
-                    ? 'Read-only Student view · Dashboard samples are excluded'
-                    : 'Student-accessible published resources only · no demo files or links',
-              ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               if (_isAssignments)
                 _buildAssignments(context, data)
               else
                 _buildMaterials(context, data),
-              const SizedBox(height: 16),
-              Text(
-                'Skillora Institute ERP · Student access is read-only',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
+              const SizedBox(height: 12),
             ],
           ),
         ),
@@ -133,28 +125,40 @@ class _StudentReadOnlyScreenState extends ConsumerState<StudentReadOnlyScreen> {
         _SummaryPanel(
           eyebrow: 'ASSIGNMENT RECORDS',
           title: 'Coursework',
-          detail:
-              'Only verified Student records are shown; Dashboard samples are excluded.',
+          detail: 'Assignments linked to your account are listed here.',
           stats: [
             ('${matchingAssignments.length}', 'Matching assignments'),
             ('${data.assignments.length}', 'Recorded assignments'),
-            ('Read-only', 'Student access'),
+            ('Account scope', 'Your enrollments'),
           ],
         ),
         const SizedBox(height: 12),
         _Panel(
           title: 'Find assignments',
-          subtitle: 'Search and filter verified work for your enrollments.',
+          subtitle: 'Search and filter work linked to your enrollments.',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               TextField(
                 key: const ValueKey('student-assignment-search'),
                 controller: _searchController,
-                decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.search),
-                  hintText: 'Search title, course, or batch',
-                ),
+                textInputAction: TextInputAction.search,
+                decoration:
+                    const InputDecoration(
+                      prefixIcon: Icon(Icons.search),
+                      hintText: 'Search title, course, or batch',
+                    ).copyWith(
+                      suffixIcon: _searchController.text.isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: 'Clear search',
+                              onPressed: () {
+                                _searchController.clear();
+                                setState(() {});
+                              },
+                              icon: const Icon(Icons.close_rounded),
+                            ),
+                    ),
                 onChanged: (_) => setState(() {}),
               ),
               const SizedBox(height: 12),
@@ -224,12 +228,12 @@ class _StudentReadOnlyScreenState extends ConsumerState<StudentReadOnlyScreen> {
                 ? 'No assignment records'
                 : 'No matching assignments',
             message:
-                'No Student assignment records are available for your enrolled courses. Dashboard samples are excluded from this read-only page.',
+                'No assignment records are available for your enrolled courses.',
           )
         else
           _Panel(
             title: 'Recorded assignments',
-            subtitle: 'Verified Student assignment metadata · read-only',
+            subtitle: 'Assignment details stored on this device.',
             child: Column(
               children: matchingAssignments.map((assignment) {
                 final dueDate = assignment.dueAt == null
@@ -253,7 +257,7 @@ class _StudentReadOnlyScreenState extends ConsumerState<StudentReadOnlyScreen> {
           const SizedBox(height: 12),
           _Panel(
             title: 'Assignment details',
-            subtitle: 'Read-only metadata from the local Student records.',
+            subtitle: 'Details stored on this device.',
             child: Column(
               children: [
                 _InfoText(selectedAssignment.title),
@@ -263,6 +267,47 @@ class _StudentReadOnlyScreenState extends ConsumerState<StudentReadOnlyScreen> {
                 if (selectedAssignment.dueAt != null)
                   _InfoText(
                     'Due ${MaterialLocalizations.of(context).formatMediumDate(selectedAssignment.dueAt!)}',
+                  ),
+                if (_hasLocalPdf(selectedAssignment.filePath)) ...[
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: () =>
+                            _openMaterial(selectedAssignment.filePath!),
+                        icon: const Icon(Icons.open_in_new),
+                        label: const Text('Open assignment PDF'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () => _downloadMaterial(
+                          selectedAssignment.filePath!,
+                          '${selectedAssignment.title}.pdf',
+                        ),
+                        icon: const Icon(Icons.download_outlined),
+                        label: const Text('Download'),
+                      ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  key: ValueKey(
+                    'student-submit-assignment-${selectedAssignment.id}',
+                  ),
+                  onPressed: selectedAssignment.teacherAssignmentId == null
+                      ? null
+                      : () => _submitAssignment(selectedAssignment),
+                  icon: const Icon(Icons.upload_file_outlined),
+                  label: Text(
+                    selectedAssignment.submissionPath == null
+                        ? 'Submit completed assignment'
+                        : 'Replace submission',
+                  ),
+                ),
+                if (selectedAssignment.submittedAt != null)
+                  _InfoText(
+                    'Submitted ${MaterialLocalizations.of(context).formatMediumDate(selectedAssignment.submittedAt!)}',
                   ),
               ],
             ),
@@ -313,30 +358,42 @@ class _StudentReadOnlyScreenState extends ConsumerState<StudentReadOnlyScreen> {
           stats: [
             ('${data.courses.length}', 'Courses'),
             ('${data.batches.length}', 'Batches'),
-            ('${matchingMaterials.length}', 'Available files'),
+            (
+              '${matchingMaterials.where((item) => _hasLocalPdf(item.filePath)).length}',
+              'Available files',
+            ),
           ],
         ),
         const SizedBox(height: 12),
         _Panel(
-          title: 'Search notes and resources',
-          subtitle: 'Search notes, subjects, chapters, or topics.',
-          child: TextField(
-            key: const ValueKey('student-material-search'),
-            controller: _searchController,
-            decoration: const InputDecoration(
-              prefixIcon: Icon(Icons.search),
-              hintText: 'Search notes, subject, chapter, or topic',
-            ),
-            onChanged: (_) => setState(() {}),
-          ),
-        ),
-        const SizedBox(height: 12),
-        _Panel(
-          title: 'Resource filters',
-          subtitle: 'Filter available Student-published files.',
+          title: 'Find learning resources',
+          subtitle: 'Search and filter files published for your courses.',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              TextField(
+                key: const ValueKey('student-material-search'),
+                controller: _searchController,
+                textInputAction: TextInputAction.search,
+                decoration:
+                    const InputDecoration(
+                      prefixIcon: Icon(Icons.search),
+                      hintText: 'Search notes, subject, chapter, or topic',
+                    ).copyWith(
+                      suffixIcon: _searchController.text.isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: 'Clear search',
+                              onPressed: () {
+                                _searchController.clear();
+                                setState(() {});
+                              },
+                              icon: const Icon(Icons.close_rounded),
+                            ),
+                    ),
+                onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: 10),
               Text(
                 'Resource type',
                 style: Theme.of(context).textTheme.bodySmall,
@@ -428,7 +485,7 @@ class _StudentReadOnlyScreenState extends ConsumerState<StudentReadOnlyScreen> {
         else
           _Panel(
             title: 'Published resources',
-            subtitle: 'Verified Student-accessible metadata · read-only',
+            subtitle: 'Published resource records linked to your account.',
             child: Column(
               children: matchingMaterials.map((material) {
                 final metadata = [
@@ -471,14 +528,117 @@ class _StudentReadOnlyScreenState extends ConsumerState<StudentReadOnlyScreen> {
                       _InfoText(
                         'Uploaded ${MaterialLocalizations.of(context).formatMediumDate(selectedMaterial.uploadedAt!)}',
                       ),
-                    const _InfoText(
-                      'Preview and download are unavailable without a verified accessible file.',
-                    ),
+                    if (_hasLocalPdf(selectedMaterial.filePath))
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: () =>
+                                _openMaterial(selectedMaterial.filePath!),
+                            icon: const Icon(Icons.picture_as_pdf_outlined),
+                            label: const Text('Preview PDF'),
+                          ),
+                          FilledButton.icon(
+                            onPressed: () => _downloadMaterial(
+                              selectedMaterial.filePath!,
+                              selectedMaterial.name,
+                            ),
+                            icon: const Icon(Icons.download_outlined),
+                            label: const Text('Download'),
+                          ),
+                        ],
+                      )
+                    else
+                      const _InfoText(
+                        'No PDF file is attached to this local record.',
+                      ),
                   ],
                 ),
         ),
       ],
     );
+  }
+
+  bool _hasLocalPdf(String? path) =>
+      path != null &&
+      path.trim().isNotEmpty &&
+      path.toLowerCase().endsWith('.pdf') &&
+      File(path).existsSync();
+
+  Future<void> _openMaterial(String path) async {
+    await _runPdfAction(
+      () => LocalPdfService.openLocalPdf(path),
+      'PDF preview opened.',
+    );
+  }
+
+  Future<void> _submitAssignment(LocalStudentAssignment assignment) async {
+    try {
+      final file = await LocalPdfService.pickPdf();
+      if (file == null || !mounted) return;
+      final path = file['path'] as String?;
+      if (path == null || path.isEmpty) return;
+      await ref
+          .read(learningRepositoryProvider)
+          .submitStudentAssignment(
+            studentId: demoStudentId,
+            assignmentId: assignment.id,
+            filePath: path,
+          );
+      if (!mounted) return;
+      ref.invalidate(studentWorkProvider);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Assignment submitted on this device.')),
+      );
+    } on PlatformException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.message ?? 'Unable to submit PDF.')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Unable to save submission: $error')),
+        );
+      }
+    }
+  }
+
+  Future<void> _downloadMaterial(String path, String name) async {
+    await _runPdfAction(
+      () => LocalPdfService.saveLocalPdf(path, name),
+      'PDF saved to Downloads/Skillora.',
+    );
+  }
+
+  Future<void> _runPdfAction(
+    Future<void> Function() action,
+    String success,
+  ) async {
+    try {
+      await action();
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(success)));
+      }
+    } on PlatformException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.message ?? 'PDF action failed.')),
+        );
+      }
+    } on MissingPluginException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('PDF actions are available on Android.'),
+          ),
+        );
+      }
+    }
   }
 
   bool get _hasResourceFilters =>
@@ -510,35 +670,6 @@ class _StudentReadOnlyScreenState extends ConsumerState<StudentReadOnlyScreen> {
   }
 }
 
-class _ReadOnlyBanner extends StatelessWidget {
-  const _ReadOnlyBanner({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-      decoration: BoxDecoration(
-        color: colors.primary.withValues(alpha: 0.08),
-        border: Border.all(color: colors.primary.withValues(alpha: 0.2)),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.info_outline, color: colors.primary, size: 18),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(text, style: Theme.of(context).textTheme.bodySmall),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _SummaryPanel extends StatelessWidget {
   const _SummaryPanel({
     required this.eyebrow,
@@ -558,12 +689,12 @@ class _SummaryPanel extends StatelessWidget {
       title: title,
       subtitle: '$eyebrow · $detail',
       child: Wrap(
-        spacing: 20,
-        runSpacing: 12,
+        spacing: 12,
+        runSpacing: 8,
         children: stats
             .map(
               (stat) => SizedBox(
-                width: 140,
+                width: 126,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -597,14 +728,14 @@ class _Panel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(title, style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 3),
             Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
-            const SizedBox(height: 10),
+            const SizedBox(height: 7),
             child,
           ],
         ),
@@ -627,23 +758,36 @@ class _ChoiceChips extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: options.map((option) {
-        final active = option.$1 == selected;
-        return ChoiceChip(
-          label: Text(option.$2),
-          selected: active,
-          onSelected: (_) => onSelected(option.$1),
-          selectedColor: colors.primary.withValues(alpha: 0.15),
-          labelStyle: TextStyle(
-            color: active ? colors.primary : colors.onSurfaceVariant,
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-          ),
-        );
-      }).toList(),
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (var index = 0; index < options.length; index++) ...[
+            if (index > 0) const SizedBox(width: 7),
+            _buildChip(context, colors, options[index]),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildChip(
+    BuildContext context,
+    ColorScheme colors,
+    (String, String) option,
+  ) {
+    final active = option.$1 == selected;
+    return ChoiceChip(
+      label: Text(option.$2),
+      selected: active,
+      onSelected: (_) => onSelected(option.$1),
+      selectedColor: colors.primary.withValues(alpha: 0.15),
+      labelStyle: TextStyle(
+        color: active ? colors.onPrimaryContainer : colors.onSurfaceVariant,
+        fontSize: 11,
+        fontWeight: FontWeight.w600,
+      ),
+      visualDensity: VisualDensity.compact,
     );
   }
 }
@@ -704,7 +848,7 @@ class _EmptyPanel extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(22),
+        padding: const EdgeInsets.all(16),
         child: Center(
           child: Column(
             children: [

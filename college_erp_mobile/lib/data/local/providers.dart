@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'app_database.dart';
+import 'database_factory.dart';
 import 'models/student_model.dart';
 import 'models/teacher_model.dart';
 import 'models/learning_models.dart';
@@ -13,13 +13,7 @@ const demoStudentId = 'STU-DEMO-001';
 const demoTeacherId = 'TCH-DEMO-001';
 
 final appDatabaseProvider = Provider<AppDatabase>((ref) {
-  AppDatabase database;
-  try {
-    database = AppDatabase();
-  } catch (_) {
-    sqfliteFfiInit();
-    database = AppDatabase(factory: databaseFactoryFfi);
-  }
+  final database = AppDatabase(factory: createDatabaseFactory());
   ref.onDispose(database.close);
   return database;
 });
@@ -76,23 +70,26 @@ final roleAccountProvider = FutureProvider.family<RoleAccountData, String>((
     final student = await ref
         .read(studentRepositoryProvider)
         .getById(demoStudentId);
-    final courses = student == null
-        ? const <LocalCourse>[]
-        : await ref
-              .read(learningRepositoryProvider)
-              .getStudentCourses(student.id);
-    final batches = student == null
-        ? const <LocalBatch>[]
-        : await ref
-              .read(learningRepositoryProvider)
-              .getStudentBatches(student.id);
-    final notificationRows = await db.query(
-      'notifications',
-      where:
-          'recipient_role = ? AND (recipient_id IS NULL OR recipient_id = ?)',
-      whereArgs: ['student', demoStudentId],
-      orderBy: 'created_at DESC',
-    );
+    final coursesFuture = student == null
+        ? Future.value(const <LocalCourse>[])
+        : ref.read(learningRepositoryProvider).getStudentCourses(student.id);
+    final batchesFuture = student == null
+        ? Future.value(const <LocalBatch>[])
+        : ref.read(learningRepositoryProvider).getStudentBatches(student.id);
+    final results = await Future.wait([
+      coursesFuture,
+      batchesFuture,
+      db.query(
+        'notifications',
+        where:
+            'recipient_role = ? AND (recipient_id IS NULL OR recipient_id = ?)',
+        whereArgs: ['student', demoStudentId],
+        orderBy: 'created_at DESC',
+      ),
+    ]);
+    final courses = results[0] as List<LocalCourse>;
+    final batches = results[1] as List<LocalBatch>;
+    final notificationRows = results[2] as List<Map<String, Object?>>;
     return RoleAccountData(
       student: student,
       courseNames: courses.map((course) => course.name).toList(),
@@ -183,11 +180,17 @@ class StudentWorkData {
 
 final studentWorkProvider = FutureProvider<StudentWorkData>((ref) async {
   final repository = ref.watch(learningRepositoryProvider);
+  final results = await Future.wait([
+    repository.getStudentCourses(demoStudentId),
+    repository.getStudentBatches(demoStudentId),
+    repository.getStudentAssignments(demoStudentId),
+    repository.getStudentMaterials(demoStudentId),
+  ]);
   return StudentWorkData(
-    courses: await repository.getStudentCourses(demoStudentId),
-    batches: await repository.getStudentBatches(demoStudentId),
-    assignments: await repository.getStudentAssignments(demoStudentId),
-    materials: await repository.getStudentMaterials(demoStudentId),
+    courses: results[0] as List<LocalCourse>,
+    batches: results[1] as List<LocalBatch>,
+    assignments: results[2] as List<LocalStudentAssignment>,
+    materials: results[3] as List<LocalStudentMaterial>,
   );
 });
 
@@ -226,6 +229,13 @@ final teacherOperationsDataProvider =
       return ref
           .watch(learningRepositoryProvider)
           .getTeacherOperationsData(demoTeacherId);
+    });
+
+final teacherSelfAttendanceProvider =
+    FutureProvider<List<LocalTeacherSelfAttendance>>((ref) {
+      return ref
+          .watch(learningRepositoryProvider)
+          .getTeacherSelfAttendance(demoTeacherId);
     });
 
 final studentsProvider =

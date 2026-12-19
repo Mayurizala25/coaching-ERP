@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
 
 import '../../data/local/models/learning_models.dart';
 import '../../shared/ui/page_layout.dart';
 import '../../data/local/providers.dart';
+import '../../shared/services/local_pdf_service.dart';
 
 class StudentAttendanceMonthSummary {
   const StudentAttendanceMonthSummary({
@@ -117,6 +119,7 @@ class _StudentAttendanceScreenState
     List<LocalAttendanceRecord> records,
   ) {
     return SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: responsivePagePadding(context),
       child: Center(
         child: ConstrainedBox(
@@ -125,27 +128,26 @@ class _StudentAttendanceScreenState
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Student  /  Attendance',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 10),
-              Text(
                 'Attendance',
                 key: const ValueKey('student-my-attendance-title'),
-                style: Theme.of(context).textTheme.titleLarge,
+                style: Theme.of(
+                  context,
+                ).textTheme.titleLarge?.copyWith(fontSize: 22, height: 1.15),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 3),
               Text(
                 'Your recorded attendance for enrolled courses and batches.',
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
-              const SizedBox(height: 16),
-              const _AttendanceNotice(),
-              const SizedBox(height: 10),
-              _buildFilters(context, records),
               const SizedBox(height: 12),
+              const _AttendanceNotice(),
+              const SizedBox(height: 8),
+              _buildFilters(context, records),
+              const SizedBox(height: 8),
+              _buildSummary(context, records),
+              const SizedBox(height: 8),
               _buildMonthNavigation(context),
-              const SizedBox(height: 10),
+              const SizedBox(height: 4),
               _ChoiceChips(
                 selected: _view,
                 options: const [
@@ -154,9 +156,7 @@ class _StudentAttendanceScreenState
                 ],
                 onSelected: (value) => setState(() => _view = value),
               ),
-              const SizedBox(height: 12),
-              _buildSummary(context, records),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               Text(
                 'Percentage uses recorded session marks only. Unmarked sessions are excluded and are not counted as absences.',
                 style: Theme.of(context).textTheme.bodySmall,
@@ -166,7 +166,7 @@ class _StudentAttendanceScreenState
                 _buildDaily(context, records)
               else
                 _buildCalendar(context, records),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               Text(
                 'Attendance is read-only and reflects recorded marks only.',
                 textAlign: TextAlign.center,
@@ -369,6 +369,8 @@ class _StudentAttendanceScreenState
     final firstOfMonth = DateTime(_month.year, _month.month);
     final offset = firstOfMonth.weekday - 1;
     final firstCell = firstOfMonth.subtract(Duration(days: offset));
+    final daysInMonth = DateTime(_month.year, _month.month + 1, 0).day;
+    final calendarCellCount = ((offset + daysInMonth + 6) ~/ 7) * 7;
     const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     return _Panel(
       title: MaterialLocalizations.of(context).formatMonthYear(_month),
@@ -396,7 +398,7 @@ class _StudentAttendanceScreenState
             key: const ValueKey('attendance-month-calendar'),
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            itemCount: 42,
+            itemCount: calendarCellCount,
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 7,
               crossAxisSpacing: 5,
@@ -528,6 +530,7 @@ class StudentFeesScreen extends ConsumerWidget {
     final paid = fees.fold<double>(0, (sum, fee) => sum + fee.paidAmount);
     final outstanding = total - paid;
     return SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: responsivePagePadding(context),
       child: Center(
         child: ConstrainedBox(
@@ -543,16 +546,18 @@ class StudentFeesScreen extends ConsumerWidget {
               Text(
                 'Fees & Receipts',
                 key: const ValueKey('student-fees-title'),
-                style: Theme.of(context).textTheme.titleLarge,
+                style: Theme.of(
+                  context,
+                ).textTheme.titleLarge?.copyWith(fontSize: 22, height: 1.15),
               ),
               const SizedBox(height: 4),
               Text(
                 'View your fee records and confirmed payment receipts.',
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
-              const SizedBox(height: 16),
-              const _DemoFeeNotice(),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
+              const _FeeNotice(),
+              const SizedBox(height: 8),
               Wrap(
                 spacing: 10,
                 runSpacing: 10,
@@ -595,7 +600,7 @@ class StudentFeesScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 12),
               Text(
-                'Fee records are read-only. No payment is collected in this demo.',
+                'Local fee entries are not payment-provider confirmations.',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodySmall,
               ),
@@ -621,7 +626,7 @@ class _FeeRecordCard extends StatelessWidget {
         : colors.tertiary.withValues(alpha: 0.12);
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -633,7 +638,7 @@ class _FeeRecordCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'ONE-TIME FEE · DEMO',
+                        'ONE-TIME FEE',
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                       const SizedBox(height: 4),
@@ -709,7 +714,7 @@ class _ReceiptSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(16),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -721,11 +726,11 @@ class _ReceiptSheet extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'PAYMENT RECEIPT · SAMPLE',
+                      'PAYMENT RECEIPT',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                     Text(
-                      'Student Demo',
+                      'Saved local fee record',
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                   ],
@@ -739,7 +744,7 @@ class _ReceiptSheet extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           _ReceiptRow(label: 'Description', value: fee.description),
           _ReceiptRow(
             label: 'Amount received',
@@ -752,13 +757,79 @@ class _ReceiptSheet extends StatelessWidget {
             ).formatMediumDate(fee.paidAt!),
           ),
           _ReceiptRow(label: 'Receipt reference', value: fee.id),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           const _InfoNote(
-            'Local sample receipt only. This does not confirm a real payment.',
+            'Generated from the saved local fee entry. No bank or payment provider reference is recorded.',
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                key: ValueKey('print-receipt-${fee.id}'),
+                onPressed: () => _runReceiptAction(context, print: true),
+                icon: const Icon(Icons.print_outlined),
+                label: const Text('Print'),
+              ),
+              FilledButton.icon(
+                key: ValueKey('download-receipt-${fee.id}'),
+                onPressed: () => _runReceiptAction(context, print: false),
+                icon: const Icon(Icons.download_outlined),
+                label: const Text('Download PDF'),
+              ),
+            ],
           ),
         ],
       ),
     );
+  }
+
+  Future<void> _runReceiptAction(
+    BuildContext context, {
+    required bool print,
+  }) async {
+    try {
+      final paidAt = MaterialLocalizations.of(
+        context,
+      ).formatMediumDate(fee.paidAt!);
+      final action = print
+          ? LocalPdfService.printReceipt
+          : LocalPdfService.saveReceipt;
+      await action(
+        description: fee.description,
+        amount: _formatCurrency(fee.paidAmount),
+        paidAt: paidAt,
+        reference: fee.id,
+      );
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              print
+                  ? 'Receipt sent to Android print service.'
+                  : 'Receipt PDF saved to Downloads/Skillora.',
+            ),
+          ),
+        );
+      }
+    } on PlatformException catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(error.message ?? 'Unable to create the receipt PDF.'),
+          ),
+        );
+      }
+    } on MissingPluginException {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Receipt PDF actions are available on Android.'),
+          ),
+        );
+      }
+    }
   }
 }
 
@@ -824,20 +895,20 @@ class _AttendanceNotice extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     return _Notice(
       icon: Icons.info_outline,
-      text: 'Recorded marks only · no attendance is generated in this demo',
+      text: 'Attendance shown here comes from locally recorded marks.',
       color: colors.primary,
     );
   }
 }
 
-class _DemoFeeNotice extends StatelessWidget {
-  const _DemoFeeNotice();
+class _FeeNotice extends StatelessWidget {
+  const _FeeNotice();
 
   @override
   Widget build(BuildContext context) {
     return const _Notice(
       icon: Icons.info_outline,
-      text: 'Local demo fee records only · no payment is collected',
+      text: 'Local fee entries are not confirmed by a payment provider.',
       color: Color(0xFF4F46E5),
     );
   }
@@ -888,14 +959,14 @@ class _Panel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(title, style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 3),
             Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
-            const SizedBox(height: 10),
+            const SizedBox(height: 7),
             child,
           ],
         ),
@@ -945,23 +1016,36 @@ class _ChoiceChips extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: options.map((option) {
-        final active = selected == option.$1;
-        return ChoiceChip(
-          label: Text(option.$2),
-          selected: active,
-          onSelected: (_) => onSelected(option.$1),
-          selectedColor: colors.primary.withValues(alpha: 0.15),
-          labelStyle: TextStyle(
-            color: active ? colors.primary : colors.onSurfaceVariant,
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-          ),
-        );
-      }).toList(),
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (var index = 0; index < options.length; index++) ...[
+            if (index > 0) const SizedBox(width: 7),
+            _buildChip(context, colors, options[index]),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildChip(
+    BuildContext context,
+    ColorScheme colors,
+    (String, String) option,
+  ) {
+    final active = selected == option.$1;
+    return ChoiceChip(
+      label: Text(option.$2),
+      selected: active,
+      onSelected: (_) => onSelected(option.$1),
+      selectedColor: colors.primary.withValues(alpha: 0.15),
+      labelStyle: TextStyle(
+        color: active ? colors.onPrimaryContainer : colors.onSurfaceVariant,
+        fontSize: 11,
+        fontWeight: FontWeight.w600,
+      ),
+      visualDensity: VisualDensity.compact,
     );
   }
 }

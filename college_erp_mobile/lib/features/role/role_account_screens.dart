@@ -29,6 +29,7 @@ class RoleAccountScreen extends ConsumerWidget {
     );
 
     return SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: responsivePagePadding(context),
       child: Center(
         child: ConstrainedBox(
@@ -40,65 +41,58 @@ class RoleAccountScreen extends ConsumerWidget {
                 '$roleLabel  /  $title',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 4),
               Text(
                 title,
                 key: ValueKey(
                   '${_isStudent ? 'student' : 'teacher'}-${moduleId == 'my-profile' ? 'profile' : moduleId}-title',
                 ),
-                style: Theme.of(context).textTheme.titleLarge,
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 22, height: 1.15),
               ),
               const SizedBox(height: 4),
               Text(
                 _isNotifications
                     ? 'Updates for your account only.'
-                    : 'Read-only information for your signed-in account.',
+                    : 'Profile information for your signed-in account.',
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 8),
               account.when(
-                loading: () => _isNotifications
-                    ? _AccountPanel(
-                        title: title,
-                        subtitle: 'Loading local account records…',
-                        child: const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 16),
-                          child: Row(
-                            children: [
-                              Icon(Icons.hourglass_empty_outlined),
-                              SizedBox(width: 10),
-                              Text('Loading…'),
-                            ],
-                          ),
-                        ),
-                      )
-                    : _profilePanel(context, null),
-                error: (_, _) => _isNotifications
-                    ? _AccountPanel(
-                        title: title,
-                        subtitle: 'Local notifications could not be loaded.',
-                        child: OutlinedButton.icon(
-                          key: const ValueKey('role-account-retry'),
-                          onPressed: () => ref.invalidate(
-                            roleAccountProvider(
-                              _isStudent ? 'student' : 'teacher',
-                            ),
-                          ),
-                          icon: const Icon(Icons.refresh),
-                          label: const Text('Retry'),
-                        ),
-                      )
-                    : _profilePanel(context, null),
+                loading: () => _AccountPanel(
+                  title: title,
+                  subtitle: _isNotifications
+                      ? 'Loading your local notifications…'
+                      : 'Loading your profile…',
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: Row(
+                      children: [
+                        Icon(Icons.hourglass_empty_outlined),
+                        SizedBox(width: 10),
+                        Text('Loading…'),
+                      ],
+                    ),
+                  ),
+                ),
+                error: (_, _) => _AccountPanel(
+                  title: title,
+                  subtitle: _isNotifications
+                      ? 'Local notifications could not be loaded.'
+                      : 'Local profile details could not be loaded.',
+                  child: OutlinedButton.icon(
+                    key: const ValueKey('role-account-retry'),
+                    onPressed: () => ref.invalidate(
+                      roleAccountProvider(_isStudent ? 'student' : 'teacher'),
+                    ),
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Retry'),
+                  ),
+                ),
                 data: (data) => _isNotifications
                     ? _notificationsPanel(context, data.notifications)
                     : _profilePanel(context, data),
               ),
-              const SizedBox(height: 16),
-              Text(
-                'Skillora Institute ERP · Local demo data only',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
+              const SizedBox(height: 12),
             ],
           ),
         ),
@@ -114,7 +108,7 @@ class RoleAccountScreen extends ConsumerWidget {
       return _AccountPanel(
         title: 'Notifications',
         subtitle: _isStudent
-            ? 'Records available for this demo account.'
+            ? 'Local notification records for your account.'
             : 'Only your own safe notification envelope may be shown.',
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -133,11 +127,11 @@ class RoleAccountScreen extends ConsumerWidget {
         : 'No authorized notification envelope available';
     final detail = _isStudent
         ? 'Notifications will appear here only when an approved event and recipient rule are available. No delivery provider is connected.'
-        : "No safe envelope records exist in this local demo. Restricted payload details, other users' data, and mark-read actions are unavailable.";
+        : "No notification records are available. Other users' data is never shown.";
     return _AccountPanel(
       title: 'Notifications',
       subtitle: _isStudent
-          ? 'No records are available for this demo account.'
+          ? 'No notification records are available.'
           : 'Only your own safe notification envelope may be shown.',
       child: _EmptyAccountState(
         icon: Icons.notifications_none_outlined,
@@ -150,25 +144,43 @@ class RoleAccountScreen extends ConsumerWidget {
   Widget _profilePanel(BuildContext context, RoleAccountData? data) {
     final details = _isStudent
         ? <(String, String)>[
-            ('Full name', data?.student?.name ?? 'Student Demo'),
-            ('Admission number', data?.student?.id ?? 'STU-DEMO-001'),
+            ('Full name', data?.student?.name ?? 'Unavailable'),
+            ('Admission number', data?.student?.id ?? 'Unavailable'),
             ('Email address', data?.student?.email ?? email),
             (
               'Enrolled course',
               data == null || data.courseNames.isEmpty
-                  ? 'Mathematics'
+                  ? 'Unavailable'
                   : data.courseNames.join(', '),
             ),
             (
               'Enrolled batch',
               data == null || data.batchNames.isEmpty
-                  ? 'Foundation Batch'
+                  ? 'Unavailable'
                   : data.batchNames.join(', '),
             ),
+            ('Account status', data?.student?.status ?? 'Unavailable'),
+            ('Phone', data?.student?.phone ?? 'Unavailable'),
+            ('Date of birth', data?.student?.dateOfBirth ?? 'Unavailable'),
+            ('Guardian', data?.student?.guardianName ?? 'Unavailable'),
+            ('Address', data?.student?.address ?? 'Unavailable'),
           ]
         : <(String, String)>[
-            ('Display name', data?.teacher?.name ?? 'Teacher Demo'),
+            ('Display name', data?.teacher?.name ?? 'Unavailable'),
             ('Email address', data?.teacher?.email ?? email),
+            ('Phone', data?.teacher?.phone ?? 'Unavailable'),
+            ('Employee ID', data?.teacher?.employeeId ?? 'Unavailable'),
+            ('Employment type', data?.teacher?.employmentType ?? 'Unavailable'),
+            ('Joining date', data?.teacher?.joiningDate ?? 'Unavailable'),
+            ('Specialization', data?.teacher?.specialization ?? 'Unavailable'),
+            ('Biography', data?.teacher?.biography ?? 'Unavailable'),
+            (
+              'Assigned batch IDs',
+              data?.teacher?.assignedBatchIds.isNotEmpty == true
+                  ? data!.teacher!.assignedBatchIds.join(', ')
+                  : 'Unavailable',
+            ),
+            ('Account status', data?.teacher?.status ?? 'Unavailable'),
           ];
 
     return Column(
@@ -177,7 +189,7 @@ class RoleAccountScreen extends ConsumerWidget {
         _AccountPanel(
           title: _isStudent ? 'Student profile' : 'Basic profile',
           subtitle: _isStudent
-              ? 'Your local demo admission and enrollment information.'
+              ? 'Admission and enrollment information available for your account.'
               : 'Your own basic identity details.',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -200,8 +212,8 @@ class RoleAccountScreen extends ConsumerWidget {
         _AccountNotice(
           icon: Icons.info_outline,
           text: _isStudent
-              ? "Fictional local-demo data only. Guardian, security, and other Students' details are not shown. Profile editing is not enabled."
-              : 'Only basic identity details are available in this mobile demo. Additional profile fields and editing are not enabled.',
+              ? 'Guardian and contact phone details are not stored on this device.'
+              : 'Only your own locally stored profile details are shown.',
         ),
       ],
     );
@@ -223,14 +235,14 @@ class _AccountPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(title, style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 4),
             Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
-            const SizedBox(height: 14),
+            const SizedBox(height: 7),
             child,
           ],
         ),
@@ -251,7 +263,7 @@ class _AccountDetail extends StatelessWidget {
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: colors.surfaceContainerHighest.withValues(alpha: 0.45),
         borderRadius: BorderRadius.circular(10),
@@ -303,7 +315,7 @@ class _AccountNotice extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: colors.primary.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(12),
@@ -339,7 +351,7 @@ class _EmptyAccountState extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: colors.surfaceContainerHighest.withValues(alpha: 0.38),
         borderRadius: BorderRadius.circular(12),

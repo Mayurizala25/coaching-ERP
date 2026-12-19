@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/local/models/learning_models.dart';
 import '../../data/local/providers.dart';
 import '../../shared/ui/page_layout.dart';
+import '../../shared/services/local_pdf_service.dart';
 
 class TeacherAcademicManagementScreen extends ConsumerStatefulWidget {
   const TeacherAcademicManagementScreen({super.key, required this.initialTab});
@@ -76,6 +77,7 @@ class _TeacherAcademicManagementScreenState
       _ => 'teacher-my-courses-title',
     };
     return SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: responsivePagePadding(context),
       child: Center(
         child: ConstrainedBox(
@@ -87,20 +89,20 @@ class _TeacherAcademicManagementScreenState
                 'Teacher  /  $title',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 4),
               Text(
                 title,
                 key: ValueKey(titleKey),
-                style: Theme.of(context).textTheme.titleLarge,
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 22, height: 1.15),
               ),
               const SizedBox(height: 4),
               Text(
                 'Assigned courses and published academic metadata.',
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 7),
               const _ReadOnlyNotice(),
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               _buildTabs(context),
               const SizedBox(height: 12),
               if (_selectedTab == 'courses')
@@ -313,6 +315,16 @@ class _TeacherAcademicManagementScreenState
         ),
         const SizedBox(height: 10),
         _scopeFilters(context, data, 'materials'),
+        const SizedBox(height: 6),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: FilledButton.icon(
+            key: const ValueKey('teacher-notes-upload'),
+            onPressed: _batchFilter.isEmpty ? null : _uploadNotes,
+            icon: const Icon(Icons.upload_file_outlined),
+            label: Text(_batchFilter.isEmpty ? 'Select a batch to upload notes' : 'Upload PDF notes'),
+          ),
+        ),
         const SizedBox(height: 10),
         Wrap(
           spacing: 8,
@@ -350,12 +362,21 @@ class _TeacherAcademicManagementScreenState
                   '${material.courseName} · ${material.batchName}',
                 ),
                 isThreeLine: true,
-                trailing: const Icon(Icons.lock_outline),
+                trailing: material.filePath == null
+                    ? const Icon(Icons.lock_outline)
+                    : IconButton(
+                        tooltip: 'Download PDF',
+                        icon: const Icon(Icons.download_outlined),
+                        onPressed: () => LocalPdfService.saveLocalPdf(
+                          material.filePath!,
+                          material.name,
+                        ),
+                      ),
               ),
             ),
         const SizedBox(height: 8),
         Text(
-          'Resource names and types only. File access unavailable; downloads, uploads, edits, and publishing are disabled.',
+          'PDF notes are shared only with students enrolled in the selected batch.',
           style: Theme.of(context).textTheme.bodySmall,
         ),
       ],
@@ -373,14 +394,49 @@ class _TeacherAcademicManagementScreenState
     );
   }
 
+  Future<void> _uploadNotes() async {
+    if (_batchFilter.isEmpty) return;
+    try {
+      final file = await LocalPdfService.pickPdf();
+      if (file == null || !mounted) return;
+      final path = file['path'] as String?;
+      final name = file['name'] as String?;
+      if (path == null || name == null) return;
+      await ref.read(learningRepositoryProvider).publishTeacherNote(
+        teacherId: demoTeacherId,
+        batchId: _batchFilter,
+        name: name,
+        filePath: path,
+      );
+      if (!mounted) return;
+      ref.invalidate(teacherAcademicDataProvider);
+      ref.invalidate(studentWorkProvider);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Notes published to the selected batch.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Unable to upload notes: $error')),
+      );
+    }
+  }
+
   Widget _searchField({required String key, required String hint}) {
     return TextField(
       key: ValueKey(key),
       controller: _searchController,
       onChanged: (_) => setState(() {}),
       decoration: InputDecoration(
-        prefixIcon: const Icon(Icons.search),
+        prefixIcon: const Icon(Icons.search_rounded),
         hintText: hint,
+        suffixIcon: _searchController.text.isEmpty
+            ? null
+            : IconButton(
+                tooltip: 'Clear search',
+                onPressed: () => setState(_searchController.clear),
+                icon: const Icon(Icons.close_rounded),
+              ),
       ),
     );
   }
@@ -397,52 +453,60 @@ class _TeacherAcademicManagementScreenState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Course', style: Theme.of(context).textTheme.bodySmall),
-        Wrap(
-          spacing: 8,
-          runSpacing: 4,
-          children: [
-            _scopeChip(
-              key: '$keyPrefix-course-all',
-              label: 'All courses',
-              selected: _courseFilter.isEmpty,
-              onSelected: () => setState(() {
-                _courseFilter = '';
-                _batchFilter = '';
-              }),
-            ),
-            for (final course in data.courses)
+        Text('Course', style: Theme.of(context).textTheme.labelSmall),
+        SizedBox(
+          height: 38,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
               _scopeChip(
-                key: '$keyPrefix-course-${course.id}',
-                label: course.name,
-                selected: _courseFilter == course.id,
+                key: '$keyPrefix-course-all',
+                label: 'All courses',
+                selected: _courseFilter.isEmpty,
                 onSelected: () => setState(() {
-                  _courseFilter = course.id;
+                  _courseFilter = '';
                   _batchFilter = '';
                 }),
               ),
-          ],
+              for (final course in data.courses) ...[
+                const SizedBox(width: 7),
+                _scopeChip(
+                  key: '$keyPrefix-course-${course.id}',
+                  label: course.name,
+                  selected: _courseFilter == course.id,
+                  onSelected: () => setState(() {
+                    _courseFilter = course.id;
+                    _batchFilter = '';
+                  }),
+                ),
+              ],
+            ]),
+          ),
         ),
         const SizedBox(height: 6),
-        Text('Batch', style: Theme.of(context).textTheme.bodySmall),
-        Wrap(
-          spacing: 8,
-          runSpacing: 4,
-          children: [
-            _scopeChip(
-              key: '$keyPrefix-batch-all',
-              label: 'All batches',
-              selected: _batchFilter.isEmpty,
-              onSelected: () => setState(() => _batchFilter = ''),
-            ),
-            for (final batch in batches)
+        Text('Batch', style: Theme.of(context).textTheme.labelSmall),
+        SizedBox(
+          height: 38,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
               _scopeChip(
-                key: '$keyPrefix-batch-${batch.id}',
-                label: batch.name,
-                selected: _batchFilter == batch.id,
-                onSelected: () => setState(() => _batchFilter = batch.id),
+                key: '$keyPrefix-batch-all',
+                label: 'All batches',
+                selected: _batchFilter.isEmpty,
+                onSelected: () => setState(() => _batchFilter = ''),
               ),
-          ],
+              for (final batch in batches) ...[
+                const SizedBox(width: 7),
+                _scopeChip(
+                  key: '$keyPrefix-batch-${batch.id}',
+                  label: batch.name,
+                  selected: _batchFilter == batch.id,
+                  onSelected: () => setState(() => _batchFilter = batch.id),
+                ),
+              ],
+            ]),
+          ),
         ),
       ],
     );
@@ -459,6 +523,7 @@ class _TeacherAcademicManagementScreenState
       label: Text(label),
       selected: selected,
       onSelected: (_) => onSelected(),
+      visualDensity: VisualDensity.compact,
     );
   }
 
@@ -509,7 +574,7 @@ class _EmptyAcademicState extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.all(16),
         child: Column(
           children: [
             const Icon(Icons.menu_book_outlined),

@@ -8,6 +8,10 @@ class StudentModel {
     this.status = 'active',
     this.createdAt,
     this.updatedAt,
+    this.phone,
+    this.guardianName,
+    this.dateOfBirth,
+    this.address,
   });
 
   final String id;
@@ -18,6 +22,10 @@ class StudentModel {
   final String status;
   final String? createdAt;
   final String? updatedAt;
+  final String? phone;
+  final String? guardianName;
+  final String? dateOfBirth;
+  final String? address;
 
   StudentModel copyWith({
     String? name,
@@ -26,6 +34,10 @@ class StudentModel {
     String? batchId,
     String? status,
     String? updatedAt,
+    String? phone,
+    String? guardianName,
+    String? dateOfBirth,
+    String? address,
   }) {
     return StudentModel(
       id: id,
@@ -36,6 +48,10 @@ class StudentModel {
       status: status ?? this.status,
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      phone: phone ?? this.phone,
+      guardianName: guardianName ?? this.guardianName,
+      dateOfBirth: dateOfBirth ?? this.dateOfBirth,
+      address: address ?? this.address,
     );
   }
 
@@ -48,6 +64,10 @@ class StudentModel {
     'status': status,
     'created_at': createdAt,
     'updated_at': updatedAt,
+    'phone': phone,
+    'guardian_name': guardianName,
+    'date_of_birth': dateOfBirth,
+    'address': address,
   };
 
   factory StudentModel.fromMap(Map<String, Object?> map) {
@@ -60,6 +80,10 @@ class StudentModel {
       status: map['status'] as String,
       createdAt: map['created_at'] as String?,
       updatedAt: map['updated_at'] as String?,
+      phone: map['phone'] as String?,
+      guardianName: map['guardian_name'] as String?,
+      dateOfBirth: map['date_of_birth'] as String?,
+      address: map['address'] as String?,
     );
   }
 }

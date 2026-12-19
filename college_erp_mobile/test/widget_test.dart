@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
@@ -7,6 +9,8 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:college_erp_mobile/core/theme/app_theme.dart';
 import 'package:college_erp_mobile/data/local/app_database.dart';
 import 'package:college_erp_mobile/data/local/models/learning_models.dart';
+import 'package:college_erp_mobile/data/local/models/student_model.dart';
+import 'package:college_erp_mobile/data/local/models/teacher_model.dart';
 import 'package:college_erp_mobile/data/local/providers.dart';
 import 'package:college_erp_mobile/data/local/repositories/learning_repository.dart';
 import 'package:college_erp_mobile/main.dart';
@@ -20,7 +24,7 @@ void main() {
     await tester.pumpWidget(_testApp());
 
     var app = tester.widget<MaterialApp>(find.byType(MaterialApp));
-    expect(app.themeMode, ThemeMode.dark);
+    expect(app.themeMode, ThemeMode.light);
     expect(
       app.darkTheme?.scaffoldBackgroundColor,
       AppTheme.darkColors.background,
@@ -32,7 +36,7 @@ void main() {
     await tester.pumpAndSettle();
 
     app = tester.widget<MaterialApp>(find.byType(MaterialApp));
-    expect(app.themeMode, ThemeMode.light);
+    expect(app.themeMode, ThemeMode.dark);
   });
 
   testWidgets('Teacher and Student demo roles validate and navigate locally', (
@@ -61,9 +65,6 @@ void main() {
     expect(find.byKey(const ValueKey('dashboard-title')), findsOneWidget);
     expect(find.text('Assigned courses'), findsOneWidget);
     expect(find.text('teacher@gmail.com'), findsOneWidget);
-    await tester.tap(find.byTooltip('Open navigation menu'));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('teacher-menu')), findsOneWidget);
     expect(find.text('MAIN MENU'), findsNothing);
     expect(find.text('Menu'), findsNothing);
     expect(teacherModules.length, 12);
@@ -85,7 +86,10 @@ void main() {
       ],
     );
 
-    await tester.tap(find.byKey(const ValueKey('logout-button')));
+    await tester.tap(find.text('More').last);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('more-sign-out')));
+    await tester.tap(find.byKey(const ValueKey('more-sign-out')));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const ValueKey('student-demo')));
     await tester.pumpAndSettle();
@@ -98,16 +102,13 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('sign-in-button')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('dashboard-title')), findsOneWidget);
-    expect(find.text('Enrolled courses'), findsWidgets);
-    expect(find.textContaining('not live records'), findsOneWidget);
-    expect(find.text('STU-DEMO-001'), findsOneWidget);
+    expect(find.text('Enrolled courses'), findsOneWidget);
+    expect(find.text('Quick actions'), findsOneWidget);
+    expect(find.text('Next class'), findsOneWidget);
     expect(find.text('92%'), findsNothing);
-    expect(find.text('No recorded attendance'), findsOneWidget);
-    expect(find.text('Linear equations'), findsOneWidget);
+    expect(find.text('No recorded marks'), findsWidgets);
+    expect(find.text('Assignments'), findsWidgets);
     expect(find.text('Practice set 2'), findsNothing);
-    await tester.tap(find.byTooltip('Open navigation menu'));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('student-menu')), findsOneWidget);
     expect(find.text('MAIN MENU'), findsNothing);
     expect(find.text('Menu'), findsNothing);
     expect(studentModules.length, 11);
@@ -162,17 +163,17 @@ void main() {
 
     expect(find.byKey(const ValueKey('dashboard-title')), findsOneWidget);
     expect(find.text('2'), findsWidgets);
-    expect(find.text('50%'), findsOneWidget);
+    expect(find.text('50% attendance'), findsOneWidget);
     expect(find.text('1 present · 1 absent'), findsWidgets);
-    expect(find.text('Algebra'), findsOneWidget);
-    expect(find.text('Geometry'), findsOneWidget);
+    expect(find.textContaining('Algebra'), findsWidgets);
+    expect(find.textContaining('Geometry'), findsNothing);
     expect(
       find.byKey(const ValueKey('portal-pull-to-refresh')),
       findsOneWidget,
     );
     await tester.dragFrom(const Offset(180, 300), const Offset(0, 420));
     await tester.pumpAndSettle();
-    expect(find.text('50%'), findsOneWidget);
+    expect(find.text('50% attendance'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -220,9 +221,7 @@ void main() {
       findsNothing,
     );
 
-    await tester.tap(find.byTooltip('Open navigation menu'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('module-my-batches')));
+    navigator.pushReplacementNamed('/student/my-batches');
     await tester.pumpAndSettle();
     expect(
       find.byKey(const ValueKey('student-my-batches-title')),
@@ -251,7 +250,7 @@ void main() {
     expect(find.text('Algebra'), findsOneWidget);
     await tester.tap(find.text('Algebra'));
     await tester.pumpAndSettle();
-    expect(find.text('CLASS DETAILS · SAMPLE'), findsOneWidget);
+    expect(find.text('CLASS DETAILS'), findsOneWidget);
     expect(find.text('Teacher Demo'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('timetable-details-close')));
     await tester.pumpAndSettle();
@@ -289,10 +288,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('0 of 0 assignments'), findsOneWidget);
-      expect(
-        find.textContaining('No Student assignment records are available'),
-        findsOneWidget,
-      );
+      expect(find.text('No assignment records'), findsOneWidget);
 
       await tester.enterText(
         find.byKey(const ValueKey('student-assignment-search')),
@@ -412,24 +408,19 @@ void main() {
       expect(find.text('Lecture-wise attendance'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
-      await tester.tap(find.byTooltip('Open navigation menu'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('module-fees')));
+      navigator.pushReplacementNamed('/student/fees');
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('student-fees-title')), findsOneWidget);
-      expect(
-        find.text('Local demo fee records only · no payment is collected'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('Local fee entries'), findsWidgets);
       expect(find.text('₹1500.00'), findsOneWidget);
       expect(find.text('Sample fee record — unpaid'), findsOneWidget);
       await tester.ensureVisible(find.text('View receipt'));
       await tester.tap(find.text('View receipt'));
       await tester.pumpAndSettle();
-      expect(find.text('PAYMENT RECEIPT · SAMPLE'), findsOneWidget);
+      expect(find.text('PAYMENT RECEIPT'), findsOneWidget);
       expect(find.text('1a53b1f8-a31b-4e56-80dc-bd59ed01a6e2'), findsOneWidget);
       expect(
-        find.textContaining('does not confirm a real payment'),
+        find.textContaining('No bank or payment provider reference'),
         findsOneWidget,
       );
       await tester.tap(find.byKey(const ValueKey('close-demo-receipt')));
@@ -540,15 +531,18 @@ void main() {
         find.byKey(const ValueKey('teacher-attendance-title')),
         findsOneWidget,
       );
-      expect(find.text('Assigned sessions'), findsOneWidget);
-      expect(find.text('Attendance marks'), findsOneWidget);
-      expect(find.text('5 present · 1 absent'), findsOneWidget);
+      expect(find.text('Attendance marking'), findsOneWidget);
+      expect(find.text('Learner attendance overview'), findsOneWidget);
+      expect(find.text('Present'), findsWidgets);
+      expect(find.text('Absent'), findsWidgets);
+      expect(find.text('5'), findsWidgets);
+      expect(find.text('1'), findsWidgets);
       await tester.enterText(
         find.byKey(const ValueKey('teacher-attendance-search')),
         'no-session',
       );
       await tester.pumpAndSettle();
-      expect(find.text('0 matching assigned sessions'), findsOneWidget);
+      expect(find.text('0 matching sessions'), findsOneWidget);
       await tester.ensureVisible(
         find.byKey(const ValueKey('teacher-attendance-clear-filters')),
       );
@@ -556,7 +550,7 @@ void main() {
         find.byKey(const ValueKey('teacher-attendance-clear-filters')),
       );
       await tester.pumpAndSettle();
-      expect(find.text('3 matching assigned sessions'), findsOneWidget);
+      expect(find.text('3 matching sessions'), findsOneWidget);
       await tester.ensureVisible(
         find.byKey(const ValueKey('attendance-session-attendance-today')),
       );
@@ -610,7 +604,7 @@ void main() {
         find.byKey(const ValueKey('teacher-live-class-clear-filters')),
       );
       await tester.pumpAndSettle();
-      expect(find.text('1 matching assigned session'), findsOneWidget);
+      expect(find.text('1 matching session'), findsOneWidget);
       await tester.ensureVisible(
         find.byKey(const ValueKey('teacher-live-class-edit')),
       );
@@ -766,7 +760,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Demo Module 1 Reference Guide'), findsOneWidget);
-      expect(find.textContaining('File access unavailable'), findsWidgets);
+      expect(find.byIcon(Icons.lock_outline), findsWidgets);
       expect(find.textContaining('Download'), findsNothing);
       await tester.ensureVisible(
         find.byKey(const ValueKey('teacher-academic-material-search')),
@@ -817,17 +811,23 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('sign-in-button')));
       await tester.pumpAndSettle();
 
-      await tester.tap(
-        find.byKey(const ValueKey('role-notifications-shortcut')),
+      unawaited(
+        tester
+            .state<NavigatorState>(find.byType(Navigator).first)
+            .pushReplacementNamed('/student/notifications'),
       );
       await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey('student-notifications-title')),
         findsOneWidget,
       );
-      expect(find.text('Loading…'), findsOneWidget);
+      expect(find.text('No notifications are available.'), findsOneWidget);
 
-      await tester.tap(find.byKey(const ValueKey('role-profile-shortcut')));
+      unawaited(
+        tester
+            .state<NavigatorState>(find.byType(Navigator).first)
+            .pushReplacementNamed('/student/my-profile'),
+      );
       await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey('student-profile-title')),
@@ -837,19 +837,12 @@ void main() {
       expect(find.text('student@gmail.com'), findsOneWidget);
       expect(find.text('Foundation Batch'), findsOneWidget);
       expect(find.text('Demo Guardian'), findsNothing);
-      expect(
-        tester
-            .widget<OutlinedButton>(
-              find.byKey(const ValueKey('student-profile-edit')),
-            )
-            .onPressed,
-        isNull,
-      );
       expect(tester.takeException(), isNull);
 
-      await tester.tap(find.byTooltip('Open navigation menu'));
+      await tester.tap(find.text('More').last);
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('logout-button')));
+      await tester.ensureVisible(find.byKey(const ValueKey('more-sign-out')));
+      await tester.tap(find.byKey(const ValueKey('more-sign-out')));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.byKey(const ValueKey('teacher-demo')));
       await tester.pumpAndSettle();
@@ -862,16 +855,25 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('sign-in-button')));
       await tester.pumpAndSettle();
 
-      await tester.tap(
-        find.byKey(const ValueKey('role-notifications-shortcut')),
+      unawaited(
+        tester
+            .state<NavigatorState>(find.byType(Navigator).first)
+            .pushReplacementNamed('/teacher/notifications'),
       );
       await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey('teacher-notifications-title')),
         findsOneWidget,
       );
-      expect(find.text('Loading…'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('role-profile-shortcut')));
+      expect(
+        find.text('No authorized notification envelope available'),
+        findsOneWidget,
+      );
+      unawaited(
+        tester
+            .state<NavigatorState>(find.byType(Navigator).first)
+            .pushReplacementNamed('/teacher/my-profile'),
+      );
       await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey('teacher-profile-title')),
@@ -880,14 +882,6 @@ void main() {
       expect(find.text('Teacher Demo'), findsOneWidget);
       expect(find.text('teacher@gmail.com'), findsOneWidget);
       expect(find.textContaining('employee ID'), findsNothing);
-      expect(
-        tester
-            .widget<OutlinedButton>(
-              find.byKey(const ValueKey('teacher-profile-edit')),
-            )
-            .onPressed,
-        isNull,
-      );
       expect(tester.takeException(), isNull);
     },
   );
@@ -997,7 +991,7 @@ void main() {
 
       navigator.pushReplacementNamed('/teacher/my-timetable');
       await tester.pumpAndSettle();
-      expect(find.text('3 matching assigned sessions'), findsOneWidget);
+      expect(find.text('3 assigned sessions'), findsOneWidget);
       await tester.ensureVisible(
         find.byKey(const ValueKey('teacher-timetable-attendance-today')),
       );
@@ -1005,13 +999,13 @@ void main() {
         find.byKey(const ValueKey('teacher-timetable-attendance-today')),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Session details'), findsOneWidget);
+      expect(find.textContaining('Functions and graphs'), findsWidgets);
       await tester.enterText(
         find.byKey(const ValueKey('teacher-timetable-search')),
         'not-found',
       );
       await tester.pumpAndSettle();
-      expect(find.text('0 matching assigned sessions'), findsOneWidget);
+      expect(find.text('0 assigned sessions'), findsOneWidget);
 
       navigator.pushReplacementNamed('/teacher/my-courses');
       await tester.pumpAndSettle();
@@ -1032,7 +1026,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('2 of 4 assigned resources'), findsOneWidget);
-      expect(find.textContaining('File access unavailable'), findsWidgets);
+      expect(find.byIcon(Icons.lock_outline), findsWidgets);
       expect(find.textContaining('Download'), findsNothing);
       expect(tester.takeException(), isNull);
     },
@@ -1086,6 +1080,8 @@ void main() {
         find.text('This module is not available in this mobile portal.'),
         findsNothing,
       );
+      expect(find.byType(Drawer), findsNothing);
+      expect(find.byIcon(Icons.menu), findsNothing);
     }
 
     navigator.pushNamed('/student/dashboard');
@@ -1140,6 +1136,8 @@ void main() {
         find.text('This module is not available in this mobile portal.'),
         findsNothing,
       );
+      expect(find.byType(Drawer), findsNothing);
+      expect(find.byIcon(Icons.menu), findsNothing);
     }
 
     navigator.pushNamed('/unknown/module');
@@ -1222,14 +1220,15 @@ void main() {
 
     navigator.pushReplacementNamed('/student/dashboard');
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Switch to dark theme'));
+    await tester.tap(find.byTooltip('Switch to light theme'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.byKey(const ValueKey('dashboard-title')), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Open navigation menu'));
+    await tester.tap(find.text('More').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('logout-button')));
+    await tester.ensureVisible(find.byKey(const ValueKey('more-sign-out')));
+    await tester.tap(find.byKey(const ValueKey('more-sign-out')));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const ValueKey('teacher-demo')));
     await tester.pumpAndSettle();
@@ -1265,10 +1264,76 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('Stage 1 Teacher dashboard screenshot', (
+    WidgetTester tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(_testApp());
+    await tester.ensureVisible(find.byKey(const ValueKey('teacher-demo')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('teacher-demo')));
+    await tester.pump();
+    await tester.enterText(
+      find.byKey(const ValueKey('password-field')),
+      '12345678',
+    );
+    await tester.tap(find.byKey(const ValueKey('sign-in-button')));
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/stage1_teacher_dashboard.png'),
+    );
+  });
+
+  testWidgets('Stage 1 Student dashboard screenshot', (
+    WidgetTester tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(_testApp());
+    await tester.ensureVisible(find.byKey(const ValueKey('student-demo')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('student-demo')));
+    await tester.pump();
+    await tester.enterText(
+      find.byKey(const ValueKey('password-field')),
+      '12345678',
+    );
+    await tester.tap(find.byKey(const ValueKey('sign-in-button')));
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/stage1_student_dashboard.png'),
+    );
+  });
 }
 
 Widget _testApp({bool withStudentDashboardRecords = false}) => ProviderScope(
   overrides: [
+    roleAccountProvider.overrideWith(
+      (ref, role) async => role == 'student'
+          ? RoleAccountData(
+              student: const StudentModel(
+                id: 'STU-DEMO-001',
+                name: 'Student Demo',
+                email: 'student@gmail.com',
+                courseId: 'MTH-101',
+                batchId: 'STU-DEMO-BATCH',
+              ),
+              courseNames: const ['Mathematics'],
+              batchNames: const ['Foundation Batch'],
+            )
+          : RoleAccountData(
+              teacher: const TeacherModel(
+                id: 'TCH-DEMO-001',
+                name: 'Teacher Demo',
+                email: 'teacher@gmail.com',
+                assignedBatchIds: ['math-morning'],
+              ),
+            ),
+    ),
     appDatabaseProvider.overrideWith((ref) {
       sqfliteFfiInit();
       final database = AppDatabase(factory: databaseFactoryFfi);
@@ -1428,6 +1493,11 @@ class _TestLearningRepository extends LearningRepository {
   Future<Map<String, Map<String, String>>> getTeacherAttendance(
     String teacherId,
   ) async => _marks;
+
+  @override
+  Future<List<LocalTeacherSelfAttendance>> getTeacherSelfAttendance(
+    String teacherId,
+  ) async => const [];
 
   @override
   Future<List<LocalTeacherAssignment>> getTeacherAssignments(

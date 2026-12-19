@@ -74,6 +74,7 @@ class _TeacherStudentManagementScreenState
         learners.map((learner) => learner.batchName).toSet().toList()..sort();
 
     return SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: responsivePagePadding(context),
       child: Center(
         child: ConstrainedBox(
@@ -85,18 +86,18 @@ class _TeacherStudentManagementScreenState
                 'Teacher  /  My Students',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 4),
               Text(
                 'My Students',
                 key: const ValueKey('teacher-my-students-title'),
-                style: Theme.of(context).textTheme.titleLarge,
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 22, height: 1.15),
               ),
               const SizedBox(height: 4),
               Text(
                 'View anonymized learners in your assigned batches.',
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 7),
               const _ScopeNotice(),
               const SizedBox(height: 10),
               Wrap(
@@ -130,9 +131,16 @@ class _TeacherStudentManagementScreenState
                       key: const ValueKey('teacher-student-search'),
                       controller: _searchController,
                       onChanged: (_) => setState(() {}),
-                      decoration: const InputDecoration(
-                        prefixIcon: Icon(Icons.search),
+                      decoration: InputDecoration(
+                        prefixIcon: const Icon(Icons.search_rounded),
                         hintText: 'Search learner, course, or batch',
+                        suffixIcon: _searchController.text.isEmpty
+                            ? null
+                            : IconButton(
+                                tooltip: 'Clear search',
+                                onPressed: () => setState(_searchController.clear),
+                                icon: const Icon(Icons.close_rounded),
+                              ),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -197,34 +205,20 @@ class _TeacherStudentManagementScreenState
                     'Only anonymized learner labels and assigned course/batch are shown.',
                 child: filteredLearners.isEmpty
                     ? _EmptyLearners(hasRoster: learners.isNotEmpty)
-                    : LayoutBuilder(
-                        builder: (context, constraints) {
-                          const spacing = 10.0;
-                          final columns = (constraints.maxWidth / 340)
-                              .floor()
-                              .clamp(1, 2);
-                          final width =
-                              (constraints.maxWidth - spacing * (columns - 1)) /
-                              columns;
-                          return Wrap(
-                            spacing: spacing,
-                            runSpacing: spacing,
-                            children: filteredLearners
-                                .map(
-                                  (learner) => SizedBox(
-                                    width: width,
-                                    child: _LearnerCard(
-                                      learner: learner,
-                                      selected: learner.id == _selectedLearner,
-                                      onTap: () => setState(
-                                        () => _selectedLearner = learner.id,
-                                      ),
-                                    ),
-                                  ),
-                                )
-                                .toList(),
-                          );
-                        },
+                    : Column(
+                        children: [
+                          for (final learner in filteredLearners) ...[
+                            _LearnerCard(
+                              learner: learner,
+                              selected: learner.id == _selectedLearner,
+                              onTap: () => setState(
+                                () => _selectedLearner = learner.id,
+                              ),
+                            ),
+                            if (learner != filteredLearners.last)
+                              const SizedBox(height: 10),
+                          ],
+                        ],
                       ),
               ),
               if (selectedLearner != null) ...[
@@ -235,7 +229,7 @@ class _TeacherStudentManagementScreenState
                   onViewBatches: () => widget.onNavigate('my-batches'),
                 ),
               ],
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               Text(
                 'Student access is read-only and limited to assigned roster details.',
                 textAlign: TextAlign.center,
@@ -278,7 +272,7 @@ class _ScopeNotice extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              'Assigned roster only · demo labels are anonymized; personal and sensitive records are hidden',
+              'Roster entries for your assigned batches.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
@@ -360,24 +354,40 @@ class _FilterChips extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: options.map((option) {
-        final active = selected == option.$1;
-        return ChoiceChip(
-          key: ValueKey('teacher-filter-${option.$1}-${option.$2}'),
-          label: Text(option.$2),
-          selected: active,
-          onSelected: (_) => onSelected(option.$1),
-          selectedColor: colors.primary.withValues(alpha: 0.15),
-          labelStyle: TextStyle(
-            color: active ? colors.primary : colors.onSurfaceVariant,
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-          ),
-        );
-      }).toList(),
+    return SizedBox(
+      height: 38,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (var index = 0; index < options.length; index++) ...[
+              if (index > 0) const SizedBox(width: 7),
+              _chip(context, colors, options[index]),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _chip(
+    BuildContext context,
+    ColorScheme colors,
+    (String, String) option,
+  ) {
+    final active = selected == option.$1;
+    return ChoiceChip(
+      key: ValueKey('teacher-filter-${option.$1}-${option.$2}'),
+      label: Text(option.$2),
+      selected: active,
+      onSelected: (_) => onSelected(option.$1),
+      selectedColor: colors.primary.withValues(alpha: 0.15),
+      labelStyle: TextStyle(
+        color: active ? colors.onPrimaryContainer : colors.onSurfaceVariant,
+        fontSize: 11,
+        fontWeight: FontWeight.w600,
+      ),
+      visualDensity: VisualDensity.compact,
     );
   }
 }
@@ -537,7 +547,7 @@ class _EmptyLearners extends StatelessWidget {
     final color = Theme.of(context).colorScheme;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: color.surfaceContainerHighest.withValues(alpha: 0.45),
         borderRadius: BorderRadius.circular(10),

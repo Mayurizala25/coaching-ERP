@@ -56,46 +56,46 @@ class AppTheme {
   const AppTheme._();
 
   static const lightColors = AppThemeColors(
-    background: Color(0xFFF5F7FB),
+    background: Color(0xFFF5F6FA),
     surface: Color(0xFFFFFFFF),
     surfaceMuted: Color(0xFFF8F9FD),
     surfaceHover: Color(0xFFE8EEF8),
     surfaceAccent: Color(0xFFEEF2FF),
-    text: Color(0xFF172033),
-    textStrong: Color(0xFF172033),
+    text: Color(0xFF182033),
+    textStrong: Color(0xFF182033),
     textSecondary: Color(0xFF344054),
     textMuted: Color(0xFF475569),
     muted: Color(0xFF748096),
     border: Color(0xFFE6EAF0),
     borderSubtle: Color(0xFFDCE1EB),
-    primary: Color(0xFF5B5BD6),
-    primaryButton: Color(0xFF5B5BD6),
+    primary: Color(0xFF373779),
+    primaryButton: Color(0xFF373779),
     onAccent: Color(0xFFFFFFFF),
     accentBackground: Color(0xFFE0E7FF),
     dangerBackground: Color(0xFFFEE2E2),
     dangerText: Color(0xFFB91C1C),
     successBackground: Color(0xFFDCFCE7),
-    successText: Color(0xFF166534),
+    successText: Color(0xFF16803D),
     warningBackground: Color(0xFFFEF3C7),
     warningText: Color(0xFF92400E),
-    focus: Color(0xFF5B5BD6),
+    focus: Color(0xFF373779),
   );
 
   static const darkColors = AppThemeColors(
-    background: Color(0xFF0F172A),
-    surface: Color(0xFF1E293B),
-    surfaceMuted: Color(0xFF172235),
-    surfaceHover: Color(0xFF243248),
+    background: Color(0xFF111827),
+    surface: Color(0xFF111827),
+    surfaceMuted: Color(0xFF182132),
+    surfaceHover: Color(0xFF202C40),
     surfaceAccent: Color(0xFF273449),
     text: Color(0xFFF8FAFC),
     textStrong: Color(0xFFF1F5F9),
-    textSecondary: Color(0xFFCBD5E1),
+    textSecondary: Color(0xFFD3DAE6),
     textMuted: Color(0xFFA5B4C8),
-    muted: Color(0xFF94A3B8),
-    border: Color(0xFF2B394E),
+    muted: Color(0xFF9AA7BA),
+    border: Color(0xFF273449),
     borderSubtle: Color(0xFF334155),
-    primary: Color(0xFF818CF8),
-    primaryButton: Color(0xFF585FD1),
+    primary: Color(0xFF373779),
+    primaryButton: Color(0xFF373779),
     onAccent: Color(0xFFFFFFFF),
     accentBackground: Color(0xFF343775),
     dangerBackground: Color(0xFF3B202B),
@@ -104,7 +104,7 @@ class AppTheme {
     successText: Color(0xFFA7F3D0),
     warningBackground: Color(0xFF3B321D),
     warningText: Color(0xFFFDE68A),
-    focus: Color(0xFFA5B4FC),
+    focus: Color(0xFF373779),
   );
 
   static final ThemeData light = _buildTheme(
@@ -141,6 +141,10 @@ class AppTheme {
     final controlShape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(12),
     );
+    final cardShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(16),
+      side: BorderSide(color: colors.border),
+    );
 
     return ThemeData(
       useMaterial3: true,
@@ -159,6 +163,7 @@ class AppTheme {
           fontSize: 18,
           fontWeight: FontWeight.w700,
         ),
+        toolbarHeight: 64,
         shape: Border(bottom: BorderSide(color: colors.border, width: 1)),
       ),
       drawerTheme: DrawerThemeData(
@@ -229,14 +234,12 @@ class AppTheme {
         color: colors.surface,
         elevation: 0,
         margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: colors.border),
-        ),
+        clipBehavior: Clip.antiAlias,
+        shape: cardShape,
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: ButtonStyle(
-          minimumSize: const WidgetStatePropertyAll(Size(0, 40)),
+          minimumSize: const WidgetStatePropertyAll(Size(0, 46)),
           padding: const WidgetStatePropertyAll(
             EdgeInsets.symmetric(horizontal: 16),
           ),
@@ -250,7 +253,7 @@ class AppTheme {
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ButtonStyle(
-          minimumSize: const WidgetStatePropertyAll(Size(0, 40)),
+          minimumSize: const WidgetStatePropertyAll(Size(0, 46)),
           padding: const WidgetStatePropertyAll(
             EdgeInsets.symmetric(horizontal: 16),
           ),
@@ -264,7 +267,7 @@ class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: ButtonStyle(
-          minimumSize: const WidgetStatePropertyAll(Size(0, 40)),
+          minimumSize: const WidgetStatePropertyAll(Size(0, 46)),
           padding: const WidgetStatePropertyAll(
             EdgeInsets.symmetric(horizontal: 16),
           ),
@@ -278,7 +281,7 @@ class AppTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: ButtonStyle(
-          minimumSize: const WidgetStatePropertyAll(Size(0, 40)),
+          minimumSize: const WidgetStatePropertyAll(Size(0, 44)),
           foregroundColor: WidgetStatePropertyAll(colors.primary),
           shape: WidgetStatePropertyAll(controlShape),
           textStyle: const WidgetStatePropertyAll(
@@ -296,16 +299,24 @@ class AppTheme {
         filled: true,
         fillColor: colors.surfaceMuted,
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 12,
-          vertical: 10,
+          horizontal: 14,
+          vertical: 14,
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: colors.border),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: colors.focus, width: 2),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: colors.dangerText),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: colors.dangerText, width: 2),
         ),
       ),
       dividerTheme: DividerThemeData(

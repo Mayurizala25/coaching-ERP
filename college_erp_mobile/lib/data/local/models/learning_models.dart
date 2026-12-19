@@ -144,6 +144,10 @@ class LocalStudentAssignment {
     required this.courseName,
     required this.batchName,
     this.dueAt,
+    this.filePath,
+    this.submissionPath,
+    this.submittedAt,
+    this.teacherAssignmentId,
   });
 
   final String id;
@@ -151,6 +155,10 @@ class LocalStudentAssignment {
   final String courseName;
   final String batchName;
   final DateTime? dueAt;
+  final String? filePath;
+  final String? submissionPath;
+  final DateTime? submittedAt;
+  final String? teacherAssignmentId;
 
   factory LocalStudentAssignment.fromMap(Map<String, Object?> map) =>
       LocalStudentAssignment(
@@ -161,6 +169,12 @@ class LocalStudentAssignment {
         dueAt: map['due_at'] == null
             ? null
             : DateTime.parse(map['due_at'] as String),
+        filePath: map['file_path'] as String?,
+        submissionPath: map['submission_path'] as String?,
+        submittedAt: map['submitted_at'] == null
+            ? null
+            : DateTime.parse(map['submitted_at'] as String),
+        teacherAssignmentId: map['teacher_assignment_id'] as String?,
       );
 }
 
@@ -173,6 +187,7 @@ class LocalTeacherAssignment {
     required this.batchId,
     required this.batchName,
     required this.dueAt,
+    this.filePath,
   });
 
   final String id;
@@ -182,6 +197,7 @@ class LocalTeacherAssignment {
   final String batchId;
   final String batchName;
   final DateTime dueAt;
+  final String? filePath;
 }
 
 class LocalStudentMaterial {
@@ -196,6 +212,7 @@ class LocalStudentMaterial {
     this.topic,
     this.sizeBytes,
     this.uploadedAt,
+    this.filePath,
   });
 
   final String id;
@@ -208,6 +225,7 @@ class LocalStudentMaterial {
   final String? topic;
   final int? sizeBytes;
   final DateTime? uploadedAt;
+  final String? filePath;
 
   factory LocalStudentMaterial.fromMap(Map<String, Object?> map) =>
       LocalStudentMaterial(
@@ -223,6 +241,7 @@ class LocalStudentMaterial {
         uploadedAt: map['uploaded_at'] == null
             ? null
             : DateTime.parse(map['uploaded_at'] as String),
+        filePath: map['file_path'] as String?,
       );
 }
 
@@ -320,6 +339,7 @@ class LocalTeacherAcademicMaterial {
     required this.courseName,
     required this.batchId,
     required this.batchName,
+    this.filePath,
   });
 
   final String id;
@@ -329,6 +349,7 @@ class LocalTeacherAcademicMaterial {
   final String courseName;
   final String batchId;
   final String batchName;
+  final String? filePath;
 }
 
 class LocalTeacherAcademicData {
@@ -449,6 +470,18 @@ class LocalStudentLiveClass {
   final String startTime;
   final String endTime;
   final String joinUrl;
+}
+
+class LocalTeacherSelfAttendance {
+  const LocalTeacherSelfAttendance({
+    required this.date,
+    required this.status,
+    required this.markedAt,
+  });
+
+  final String date;
+  final String status;
+  final String markedAt;
 }
 
 class LocalTeacherOperationsData {

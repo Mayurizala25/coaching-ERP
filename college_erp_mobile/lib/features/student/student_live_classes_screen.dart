@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -48,7 +49,9 @@ class _StudentLiveClassesScreenState
           ),
         )
         .toList();
-    final titleStyle = Theme.of(context).textTheme.titleLarge;
+    final titleStyle = Theme.of(
+      context,
+    ).textTheme.titleLarge?.copyWith(fontSize: 22, height: 1.15);
     final query = _searchController.text.trim().toLowerCase();
     final filteredClasses = recordedClasses
         .where(
@@ -66,6 +69,7 @@ class _StudentLiveClassesScreenState
         .toList();
     final filteredCount = filteredClasses.length;
     return SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: responsivePagePadding(context),
       child: Center(
         child: ConstrainedBox(
@@ -77,7 +81,7 @@ class _StudentLiveClassesScreenState
                 'Student  /  Live Classes',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 4),
               Text(
                 'Live Classes',
                 key: const ValueKey('student-live-classes-title'),
@@ -88,12 +92,12 @@ class _StudentLiveClassesScreenState
                 'Review recorded schedules for your enrolled batches. Only an existing external link is shown; no in-app meeting is available.',
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 8),
               const _LiveClassNotice(),
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               Card(
                 child: Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -106,7 +110,7 @@ class _StudentLiveClassesScreenState
                         'Search and filter schedules linked to your enrolled batches.',
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 10),
                       TextField(
                         key: const ValueKey('student-live-class-search'),
                         controller: _searchController,
@@ -116,27 +120,49 @@ class _StudentLiveClassesScreenState
                           hintText: 'Search title, course, batch, or time',
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      _LiveClassFilterGroup(
-                        title: 'Enrolled course',
-                        selected: _courseFilter,
-                        options: [
-                          ('', 'All courses'),
-                          ...courses.map((course) => (course.id, course.name)),
-                        ],
-                        onSelected: (value) =>
-                            setState(() => _courseFilter = value),
-                      ),
-                      const SizedBox(height: 10),
-                      _LiveClassFilterGroup(
-                        title: 'Enrolled batch',
-                        selected: _batchFilter,
-                        options: [
-                          ('', 'All batches'),
-                          ...batches.map((batch) => (batch.id, batch.name)),
-                        ],
-                        onSelected: (value) =>
-                            setState(() => _batchFilter = value),
+                      const SizedBox(height: 8),
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final courseFilter = _LiveClassFilterGroup(
+                            title: 'Enrolled course',
+                            selected: _courseFilter,
+                            options: [
+                              ('', 'All courses'),
+                              ...courses.map(
+                                (course) => (course.id, course.name),
+                              ),
+                            ],
+                            onSelected: (value) =>
+                                setState(() => _courseFilter = value),
+                          );
+                          final batchFilter = _LiveClassFilterGroup(
+                            title: 'Enrolled batch',
+                            selected: _batchFilter,
+                            options: [
+                              ('', 'All batches'),
+                              ...batches.map((batch) => (batch.id, batch.name)),
+                            ],
+                            onSelected: (value) =>
+                                setState(() => _batchFilter = value),
+                          );
+                          return constraints.maxWidth >= 560
+                              ? Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(child: courseFilter),
+                                    const SizedBox(width: 12),
+                                    Expanded(child: batchFilter),
+                                  ],
+                                )
+                              : Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    courseFilter,
+                                    const SizedBox(height: 8),
+                                    batchFilter,
+                                  ],
+                                );
+                        },
                       ),
                       const SizedBox(height: 10),
                       Wrap(
@@ -231,19 +257,32 @@ class _StudentLiveClassesScreenState
                                       isThreeLine: true,
                                     ),
                                     if (_isVerifiedJoinUrl(session.joinUrl))
-                                      Align(
-                                        alignment: Alignment.centerRight,
-                                        child: TextButton.icon(
-                                          key: ValueKey(
-                                            'student-join-live-class-${session.title}',
-                                          ),
-                                          onPressed: () =>
-                                              _joinClass(session.joinUrl),
-                                          icon: const Icon(
-                                            Icons.open_in_new,
-                                            size: 17,
-                                          ),
-                                          label: const Text('Join class'),
+                                      Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 16,
+                                          vertical: 8,
+                                        ),
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            SelectableText(session.joinUrl),
+                                            Align(
+                                              alignment: Alignment.centerRight,
+                                              child: TextButton.icon(
+                                                key: ValueKey(
+                                                  'student-join-live-class-${session.title}',
+                                                ),
+                                                onPressed: () =>
+                                                    _joinClass(session.joinUrl),
+                                                icon: const Icon(
+                                                  Icons.open_in_new,
+                                                  size: 17,
+                                                ),
+                                                label: const Text('Join class'),
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                       ),
                                     const Divider(height: 1),
@@ -254,9 +293,9 @@ class _StudentLiveClassesScreenState
                         ),
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               Text(
-                'Student access is read-only · No classes or joining links are fabricated.',
+                'Class times and join links appear only when present in local records.',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodySmall,
               ),
@@ -277,12 +316,32 @@ class _StudentLiveClassesScreenState
   }
 
   Future<void> _joinClass(String value) async {
-    final uri = Uri.parse(value.trim());
-    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
-    if (!opened && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Unable to open the class link.')),
-      );
+    final uri = Uri.tryParse(value.trim());
+    if (uri == null ||
+        uri.scheme != 'https' ||
+        !uri.hasAuthority ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('This class link is not valid.')),
+        );
+      }
+      return;
+    }
+    try {
+      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!opened && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Unable to open the class link.')),
+        );
+      }
+    } on PlatformException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Unable to open the class link.')),
+        );
+      }
     }
   }
 
@@ -374,7 +433,7 @@ class _LiveClassNotice extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              'Read-only class schedule · Student demo records only',
+              'Schedule from records stored on this device.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
@@ -402,21 +461,26 @@ class _LiveClassFilterGroup extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: Theme.of(context).textTheme.bodySmall),
-        const SizedBox(height: 6),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: options.map((option) {
-            return ChoiceChip(
-              key: ValueKey(
-                'student-live-class-${title.toLowerCase().replaceAll(' ', '-')}-${option.$1.isEmpty ? 'all' : option.$1}',
-              ),
-              label: Text(option.$2),
-              selected: selected == option.$1,
-              onSelected: (_) => onSelected(option.$1),
-            );
-          }).toList(),
+        Text(title, style: Theme.of(context).textTheme.labelSmall),
+        const SizedBox(height: 4),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (var index = 0; index < options.length; index++) ...[
+                if (index > 0) const SizedBox(width: 7),
+                ChoiceChip(
+                  key: ValueKey(
+                    'student-live-class-${title.toLowerCase().replaceAll(' ', '-')}-${options[index].$1.isEmpty ? 'all' : options[index].$1}',
+                  ),
+                  label: Text(options[index].$2),
+                  selected: selected == options[index].$1,
+                  onSelected: (_) => onSelected(options[index].$1),
+                  visualDensity: VisualDensity.compact,
+                ),
+              ],
+            ],
+          ),
         ),
       ],
     );

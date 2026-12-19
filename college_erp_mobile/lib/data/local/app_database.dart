@@ -6,7 +6,7 @@ class AppDatabase {
       _databasePath = databasePath;
 
   static const databaseName = 'coaching_erp_mobile.db';
-  static const databaseVersion = 8;
+  static const databaseVersion = 13;
 
   final DatabaseFactory _factory;
   final String? _databasePath;
@@ -69,6 +69,7 @@ class AppDatabase {
     await _createTeacherLiveClassSchema(db);
     await _createNotificationSchema(db);
     await _createDemoExtensionSchema(db);
+    await _createTeacherSelfAttendanceSchema(db);
     await _seedDemoData(db);
   }
 
@@ -103,6 +104,71 @@ class AppDatabase {
       await _createDemoExtensionSchema(db);
       await _seedDemoExtensions(db);
     }
+    if (oldVersion >= 3 && oldVersion < 9) {
+      await _addColumnIfMissing(db, 'student_materials', 'file_path');
+    }
+    if (oldVersion >= 5 && oldVersion < 9) {
+      await _addColumnIfMissing(db, 'teacher_academic_materials', 'file_path');
+    }
+    if (oldVersion < 10) {
+      for (final (table, column) in [
+        ('students', 'phone'),
+        ('students', 'guardian_name'),
+        ('students', 'date_of_birth'),
+        ('students', 'address'),
+        ('teachers', 'phone'),
+        ('teachers', 'employee_id'),
+        ('teachers', 'employment_type'),
+        ('teachers', 'joining_date'),
+        ('teachers', 'specialization'),
+        ('teachers', 'biography'),
+      ]) {
+        await _addColumnIfMissing(db, table, column);
+      }
+    }
+    if (oldVersion < 11) {
+      await _createTeacherSelfAttendanceSchema(db);
+    }
+    if (oldVersion < 12) {
+      await _seedDemoData(db);
+    }
+    if (oldVersion < 13) {
+      await _addColumnIfMissing(db, 'teacher_assignments', 'file_path');
+      await _addColumnIfMissing(db, 'student_assignments', 'file_path');
+      await _addColumnIfMissing(db, 'student_assignments', 'teacher_assignment_id');
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS student_assignment_submissions (
+          assignment_id TEXT NOT NULL,
+          student_id TEXT NOT NULL,
+          file_path TEXT NOT NULL,
+          submitted_at TEXT NOT NULL,
+          PRIMARY KEY (assignment_id, student_id)
+        )
+      ''');
+    }
+  }
+
+  Future<void> _createTeacherSelfAttendanceSchema(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS teacher_self_attendance (
+        teacher_id TEXT NOT NULL,
+        attendance_date TEXT NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('present', 'absent')),
+        marked_at TEXT NOT NULL,
+        PRIMARY KEY (teacher_id, attendance_date)
+      )
+    ''');
+  }
+
+  Future<void> _addColumnIfMissing(
+    Database db,
+    String table,
+    String column,
+  ) async {
+    final columns = await db.rawQuery('PRAGMA table_info($table)');
+    if (!columns.any((item) => item['name'] == column)) {
+      await db.execute('ALTER TABLE $table ADD COLUMN $column TEXT');
+    }
   }
 
   Future<void> _createPeopleSchema(Database db) async {
@@ -114,6 +180,10 @@ class AppDatabase {
         course_id TEXT NOT NULL,
         batch_id TEXT NOT NULL,
         status TEXT NOT NULL DEFAULT 'active',
+        phone TEXT,
+        guardian_name TEXT,
+        date_of_birth TEXT,
+        address TEXT,
         created_at TEXT,
         updated_at TEXT
       )
@@ -125,6 +195,12 @@ class AppDatabase {
         email TEXT NOT NULL UNIQUE,
         assigned_batch_ids TEXT NOT NULL DEFAULT '',
         status TEXT NOT NULL DEFAULT 'active',
+        phone TEXT,
+        employee_id TEXT,
+        employment_type TEXT,
+        joining_date TEXT,
+        specialization TEXT,
+        biography TEXT,
         created_at TEXT,
         updated_at TEXT
       )
@@ -216,7 +292,18 @@ class AppDatabase {
         student_id TEXT NOT NULL,
         batch_id TEXT NOT NULL,
         title TEXT NOT NULL,
-        due_at TEXT
+        due_at TEXT,
+        file_path TEXT,
+        teacher_assignment_id TEXT
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE student_assignment_submissions (
+        assignment_id TEXT NOT NULL,
+        student_id TEXT NOT NULL,
+        file_path TEXT NOT NULL,
+        submitted_at TEXT NOT NULL,
+        PRIMARY KEY (assignment_id, student_id)
       )
     ''');
     await db.execute('''
@@ -231,7 +318,8 @@ class AppDatabase {
         topic TEXT,
         size_bytes INTEGER,
         uploaded_at TEXT,
-        is_published INTEGER NOT NULL DEFAULT 0
+        is_published INTEGER NOT NULL DEFAULT 0,
+        file_path TEXT
       )
     ''');
   }
@@ -275,7 +363,8 @@ class AppDatabase {
         module_id TEXT NOT NULL,
         name TEXT NOT NULL,
         type TEXT NOT NULL,
-        is_published INTEGER NOT NULL DEFAULT 0
+        is_published INTEGER NOT NULL DEFAULT 0,
+        file_path TEXT
       )
     ''');
   }
@@ -329,7 +418,8 @@ class AppDatabase {
         teacher_id TEXT NOT NULL,
         batch_id TEXT NOT NULL,
         title TEXT NOT NULL,
-        due_at TEXT NOT NULL
+        due_at TEXT NOT NULL,
+        file_path TEXT
       )
     ''');
   }
@@ -341,6 +431,7 @@ class AppDatabase {
     await _seedTeacherAcademicData(db);
     await _seedTeacherLiveClasses(db);
     await _seedDemoExtensions(db);
+    await _seedTeacherSelfAttendance(db);
   }
 
   Future<void> _seedPeopleData(Database db) async {
@@ -352,6 +443,10 @@ class AppDatabase {
       'course_id': 'MTH-101',
       'batch_id': 'STU-DEMO-BATCH',
       'status': 'active',
+      'phone': '+91 98765 43210',
+      'guardian_name': 'Asha Sharma',
+      'date_of_birth': '2012-08-14',
+      'address': 'Pune, Maharashtra',
       'created_at': now,
       'updated_at': now,
     }, conflictAlgorithm: ConflictAlgorithm.ignore);
@@ -361,36 +456,76 @@ class AppDatabase {
       'email': 'teacher@gmail.com',
       'assigned_batch_ids': 'math-morning',
       'status': 'active',
+      'phone': '+91 98765 43211',
+      'employee_id': 'EMP-TCH-001',
+      'employment_type': 'Full-time',
+      'joining_date': '2024-06-03',
+      'specialization': 'Mathematics',
+      'biography':
+          'Mathematics educator for foundation and senior secondary learners.',
       'created_at': now,
       'updated_at': now,
     }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    await db.rawUpdate(
+      "UPDATE students SET phone = COALESCE(phone, ?), guardian_name = COALESCE(guardian_name, ?), date_of_birth = COALESCE(date_of_birth, ?), address = COALESCE(address, ?) WHERE id = ?",
+      [
+        '+91 98765 43210',
+        'Asha Sharma',
+        '2012-08-14',
+        'Pune, Maharashtra',
+        'STU-DEMO-001',
+      ],
+    );
+    await db.rawUpdate(
+      "UPDATE teachers SET phone = COALESCE(phone, ?), employee_id = COALESCE(employee_id, ?), employment_type = COALESCE(employment_type, ?), joining_date = COALESCE(joining_date, ?), specialization = COALESCE(specialization, ?), biography = COALESCE(biography, ?) WHERE id = ?",
+      [
+        '+91 98765 43211',
+        'EMP-TCH-001',
+        'Full-time',
+        '2024-06-03',
+        'Mathematics',
+        'Mathematics educator for foundation and senior secondary learners.',
+        'TCH-DEMO-001',
+      ],
+    );
   }
 
   Future<void> _seedLearningData(Database db) async {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    await db.insert('courses', {
-      'id': 'MTH-101',
-      'name': 'Mathematics',
-      'code': 'MTH-101',
-      'category': 'Mathematics',
-    }, conflictAlgorithm: ConflictAlgorithm.ignore);
-    await db.insert('batches', {
-      'id': 'STU-DEMO-BATCH',
-      'student_id': 'STU-DEMO-001',
-      'teacher_id': null,
-      'course_id': 'MTH-101',
-      'name': 'Foundation Batch',
-      'code': 'FND-DEMO-001',
-    }, conflictAlgorithm: ConflictAlgorithm.ignore);
-    await db.insert('batches', {
-      'id': 'math-morning',
-      'student_id': null,
-      'teacher_id': 'TCH-DEMO-001',
-      'course_id': 'MTH-101',
-      'name': 'Morning batch',
-      'code': 'math-morning',
-    }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    const courses = [
+      ('MTH-101', 'Mathematics', 'Mathematics'),
+      ('PHY-101', 'Applied Sciences', 'Science'),
+      ('ENG-101', 'English Foundations', 'Languages'),
+      ('CSC-101', 'Computer Fundamentals', 'Technology'),
+      ('HST-101', 'World History', 'Social Studies'),
+    ];
+    for (final course in courses) {
+      await db.insert('courses', {
+        'id': course.$1,
+        'name': course.$2,
+        'code': course.$1,
+        'category': course.$3,
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    }
+    for (var index = 0; index < courses.length; index++) {
+      await db.insert('batches', {
+        'id': index == 0 ? 'STU-DEMO-BATCH' : 'STU-DEMO-BATCH-${index + 1}',
+        'student_id': 'STU-DEMO-001',
+        'teacher_id': null,
+        'course_id': courses[index].$1,
+        'name': index == 0 ? 'Foundation Batch' : 'Student Batch ${index + 1}',
+        'code': 'FND-DEMO-${(index + 1).toString().padLeft(3, '0')}',
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
+      await db.insert('batches', {
+        'id': index == 0 ? 'math-morning' : 'teacher-batch-${index + 1}',
+        'student_id': null,
+        'teacher_id': 'TCH-DEMO-001',
+        'course_id': courses[index].$1,
+        'name': index == 0 ? 'Morning batch' : 'Teacher Batch ${index + 1}',
+        'code': 'TCH-DEMO-${(index + 1).toString().padLeft(3, '0')}',
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    }
     for (final (index, subject, day, start) in [
       (1, 'Algebra', 1, '10:00'),
       (2, 'Geometry', 2, '11:30'),
@@ -416,6 +551,7 @@ class AppDatabase {
     for (final (index, subject, day, start) in [
       (3, 'Linear equations', -3, '10:00'),
       (4, 'Number patterns', -1, '11:30'),
+      (5, 'Fractions and decimals', -6, '09:30'),
     ]) {
       final date = today.add(Duration(days: day));
       final startsAt = DateTime(
@@ -441,6 +577,51 @@ class AppDatabase {
         'status': index == 4 ? 'absent' : 'present',
       }, conflictAlgorithm: ConflictAlgorithm.ignore);
     }
+    for (var index = 6; index <= 8; index++) {
+      final date = today.add(Duration(days: index - 4));
+      final startsAt = DateTime(
+        date.year,
+        date.month,
+        date.day,
+        10 + (index - 6),
+        0,
+      );
+      await db.insert('student_sessions', {
+        'id': 'student-demo-session-$index',
+        'student_id': 'STU-DEMO-001',
+        'batch_id': 'STU-DEMO-BATCH',
+        'subject': [
+          'Coordinate geometry',
+          'Statistics',
+          'Trigonometry',
+        ][index - 6],
+        'teacher': 'Teacher Demo',
+        'starts_at': startsAt.toIso8601String(),
+        'ends_at': startsAt.add(const Duration(hours: 1)).toIso8601String(),
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    }
+    for (final (index, subject, daysAgo, status) in [
+      (9, 'Ratios and proportions', 8, 'present'),
+      (10, 'Multi-step word problems', 10, 'absent'),
+    ]) {
+      final date = today.subtract(Duration(days: daysAgo));
+      final startsAt = DateTime(date.year, date.month, date.day, 10, 0);
+      await db.insert('student_sessions', {
+        'id': 'student-demo-session-$index',
+        'student_id': 'STU-DEMO-001',
+        'batch_id': 'STU-DEMO-BATCH',
+        'subject': subject,
+        'teacher': 'Teacher Demo',
+        'starts_at': startsAt.toIso8601String(),
+        'ends_at': startsAt.add(const Duration(hours: 1)).toIso8601String(),
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
+      await db.insert('student_attendance', {
+        'id': 'student-demo-attendance-$index',
+        'student_id': 'STU-DEMO-001',
+        'session_id': 'student-demo-session-$index',
+        'status': status,
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    }
     await db.insert('fee_records', {
       'id': '1a53b1f8-a31b-4e56-80dc-bd59ed01a6e2',
       'student_id': 'STU-DEMO-001',
@@ -459,6 +640,21 @@ class AppDatabase {
       'created_at': '2026-12-11T00:00:00.000',
       'paid_at': null,
     }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    for (var index = 3; index <= 5; index++) {
+      await db.insert('fee_records', {
+        'id': 'student-fee-demo-$index',
+        'student_id': 'STU-DEMO-001',
+        'description': 'Term ${index - 1} fee installment',
+        'amount': 1200,
+        'paid_amount': index == 5 ? 0 : 1200,
+        'created_at': today
+            .subtract(Duration(days: 20 - index * 2))
+            .toIso8601String(),
+        'paid_at': index == 5
+            ? null
+            : today.subtract(Duration(days: 18 - index * 2)).toIso8601String(),
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    }
 
     const teacherId = 'TCH-DEMO-001';
     const teacherBatchId = 'math-morning';
@@ -481,6 +677,8 @@ class AppDatabase {
       ('attendance-yesterday', 'Algebra practice', -1),
       ('attendance-today', 'Functions and graphs', 0),
       ('attendance-upcoming', 'Weekly problem-solving', 2),
+      ('attendance-review', 'Chapter review', 4),
+      ('attendance-workshop', 'Problem-solving workshop', 6),
     ]) {
       final date = today.add(Duration(days: day));
       await db.insert('teacher_sessions', {
@@ -525,7 +723,7 @@ class AppDatabase {
   Future<void> _seedTeacherAcademicData(Database db) async {
     const teacherId = 'TCH-DEMO-001';
     const batchId = 'math-morning';
-    for (var moduleNumber = 1; moduleNumber <= 2; moduleNumber++) {
+    for (var moduleNumber = 1; moduleNumber <= 5; moduleNumber++) {
       final moduleId = 'demo-content-$batchId-$moduleNumber';
       final moduleTitle = 'Demo Module $moduleNumber';
       await db.insert('teacher_content_modules', {
@@ -568,17 +766,46 @@ class AppDatabase {
 
   Future<void> _seedTeacherLiveClasses(Database db) async {
     final now = DateTime.now();
-    final date = DateTime(now.year, now.month, now.day + 3);
-    await db.insert('teacher_live_classes', {
-      'id': 'live-demo-class',
-      'teacher_id': 'TCH-DEMO-001',
-      'batch_id': 'math-morning',
-      'title': 'Algebra practice session',
-      'session_date': date.toIso8601String(),
-      'start_time': '17:00',
-      'end_time': '18:00',
-      'join_url': '',
-    }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    for (var index = 0; index < 5; index++) {
+      final date = DateTime(now.year, now.month, now.day + 3 + index * 2);
+      await db.insert('teacher_live_classes', {
+        'id': index == 0 ? 'live-demo-class' : 'live-demo-class-${index + 1}',
+        'teacher_id': 'TCH-DEMO-001',
+        'batch_id': 'math-morning',
+        'title': [
+          'Algebra practice session',
+          'Geometry doubt clearing',
+          'Functions and graphs',
+          'Exam revision session',
+          'Weekly practice workshop',
+        ][index],
+        'session_date': date.toIso8601String(),
+        'start_time': '17:00',
+        'end_time': '18:00',
+        'join_url': '',
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    }
+  }
+
+  Future<void> _seedTeacherSelfAttendance(Database db) async {
+    final today = DateTime.now();
+    for (var daysAgo = 1; daysAgo <= 5; daysAgo++) {
+      final date = DateTime(today.year, today.month, today.day - daysAgo);
+      final dateKey =
+          '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+      await db.insert('teacher_self_attendance', {
+        'teacher_id': 'TCH-DEMO-001',
+        'attendance_date': dateKey,
+        'status': daysAgo == 3 ? 'absent' : 'present',
+        'marked_at': DateTime(
+          date.year,
+          date.month,
+          date.day,
+          8,
+          30,
+        ).toIso8601String(),
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    }
   }
 
   Future<void> _seedDemoExtensions(Database db) async {
@@ -591,6 +818,9 @@ class AppDatabase {
         'Coordinate geometry worksheet',
         5,
       ),
+      ('demo-assignment-fractions', 'Fractions and decimals revision', 7),
+      ('demo-assignment-statistics', 'Statistics data task', 9),
+      ('demo-assignment-trigonometry', 'Trigonometry basics quiz', 12),
     ]) {
       await db.insert('student_assignments', {
         'id': id,
@@ -624,6 +854,36 @@ class AppDatabase {
         176000,
         1,
       ),
+      (
+        'demo-material-statistics',
+        'Statistics Summary Notes',
+        'PDF',
+        'Statistics',
+        'Data handling',
+        'Mean and median',
+        210000,
+        3,
+      ),
+      (
+        'demo-material-trigonometry',
+        'Trigonometry Formula Sheet',
+        'PDF',
+        'Trigonometry',
+        'Ratios',
+        'Formula recap',
+        195000,
+        4,
+      ),
+      (
+        'demo-material-fractions',
+        'Fractions Practice Worksheet',
+        'Worksheet',
+        'Arithmetic',
+        'Fractions',
+        'Operations',
+        160000,
+        5,
+      ),
     ]) {
       await db.insert('student_materials', {
         'id': id,
@@ -652,6 +912,24 @@ class AppDatabase {
       'end_time': '17:00',
       'join_url': '',
     }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    for (var index = 2; index <= 5; index++) {
+      await db.insert('student_live_classes', {
+        'id': 'student-live-demo-$index',
+        'student_id': 'STU-DEMO-001',
+        'batch_id': 'STU-DEMO-BATCH',
+        'course_id': 'MTH-101',
+        'title': [
+          'Geometry revision',
+          'Statistics workshop',
+          'Trigonometry doubt clearing',
+          'Weekly problem-solving',
+        ][index - 2],
+        'session_date': today.add(Duration(days: index + 2)).toIso8601String(),
+        'start_time': '${15 + index}:00',
+        'end_time': '${16 + index}:00',
+        'join_url': '',
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    }
     await db.insert('teacher_assignments', {
       'id': 'teacher-demo-assignment-linear',
       'teacher_id': 'TCH-DEMO-001',
@@ -659,6 +937,20 @@ class AppDatabase {
       'title': 'Linear equations practice set',
       'due_at': today.add(const Duration(days: 4)).toIso8601String(),
     }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    for (var index = 2; index <= 5; index++) {
+      await db.insert('teacher_assignments', {
+        'id': 'teacher-demo-assignment-$index',
+        'teacher_id': 'TCH-DEMO-001',
+        'batch_id': 'math-morning',
+        'title': [
+          'Practice worksheet',
+          'Concept revision',
+          'Mock assessment',
+          'Chapter recap',
+        ][index - 2],
+        'due_at': today.add(Duration(days: 4 + index * 2)).toIso8601String(),
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    }
     for (final (id, title, message) in [
       (
         'student-demo-notice-1',
@@ -669,6 +961,46 @@ class AppDatabase {
         'teacher-demo-notice-1',
         'Assigned session reminder',
         'Your next Mathematics session is scheduled for the Morning batch.',
+      ),
+      (
+        'student-demo-notice-2',
+        'Upcoming live class',
+        'A Geometry revision session is scheduled this week.',
+      ),
+      (
+        'student-demo-notice-3',
+        'Assignment due soon',
+        'Submit the fractions revision task before the deadline.',
+      ),
+      (
+        'student-demo-notice-4',
+        'Attendance updated',
+        'A recent attendance record is available.',
+      ),
+      (
+        'student-demo-notice-5',
+        'New study material',
+        'Statistics summary notes are ready to review.',
+      ),
+      (
+        'teacher-demo-notice-2',
+        'Course content published',
+        'New reference modules are available.',
+      ),
+      (
+        'teacher-demo-notice-3',
+        'Attendance pending',
+        'Review pending session attendance.',
+      ),
+      (
+        'teacher-demo-notice-4',
+        'Assignment due',
+        'One assigned-batch task is due soon.',
+      ),
+      (
+        'teacher-demo-notice-5',
+        'Live class reminder',
+        'A scheduled live class starts this week.',
       ),
     ]) {
       await db.insert('notifications', {

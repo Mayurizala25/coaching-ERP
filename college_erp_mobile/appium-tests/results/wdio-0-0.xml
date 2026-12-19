@@ -1,0 +1,517 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites tests="5" failures="0" errors="0" skipped="0">
+  <testsuite name="Skillora ERP Android smoke and role automation" timestamp="2026-12-17T15:03:03" time="134.985" tests="5" failures="0" errors="0" skipped="0">
+    <properties>
+      <property name="specId" value="0"/>
+      <property name="suiteName" value="Skillora ERP Android smoke and role automation"/>
+      <property name="capabilities" value="android.emulator-5554"/>
+      <property name="file" value="file:///C:/Users/MASTER/Documents/GitHub/coaching-ERP/college_erp_mobile/appium-tests/specs/erp.e2e.ts"/>
+    </properties>
+    <testcase classname="android.emulator-5554.Skillora_ERP_Android_smoke_and_role_automation" name="shows login validation and blocks invalid credentials" time="26.442">
+      <system-out><![CDATA[
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Welcome back.\nYour workspace awaits.\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Welcome back.\nYour workspace awaits.\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Welcome back.\nYour workspace awaits.\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Welcome back.\nYour workspace awaits.\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-000900000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().className(\"android.widget.EditText\").instance(0)"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().className(\"android.widget.EditText\").instance(0)"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-000c00000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-000c00000003/click - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-000c00000003/clear - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-000c00000003/value - {"text":"not-an-email"}
+RESULT: {"text":"not-an-email"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().className(\"android.widget.EditText\").instance(1)"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().className(\"android.widget.EditText\").instance(1)"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-000d00000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-000d00000003/click - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-000d00000003/clear - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-000d00000003/value - {"text":"wrong"}
+RESULT: {"text":"wrong"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Sign in\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Sign in\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-000f00000003/click - {}
+RESULT: {}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/source - {}
+RESULT: {}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/source - {}
+RESULT: {}
+]]></system-out>
+    </testcase>
+    <testcase classname="android.emulator-5554.Skillora_ERP_Android_smoke_and_role_automation" name="logs in as Teacher and opens role modules" time="46.161">
+      <system-out><![CDATA[
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().descriptionContains(\"Teacher\").descriptionContains(\"Classes and assigned batches\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().descriptionContains(\"Teacher\").descriptionContains(\"Classes and assigned batches\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-001100000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-001100000003/click - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().className(\"android.widget.EditText\").instance(1)"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().className(\"android.widget.EditText\").instance(1)"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-000d00000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-000d00000003/click - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-000d00000003/clear - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-000d00000003/value - {"text":"12345678"}
+RESULT: {"text":"12345678"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Sign in\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Sign in\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-000f00000003/click - {}
+RESULT: {}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/source - {}
+RESULT: {}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/source - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-003200000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-003200000003/click - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"My Timetable\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"My Timetable\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"My Timetable\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"My Timetable\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-003c00000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"My Timetable\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"My Timetable\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-003c00000003/click - {}
+RESULT: {}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/source - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-003200000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-003200000003/click - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"My Batches\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"My Batches\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-005800000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"My Batches\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"My Batches\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-005800000003/click - {}
+RESULT: {}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/source - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-003200000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-003200000003/click - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"My Students\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"My Students\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-007200000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"My Students\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"My Students\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-007200000003/click - {}
+RESULT: {}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/source - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-003200000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-003200000003/click - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Attendance\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Attendance\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-008300000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Attendance\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Attendance\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-008300000003/click - {}
+RESULT: {}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/source - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-003200000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-003200000003/click - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"My Courses & Materials\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"My Courses & Materials\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-009400000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"My Courses & Materials\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"My Courses & Materials\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-009400000003/click - {}
+RESULT: {}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/source - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-003200000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-003200000003/click - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Assignments\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Assignments\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-00a500000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Assignments\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Assignments\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-00a500000003/click - {}
+RESULT: {}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/source - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-003200000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-003200000003/click - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Live Classes\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Live Classes\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-00c000000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Live Classes\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Live Classes\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-00c000000003/click - {}
+RESULT: {}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/source - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-003200000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-003200000003/click - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"My Profile\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"My Profile\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-00d100000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"My Profile\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"My Profile\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-00d100000003/click - {}
+RESULT: {}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/source - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-003200000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-003200000003/click - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Dashboard\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Dashboard\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-00dd00000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Dashboard\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Dashboard\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-00dd00000003/click - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Teacher Dashboard\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Teacher Dashboard\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-00ea00000003/displayed - {}
+RESULT: {}
+]]></system-out>
+    </testcase>
+    <testcase classname="android.emulator-5554.Skillora_ERP_Android_smoke_and_role_automation" name="preserves Teacher read only permission boundaries" time="6.239">
+      <system-out><![CDATA[
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-003200000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-003200000003/click - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"My Courses & Materials\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"My Courses & Materials\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-010d00000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"My Courses & Materials\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"My Courses & Materials\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-010d00000003/click - {}
+RESULT: {}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/source - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-003200000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-003200000003/click - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"My Students\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"My Students\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-011b00000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"My Students\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"My Students\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-011b00000003/click - {}
+RESULT: {}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/source - {}
+RESULT: {}
+]]></system-out>
+    </testcase>
+    <testcase classname="android.emulator-5554.Skillora_ERP_Android_smoke_and_role_automation" name="logs out Teacher logs in Student and navigates modules" time="49.859">
+      <system-out><![CDATA[
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-003200000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-003200000003/click - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Sign out\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Sign out\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-013200000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Sign out\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Sign out\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-013200000003/click - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Welcome back.\nYour workspace awaits.\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Welcome back.\nYour workspace awaits.\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-013a00000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().descriptionContains(\"Student\").descriptionContains(\"Student portal workspace\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().descriptionContains(\"Student\").descriptionContains(\"Student portal workspace\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-014300000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-014300000003/click - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().className(\"android.widget.EditText\").instance(1)"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().className(\"android.widget.EditText\").instance(1)"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-013e00000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-013e00000003/click - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-013e00000003/clear - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-013e00000003/value - {"text":"12345678"}
+RESULT: {"text":"12345678"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Sign in\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Sign in\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-014000000003/click - {}
+RESULT: {}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/source - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-016100000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-016100000003/click - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"My Courses\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"My Courses\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-016b00000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"My Courses\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"My Courses\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-016b00000003/click - {}
+RESULT: {}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/source - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-016100000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-016100000003/click - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"My Batches\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"My Batches\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-017d00000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"My Batches\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"My Batches\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-017d00000003/click - {}
+RESULT: {}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/source - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-016100000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-016100000003/click - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Attendance\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Attendance\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-018e00000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Attendance\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Attendance\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-018e00000003/click - {}
+RESULT: {}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/source - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-016100000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-016100000003/click - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"My Timetable\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"My Timetable\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-01a000000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"My Timetable\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"My Timetable\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-01a000000003/click - {}
+RESULT: {}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/source - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-016100000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-016100000003/click - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Assignments\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Assignments\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-01b200000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Assignments\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Assignments\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-01b200000003/click - {}
+RESULT: {}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/source - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-016100000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-016100000003/click - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Live Classes\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Live Classes\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-01c400000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Live Classes\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Live Classes\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-01c400000003/click - {}
+RESULT: {}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/source - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-016100000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-016100000003/click - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Fees & Receipts\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Fees & Receipts\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-01e200000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Fees & Receipts\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Fees & Receipts\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-01e200000003/click - {}
+RESULT: {}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/source - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-016100000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-016100000003/click - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Notes & Downloads\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Notes & Downloads\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-01f400000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Notes & Downloads\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Notes & Downloads\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-01f400000003/click - {}
+RESULT: {}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/source - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-016100000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-016100000003/click - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"My Profile\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"My Profile\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-020600000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"My Profile\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"My Profile\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-020600000003/click - {}
+RESULT: {}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/source - {}
+RESULT: {}
+]]></system-out>
+    </testcase>
+    <testcase classname="android.emulator-5554.Skillora_ERP_Android_smoke_and_role_automation" name="logs out Student successfully" time="3.2">
+      <system-out><![CDATA[
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-016100000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Open navigation menu\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-016100000003/click - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Sign out\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Sign out\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-021d00000003/displayed - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Sign out\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Sign out\")"}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-021d00000003/click - {}
+RESULT: {}
+COMMAND: POST /session/f3d1d345-0887-4267-9cc6-33128ca92161/elements - {"using":"-android uiautomator","value":"new UiSelector().description(\"Welcome back.\nYour workspace awaits.\")"}
+RESULT: {"using":"-android uiautomator","value":"new UiSelector().description(\"Welcome back.\nYour workspace awaits.\")"}
+COMMAND: GET /session/f3d1d345-0887-4267-9cc6-33128ca92161/element/00000000-0000-004b-0000-022500000003/displayed - {}
+RESULT: {}
+COMMAND: DELETE /session/f3d1d345-0887-4267-9cc6-33128ca92161 - {}
+RESULT: {}
+]]></system-out>
+    </testcase>
+  </testsuite>
+</testsuites>

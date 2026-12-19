@@ -177,9 +177,19 @@ const teacherDemoBatches = <TeacherDemoBatch>[
     courseName: 'Mathematics',
     name: 'Morning batch',
   ),
+  TeacherDemoBatch(id: 'science-afternoon', courseId: 'science', courseName: 'Applied Sciences', name: 'Afternoon batch'),
+  TeacherDemoBatch(id: 'english-evening', courseId: 'english', courseName: 'English Foundations', name: 'Evening batch'),
+  TeacherDemoBatch(id: 'computer-weekend', courseId: 'computer', courseName: 'Computer Fundamentals', name: 'Weekend batch'),
+  TeacherDemoBatch(id: 'history-saturday', courseId: 'history', courseName: 'World History', name: 'Saturday batch'),
 ];
 
-const teacherDemoCourses = <(String, String)>[('mathematics', 'Mathematics')];
+const teacherDemoCourses = <(String, String)>[
+  ('mathematics', 'Mathematics'),
+  ('science', 'Applied Sciences'),
+  ('english', 'English Foundations'),
+  ('computer', 'Computer Fundamentals'),
+  ('history', 'World History'),
+];
 
 final teacherDemoStoreProvider =
     NotifierProvider<TeacherDemoStore, TeacherDemoState>(TeacherDemoStore.new);
@@ -197,7 +207,7 @@ class TeacherDemoStore extends Notifier<TeacherDemoState> {
   @override
   TeacherDemoState build() {
     final today = DateUtils.dateOnly(DateTime.now());
-    final batch = teacherDemoBatches.single;
+    final batch = teacherDemoBatches.first;
     final sessions = [
       TeacherDemoSession(
         id: 'attendance-yesterday',
@@ -223,6 +233,8 @@ class TeacherDemoStore extends Notifier<TeacherDemoState> {
         startTime: const TimeOfDay(hour: 16, minute: 0),
         endTime: const TimeOfDay(hour: 17, minute: 30),
       ),
+      TeacherDemoSession(id: 'attendance-review', batchId: batch.id, topic: 'Chapter review', date: today.add(const Duration(days: 4)), startTime: const TimeOfDay(hour: 10, minute: 0), endTime: const TimeOfDay(hour: 11, minute: 30)),
+      TeacherDemoSession(id: 'attendance-workshop', batchId: batch.id, topic: 'Problem-solving workshop', date: today.add(const Duration(days: 6)), startTime: const TimeOfDay(hour: 14, minute: 0), endTime: const TimeOfDay(hour: 15, minute: 30)),
     ];
     final previousMarks = <String, TeacherAttendanceStatus>{
       _learners[0]: TeacherAttendanceStatus.present,
@@ -233,7 +245,7 @@ class TeacherDemoStore extends Notifier<TeacherDemoState> {
       _learners[5]: TeacherAttendanceStatus.absent,
     };
     final contentModules = [
-      for (var moduleNumber = 1; moduleNumber <= 2; moduleNumber++)
+      for (var moduleNumber = 1; moduleNumber <= 5; moduleNumber++)
         TeacherDemoContentModule(
           id: 'demo-content-${batch.id}-$moduleNumber',
           title: 'Demo Module $moduleNumber',
@@ -284,6 +296,9 @@ class TeacherDemoStore extends Notifier<TeacherDemoState> {
           dueDate: DateTime(2026, 12, 15),
           batchId: batch.id,
         ),
+        TeacherDemoAssignment(id: '${batch.id}:assignment:Practice worksheet', title: 'Practice worksheet', dueDate: DateTime(2026, 12, 20), batchId: batch.id),
+        TeacherDemoAssignment(id: '${batch.id}:assignment:Concept revision', title: 'Concept revision', dueDate: DateTime(2026, 12, 22), batchId: batch.id),
+        TeacherDemoAssignment(id: '${batch.id}:assignment:Mock assessment', title: 'Mock assessment', dueDate: DateTime(2026, 12, 28), batchId: batch.id),
       ],
       contentModules: contentModules,
       contentResources: contentResources,
@@ -297,6 +312,10 @@ class TeacherDemoStore extends Notifier<TeacherDemoState> {
           endTime: const TimeOfDay(hour: 18, minute: 0),
           joinUrl: '',
         ),
+        TeacherDemoLiveClass(id: 'live-geometry', batchId: batch.id, title: 'Geometry doubt clearing', date: today.add(const Duration(days: 5)), startTime: const TimeOfDay(hour: 16, minute: 0), endTime: const TimeOfDay(hour: 17, minute: 0), joinUrl: ''),
+        TeacherDemoLiveClass(id: 'live-functions', batchId: batch.id, title: 'Functions and graphs', date: today.add(const Duration(days: 7)), startTime: const TimeOfDay(hour: 17, minute: 0), endTime: const TimeOfDay(hour: 18, minute: 0), joinUrl: ''),
+        TeacherDemoLiveClass(id: 'live-revision', batchId: batch.id, title: 'Exam revision session', date: today.add(const Duration(days: 9)), startTime: const TimeOfDay(hour: 15, minute: 0), endTime: const TimeOfDay(hour: 16, minute: 30), joinUrl: ''),
+        TeacherDemoLiveClass(id: 'live-practice', batchId: batch.id, title: 'Weekly practice workshop', date: today.add(const Duration(days: 11)), startTime: const TimeOfDay(hour: 14, minute: 0), endTime: const TimeOfDay(hour: 15, minute: 0), joinUrl: ''),
       ],
     );
   }

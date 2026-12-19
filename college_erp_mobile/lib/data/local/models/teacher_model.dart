@@ -7,6 +7,12 @@ class TeacherModel {
     this.status = 'active',
     this.createdAt,
     this.updatedAt,
+    this.phone,
+    this.employeeId,
+    this.employmentType,
+    this.joiningDate,
+    this.specialization,
+    this.biography,
   });
 
   final String id;
@@ -16,6 +22,12 @@ class TeacherModel {
   final String status;
   final String? createdAt;
   final String? updatedAt;
+  final String? phone;
+  final String? employeeId;
+  final String? employmentType;
+  final String? joiningDate;
+  final String? specialization;
+  final String? biography;
 
   TeacherModel copyWith({
     String? name,
@@ -23,6 +35,12 @@ class TeacherModel {
     List<String>? assignedBatchIds,
     String? status,
     String? updatedAt,
+    String? phone,
+    String? employeeId,
+    String? employmentType,
+    String? joiningDate,
+    String? specialization,
+    String? biography,
   }) {
     return TeacherModel(
       id: id,
@@ -32,6 +50,12 @@ class TeacherModel {
       status: status ?? this.status,
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      phone: phone ?? this.phone,
+      employeeId: employeeId ?? this.employeeId,
+      employmentType: employmentType ?? this.employmentType,
+      joiningDate: joiningDate ?? this.joiningDate,
+      specialization: specialization ?? this.specialization,
+      biography: biography ?? this.biography,
     );
   }
 
@@ -43,6 +67,12 @@ class TeacherModel {
     'status': status,
     'created_at': createdAt,
     'updated_at': updatedAt,
+    'phone': phone,
+    'employee_id': employeeId,
+    'employment_type': employmentType,
+    'joining_date': joiningDate,
+    'specialization': specialization,
+    'biography': biography,
   };
 
   factory TeacherModel.fromMap(Map<String, Object?> map) {
@@ -57,6 +87,12 @@ class TeacherModel {
       status: map['status'] as String,
       createdAt: map['created_at'] as String?,
       updatedAt: map['updated_at'] as String?,
+      phone: map['phone'] as String?,
+      employeeId: map['employee_id'] as String?,
+      employmentType: map['employment_type'] as String?,
+      joiningDate: map['joining_date'] as String?,
+      specialization: map['specialization'] as String?,
+      biography: map['biography'] as String?,
     );
   }
 }

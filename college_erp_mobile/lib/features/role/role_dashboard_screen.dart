@@ -28,7 +28,7 @@ class RoleDashboardScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final title = _isStudent ? 'Student Dashboard' : 'Teacher Dashboard';
-    final name = _isStudent ? 'Student Demo' : 'Teacher Demo';
+    final name = _isStudent ? 'Student account' : 'Teacher account';
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final localizations = MaterialLocalizations.of(context);
@@ -37,10 +37,24 @@ class RoleDashboardScreen extends ConsumerWidget {
         ? ref.watch(studentAttendanceProvider).asData?.value ??
               const <LocalAttendanceRecord>[]
         : const <LocalAttendanceRecord>[];
+    final studentCourses = _isStudent
+        ? ref.watch(studentCoursesProvider).asData?.value ??
+              const <LocalCourse>[]
+        : const <LocalCourse>[];
+    final studentBatches = _isStudent
+        ? ref.watch(studentBatchesProvider).asData?.value ??
+              const <LocalBatch>[]
+        : const <LocalBatch>[];
     final studentSessions = _isStudent
         ? ref.watch(studentSessionsProvider).asData?.value ??
               const <LocalClassSession>[]
         : const <LocalClassSession>[];
+    final studentWork = _isStudent
+        ? ref.watch(studentWorkProvider).asData?.value
+        : null;
+    final pendingStudentAssignments = studentWork?.assignments
+        .where((assignment) => assignment.submittedAt == null)
+        .length;
     final teacherData = _isStudent
         ? null
         : ref.watch(teacherOperationsDataProvider).asData?.value;
@@ -86,6 +100,7 @@ class RoleDashboardScreen extends ConsumerWidget {
         teacherData?.batches.map((batch) => batch.courseId).toSet().length ?? 0;
 
     return SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: responsivePagePadding(context),
       child: Center(
         child: ConstrainedBox(
@@ -97,12 +112,12 @@ class RoleDashboardScreen extends ConsumerWidget {
                 '${_isStudent ? 'Student' : 'Teacher'}  /  Dashboard',
                 style: theme.textTheme.bodySmall,
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 6),
               Text(
                 title,
                 key: const ValueKey('dashboard-title'),
                 style: theme.textTheme.titleLarge?.copyWith(
-                  fontSize: 27,
+                  fontSize: 23,
                   letterSpacing: -0.5,
                 ),
               ),
@@ -113,30 +128,35 @@ class RoleDashboardScreen extends ConsumerWidget {
                     : 'Your assigned classes, attendance, and teaching activity.',
                 style: theme.textTheme.bodyMedium,
               ),
-              const SizedBox(height: 18),
-              _DemoNotice(isStudent: _isStudent),
-              const SizedBox(height: 16),
+              const SizedBox(height: 10),
+              _FigmaDashboardHero(
+                role: _isStudent ? 'Learning workspace' : 'Faculty workspace',
+                name: name,
+                isStudent: _isStudent,
+              ),
+              const SizedBox(height: 10),
               if (_isStudent) ...[
-                _StudentProfile(name: name),
-                const SizedBox(height: 16),
                 _ResponsiveGrid(
-                  minItemWidth: 155,
+                  minItemWidth: 172,
                   children: [
                     _MetricCard(
-                      label: 'Attendance marks',
+                      label: 'Total attendance',
                       value: '${studentAttendance.length}',
                       detail: studentAttendance.isEmpty
                           ? 'No recorded marks'
                           : '$presentMarks present · $absentMarks absent',
                       icon: Icons.fact_check_outlined,
                       tone: _MetricTone.purple,
+                      onTap: () => onNavigate('my-attendance'),
                     ),
-                    const _MetricCard(
+                    _MetricCard(
                       label: 'Enrolled courses',
-                      value: '1',
-                      detail: '1 enrolled batch',
+                      value: '${studentCourses.length}',
+                      detail:
+                          '${studentBatches.length} enrolled ${studentBatches.length == 1 ? 'batch' : 'batches'}',
                       icon: Icons.menu_book_outlined,
                       tone: _MetricTone.blue,
+                      onTap: () => onNavigate('my-courses'),
                     ),
                     _MetricCard(
                       label: 'Upcoming classes',
@@ -144,170 +164,64 @@ class RoleDashboardScreen extends ConsumerWidget {
                       detail: 'Scheduled sessions',
                       icon: Icons.calendar_month_outlined,
                       tone: _MetricTone.green,
+                      onTap: () => onNavigate('my-timetable'),
+                    ),
+                    _MetricCard(
+                      label: 'Pending assignments',
+                      value: pendingStudentAssignments?.toString() ?? '—',
+                      detail: pendingStudentAssignments == null
+                          ? 'Loading assignment status'
+                          : pendingStudentAssignments == 0
+                          ? 'You’re all caught up'
+                          : 'Awaiting your submission',
+                      icon: Icons.assignment_outlined,
+                      tone: _MetricTone.orange,
+                      onTap: () => onNavigate('assignments'),
                     ),
                   ],
                 ),
-                const SizedBox(height: 18),
-                _ResponsiveGrid(
-                  minItemWidth: 360,
-                  children: [
-                    _DashboardPanel(
-                      title: 'Enrolled courses',
-                      subtitle:
-                          'Courses and batches linked to your demo account',
-                      child: const _CourseRow(
-                        title: 'Mathematics',
-                        detail: 'MTH-101 · Foundation Batch',
-                        icon: Icons.functions,
-                      ),
+                const SizedBox(height: 12),
+                _StudentAcademicOverview(
+                  sessions: upcomingStudentSessions,
+                  pendingAssignments: pendingStudentAssignments,
+                  attendancePercentage: studentAttendance.isEmpty
+                      ? null
+                      : (presentMarks * 100 / studentAttendance.length).round(),
+                  presentCount: presentMarks,
+                  absentCount: absentMarks,
+                  onNavigate: onNavigate,
+                  localizations: localizations,
+                ),
+                const SizedBox(height: 12),
+                _QuickActions(
+                  title: 'Quick actions',
+                  actions: const [
+                    _QuickActionData(
+                      'My batches',
+                      'my-batches',
+                      Icons.groups_2_outlined,
                     ),
-                    _DashboardPanel(
-                      title: 'Attendance',
-                      subtitle: 'Existing Student marks only',
-                      child: studentAttendance.isEmpty
-                          ? const _ActivityRow(
-                              title: 'No recorded attendance',
-                              detail:
-                                  'Attendance summaries appear when recorded marks are available.',
-                              meta: 'No Student marks in this local demo',
-                              icon: Icons.fact_check_outlined,
-                            )
-                          : _AttendanceSummary(
-                              percentage:
-                                  (presentMarks *
-                                          100 /
-                                          studentAttendance.length)
-                                      .round(),
-                              present: presentMarks,
-                              absent: absentMarks,
-                              note:
-                                  'Based on ${studentAttendance.length} recorded session marks.',
-                            ),
+                    _QuickActionData(
+                      'Live classes',
+                      'live-classes',
+                      Icons.videocam_outlined,
                     ),
-                    _DashboardPanel(
-                      title: 'Upcoming classes',
-                      subtitle: 'Sample sessions for your demo batch',
-                      child: upcomingStudentSessions.isEmpty
-                          ? const _ActivityRow(
-                              title: 'No upcoming classes',
-                              detail:
-                                  'Scheduled sessions for your enrolled batch will appear here.',
-                              meta: 'No upcoming local sessions',
-                              icon: Icons.calendar_today_outlined,
-                            )
-                          : Column(
-                              children: upcomingStudentSessions
-                                  .take(3)
-                                  .map(
-                                    (session) => _ActivityRow(
-                                      title: session.subject,
-                                      detail:
-                                          '${session.courseName} · ${session.batchName}',
-                                      meta:
-                                          '${localizations.formatMediumDate(session.startsAt)} · ${localizations.formatTimeOfDay(TimeOfDay.fromDateTime(session.startsAt))}',
-                                      icon: Icons.functions,
-                                    ),
-                                  )
-                                  .toList(),
-                            ),
+                    _QuickActionData(
+                      'Notes',
+                      'study-materials',
+                      Icons.download_outlined,
                     ),
-                    _DashboardPanel(
-                      title: 'Assignments',
-                      subtitle: 'Sample items for your demo account',
-                      child: const Column(
-                        children: [
-                          _ActivityRow(
-                            title: 'Linear equations',
-                            detail: 'Mathematics · Foundation Batch',
-                            meta: 'Due Friday',
-                            icon: Icons.assignment_outlined,
-                          ),
-                        ],
-                      ),
-                    ),
-                    _DashboardPanel(
-                      title: 'Announcements',
-                      subtitle: 'Local demo updates',
-                      child: const _ActivityRow(
-                        title: 'Welcome to your learning dashboard',
-                        detail:
-                            'Your demo courses and schedule are ready to explore.',
-                        meta: 'Local demo',
-                        icon: Icons.campaign_outlined,
-                      ),
-                    ),
-                    _DashboardPanel(
-                      title: 'Notifications',
-                      subtitle: 'Updates for your account only',
-                      child: const _ActivityRow(
-                        title: 'No notifications are available.',
-                        detail:
-                            'Notifications appear only when an approved event and recipient rule are available.',
-                        meta: 'Local demo',
-                        icon: Icons.notifications_none_outlined,
-                      ),
-                    ),
-                    _QuickActions(
-                      title: 'Quick links',
-                      actions: const [
-                        _QuickActionData(
-                          'My Courses',
-                          'my-courses',
-                          Icons.menu_book_outlined,
-                        ),
-                        _QuickActionData(
-                          'My Batches',
-                          'my-batches',
-                          Icons.groups_2_outlined,
-                        ),
-                        _QuickActionData(
-                          'My Timetable',
-                          'my-timetable',
-                          Icons.calendar_month_outlined,
-                        ),
-                        _QuickActionData(
-                          'Attendance',
-                          'my-attendance',
-                          Icons.fact_check_outlined,
-                        ),
-                        _QuickActionData(
-                          'Fees & Receipts',
-                          'fees',
-                          Icons.receipt_long_outlined,
-                        ),
-                        _QuickActionData(
-                          'Assignments',
-                          'assignments',
-                          Icons.assignment_outlined,
-                        ),
-                        _QuickActionData(
-                          'Notes & Downloads',
-                          'study-materials',
-                          Icons.download_outlined,
-                        ),
-                        _QuickActionData(
-                          'Live Classes',
-                          'live-classes',
-                          Icons.videocam_outlined,
-                        ),
-                        _QuickActionData(
-                          'Notifications',
-                          'notifications',
-                          Icons.notifications_none_outlined,
-                        ),
-                        _QuickActionData(
-                          'My Profile',
-                          'my-profile',
-                          Icons.person_outline,
-                        ),
-                      ],
-                      onNavigate: onNavigate,
+                    _QuickActionData(
+                      'Fees',
+                      'fees',
+                      Icons.receipt_long_outlined,
                     ),
                   ],
+                  onNavigate: onNavigate,
                 ),
               ] else ...[
                 _TeacherWelcome(name: name, email: email),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
                 _ResponsiveGrid(
                   minItemWidth: 155,
                   children: [
@@ -343,7 +257,7 @@ class RoleDashboardScreen extends ConsumerWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 14),
                 _ResponsiveGrid(
                   minItemWidth: 360,
                   children: [
@@ -422,7 +336,7 @@ class RoleDashboardScreen extends ConsumerWidget {
                     ),
                     _DashboardPanel(
                       title: 'Notifications',
-                      subtitle: 'Read-only local demo reminders',
+                      subtitle: 'Reminders for your account',
                       child: _ActivityRow(
                         title: pendingTeacherSessions.isEmpty
                             ? 'You are all caught up'
@@ -436,8 +350,7 @@ class RoleDashboardScreen extends ConsumerWidget {
                     ),
                     _DashboardPanel(
                       title: 'Teaching insights',
-                      subtitle:
-                          'Local summaries from demo schedule and attendance',
+                      subtitle: 'Summaries from your schedule and attendance',
                       child: _ActivityRow(
                         title: 'Attendance summary',
                         detail:
@@ -510,10 +423,10 @@ class RoleDashboardScreen extends ConsumerWidget {
                   ],
                 ),
               ],
-              const SizedBox(height: 20),
+              const SizedBox(height: 12),
               Center(
                 child: Text(
-                  'Skillora Institute ERP · Local demo data only',
+                  'Skillora Institute ERP',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: colors.onSurfaceVariant,
@@ -523,98 +436,6 @@ class RoleDashboardScreen extends ConsumerWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _DemoNotice extends StatelessWidget {
-  const _DemoNotice({required this.isStudent});
-
-  final bool isStudent;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-      decoration: BoxDecoration(
-        color: colors.primary.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: colors.primary.withValues(alpha: 0.18)),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.info_outline, size: 18, color: colors.primary),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'Preview dashboard · sample ${isStudent ? 'student' : 'teacher'} data, not live records',
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: colors.onSurface),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StudentProfile extends StatelessWidget {
-  const _StudentProfile({required this.name});
-
-  final String name;
-
-  @override
-  Widget build(BuildContext context) {
-    return _DashboardPanel(
-      title: 'Profile summary',
-      subtitle: 'Your demo student account',
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final identity = Row(
-            children: [
-              const _ProfileAvatar(initials: 'SD'),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(name, style: Theme.of(context).textTheme.titleMedium),
-                    const SizedBox(height: 3),
-                    Text(
-                      'Student · Mathematics',
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          );
-          final detail = Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Admission number',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 3),
-              Text(
-                'STU-DEMO-001',
-                style: Theme.of(context).textTheme.labelLarge,
-              ),
-            ],
-          );
-          return Row(
-            children: [
-              Expanded(child: identity),
-              const SizedBox(width: 12),
-              detail,
-            ],
-          );
-        },
       ),
     );
   }
@@ -675,6 +496,109 @@ class _ProfileAvatar extends StatelessWidget {
   }
 }
 
+class _FigmaDashboardHero extends StatelessWidget {
+  const _FigmaDashboardHero({
+    required this.role,
+    required this.name,
+    required this.isStudent,
+  });
+
+  final String role;
+  final String name;
+  final bool isStudent;
+
+  @override
+  Widget build(BuildContext context) {
+    final firstName = name.split(' ').first;
+    return Container(
+      width: double.infinity,
+      constraints: BoxConstraints(minHeight: isStudent ? 100 : 112),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        isStudent ? 14 : 18,
+        16,
+        isStudent ? 14 : 18,
+      ),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: isStudent
+              ? const [Color(0xFF373779), Color(0xFF514EB2)]
+              : const [Color(0xFF17445B), Color(0xFF276A7C)],
+        ),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: isStudent ? const Color(0xFF6764C4) : const Color(0xFF478B9B),
+        ),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  role.toUpperCase(),
+                  style: const TextStyle(
+                    color: Color(0xFFEEEBFF),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.1,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Hello, $firstName!',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: isStudent ? 22 : 24,
+                    height: 1.05,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  isStudent
+                      ? 'Here’s what’s ahead on your learning journey.'
+                      : 'Here’s what’s happening in your classes.',
+                  style: TextStyle(
+                    color: Color(0xFFEFEDFF),
+                    fontSize: isStudent ? 12 : 14,
+                    height: 1.3,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Container(
+            width: isStudent ? 54 : 72,
+            height: isStudent ? 54 : 72,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color:
+                  (isStudent
+                          ? const Color(0xFF8581EF)
+                          : const Color(0xFF70C5CC))
+                      .withValues(alpha: 0.2),
+              border: Border.all(
+                color: isStudent
+                    ? const Color(0xFFA9A5FA)
+                    : const Color(0xFF8AD7D8),
+              ),
+            ),
+            child: Icon(
+              Icons.school_outlined,
+              color: Colors.white,
+              size: isStudent ? 27 : 34,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 enum _MetricTone { purple, blue, green, orange }
 
 class _MetricCard extends StatelessWidget {
@@ -684,6 +608,8 @@ class _MetricCard extends StatelessWidget {
     required this.detail,
     required this.icon,
     required this.tone,
+    this.onTap,
+    this.compact = false,
   });
 
   final String label;
@@ -691,6 +617,8 @@ class _MetricCard extends StatelessWidget {
   final String detail;
   final IconData icon;
   final _MetricTone tone;
+  final VoidCallback? onTap;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -701,51 +629,320 @@ class _MetricCard extends StatelessWidget {
       _MetricTone.green => const Color(0xFF16A36A),
       _MetricTone.orange => const Color(0xFFEA8A20),
     };
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Row(
-          children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: accent.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(12),
+    final iconBadge = Container(
+      width: compact ? 32 : 38,
+      height: compact ? 32 : 38,
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      alignment: Alignment.center,
+      child: Icon(icon, size: compact ? 17 : 19, color: accent),
+    );
+    final content = compact
+        ? Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              iconBadge,
+              const SizedBox(width: 7),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      label,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        fontSize: 10,
+                        height: 1.05,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      value,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        color: accent,
+                        fontSize: 21,
+                        height: 1.05,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      detail,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        fontSize: 9.5,
+                        height: 1.05,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              alignment: Alignment.center,
-              child: Icon(icon, size: 19, color: accent),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            ],
+          )
+        : Row(
+            children: [
+              iconBadge,
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      value,
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        color: accent,
+                        fontSize: 23,
+                        height: 1.1,
+                      ),
+                    ),
+                    Text(
+                      detail,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+    final card = Card(
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: compact ? 82 : 76),
+        child: Padding(
+          padding: EdgeInsets.all(compact ? 11 : 12),
+          child: content,
+        ),
+      ),
+    );
+    return onTap == null
+        ? card
+        : InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(18),
+            child: card,
+          );
+  }
+}
+
+class _StudentAcademicOverview extends StatelessWidget {
+  const _StudentAcademicOverview({
+    required this.sessions,
+    required this.pendingAssignments,
+    required this.attendancePercentage,
+    required this.presentCount,
+    required this.absentCount,
+    required this.onNavigate,
+    required this.localizations,
+  });
+
+  final List<LocalClassSession> sessions;
+  final int? pendingAssignments;
+  final int? attendancePercentage;
+  final int presentCount;
+  final int absentCount;
+  final ValueChanged<String> onNavigate;
+  final MaterialLocalizations localizations;
+
+  @override
+  Widget build(BuildContext context) {
+    final nextSession = sessions.isEmpty ? null : sessions.first;
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          InkWell(
+            onTap: () => onNavigate('my-timetable'),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
                 children: [
-                  Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall,
+                  _AcademicIcon(
+                    icon: Icons.calendar_month_outlined,
+                    color: Theme.of(context).colorScheme.primary,
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    value,
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      color: accent,
-                      fontSize: 23,
-                      height: 1.1,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Next class',
+                          style: Theme.of(context).textTheme.labelLarge,
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          nextSession == null
+                              ? 'No upcoming class'
+                              : '${nextSession.subject} · ${DateUtils.isSameDay(nextSession.startsAt, DateTime.now()) ? 'Today' : localizations.formatShortDate(nextSession.startsAt)} · ${localizations.formatTimeOfDay(TimeOfDay.fromDateTime(nextSession.startsAt))}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
                     ),
                   ),
-                  Text(
-                    detail,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
+                  const Icon(Icons.chevron_right),
                 ],
               ),
             ),
-          ],
+          ),
+          const Divider(height: 1),
+          InkWell(
+            onTap: () => onNavigate('assignments'),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  const _AcademicIcon(
+                    icon: Icons.assignment_outlined,
+                    color: Color(0xFFEA8A20),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Assignments',
+                          style: Theme.of(context).textTheme.labelLarge,
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          pendingAssignments == null
+                              ? 'Checking assignment status…'
+                              : pendingAssignments == 0
+                              ? 'No outstanding submissions'
+                              : '$pendingAssignments awaiting submission',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right),
+                ],
+              ),
+            ),
+          ),
+          const Divider(height: 1),
+          InkWell(
+            onTap: () => onNavigate('my-attendance'),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  const _AcademicIcon(
+                    icon: Icons.fact_check_outlined,
+                    color: Color(0xFF16A36A),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Attendance',
+                          style: Theme.of(context).textTheme.labelLarge,
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          attendancePercentage == null
+                              ? 'No recorded marks'
+                              : '$attendancePercentage% attendance',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        if (attendancePercentage != null) ...[
+                          const SizedBox(height: 7),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 5,
+                            children: [
+                              _AttendanceCountBadge(
+                                label: 'Present',
+                                count: presentCount,
+                                color: Theme.of(context).colorScheme.tertiary,
+                              ),
+                              _AttendanceCountBadge(
+                                label: 'Absent',
+                                count: absentCount,
+                                color: Theme.of(context).colorScheme.error,
+                              ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AcademicIcon extends StatelessWidget {
+  const _AcademicIcon({required this.icon, required this.color});
+  final IconData icon;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 38,
+    height: 38,
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: 0.12),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    alignment: Alignment.center,
+    child: Icon(icon, color: color, size: 20),
+  );
+}
+
+class _AttendanceCountBadge extends StatelessWidget {
+  const _AttendanceCountBadge({
+    required this.label,
+    required this.count,
+    required this.color,
+  });
+
+  final String label;
+  final int count;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        '$label $count',
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: color,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );
@@ -793,7 +990,7 @@ class _ResponsiveGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        const spacing = 12.0;
+        const spacing = 8.0;
         final columns = (constraints.maxWidth / minItemWidth).floor().clamp(
           1,
           4,
@@ -808,48 +1005,6 @@ class _ResponsiveGrid extends StatelessWidget {
               .toList(),
         );
       },
-    );
-  }
-}
-
-class _CourseRow extends StatelessWidget {
-  const _CourseRow({
-    required this.title,
-    required this.detail,
-    required this.icon,
-  });
-
-  final String title;
-  final String detail;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Row(
-      children: [
-        Container(
-          width: 40,
-          height: 40,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: colors.primary.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(icon, color: colors.primary, size: 20),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: Theme.of(context).textTheme.labelLarge),
-              const SizedBox(height: 2),
-              Text(detail, style: Theme.of(context).textTheme.bodySmall),
-            ],
-          ),
-        ),
-      ],
     );
   }
 }
@@ -987,18 +1142,24 @@ class _QuickActions extends StatelessWidget {
     return _DashboardPanel(
       title: title,
       subtitle: 'Open your portal tools',
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: actions
-            .map(
-              (action) => OutlinedButton.icon(
-                onPressed: () => onNavigate(action.route),
-                icon: Icon(action.icon, size: 17, color: colors.primary),
-                label: Text(action.label),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (var index = 0; index < actions.length; index++) ...[
+              if (index > 0) const SizedBox(width: 8),
+              OutlinedButton.icon(
+                onPressed: () => onNavigate(actions[index].route),
+                icon: Icon(
+                  actions[index].icon,
+                  size: 17,
+                  color: colors.primary,
+                ),
+                label: Text(actions[index].label),
               ),
-            )
-            .toList(),
+            ],
+          ],
+        ),
       ),
     );
   }
