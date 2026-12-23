@@ -32,15 +32,27 @@ class _TeacherStudentManagementScreenState
     super.dispose();
   }
 
-  int _progress(LocalTeacherRosterLearner learner) {
-    final seed = learner.id.codeUnits.fold(0, (sum, code) => sum + code);
-    return 72 + (seed % 22);
+  int _attendance(
+    LocalTeacherRosterLearner learner,
+    LocalTeacherOperationsData? operations,
+  ) {
+    if (operations == null) return 0;
+    var present = 0;
+    var total = 0;
+    for (final marks in operations.attendance.values) {
+      final status = marks[learner.displayName];
+      if (status != null) {
+        total++;
+        if (status == 'present') present++;
+      }
+    }
+    return total == 0 ? 0 : (present * 100 / total).round();
   }
 
-  int _attendance(LocalTeacherRosterLearner learner) {
-    final seed = learner.id.codeUnits.fold(0, (sum, code) => sum + code);
-    return 78 + (seed % 20);
-  }
+  int _progress(
+    LocalTeacherRosterLearner learner,
+    LocalTeacherOperationsData? operations,
+  ) => _attendance(learner, operations);
 
   @override
   Widget build(BuildContext context) {
@@ -67,7 +79,7 @@ class _TeacherStudentManagementScreenState
           _batchFilter.isEmpty || learner.batchName == _batchFilter;
       final matchesCourse =
           _courseFilter.isEmpty || learner.courseName == _courseFilter;
-      final attendance = _attendance(learner);
+      final attendance = _attendance(learner, operations);
       final matchesAttendance = _attendanceFilter == 'All' ||
           (_attendanceFilter == '≥75%' && attendance >= 75) ||
           (_attendanceFilter == '<75%' && attendance < 75);
@@ -89,8 +101,7 @@ class _TeacherStudentManagementScreenState
     final batches =
         learners.map((learner) => learner.batchName).toSet().toList()
           ..sort();
-    final activeCount =
-        learners.isEmpty ? 0 : learners.length * 145 ~/ (learners.length + 8);
+    final activeCount = learners.length;
     final selected = filtered
         .where((learner) => learner.id == _selectedId)
         .firstOrNull;
@@ -101,7 +112,7 @@ class _TeacherStudentManagementScreenState
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 18),
+            padding: const EdgeInsets.fromLTRB(14, 6, 14, 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -163,7 +174,8 @@ class _TeacherStudentManagementScreenState
                     Expanded(
                       child: _SmallMetric(
                         icon: Icons.warning_amber_rounded,
-                        value: '${learners.where((l) => _attendance(l) < 75).length}',
+                        value:
+                            '${learners.where((l) => _attendance(l, operations) < 75).length}',
                         label: 'Attendance',
                         color: const Color(0xFFF59E0B),
                       ),
@@ -172,7 +184,8 @@ class _TeacherStudentManagementScreenState
                     Expanded(
                       child: _SmallMetric(
                         icon: Icons.trending_down_rounded,
-                        value: '${learners.where((l) => _progress(l) < 80).length}',
+                        value:
+                            '${learners.where((l) => _progress(l, operations) < 80).length}',
                         label: 'Need attention',
                         color: const Color(0xFFEF4444),
                       ),
@@ -266,8 +279,8 @@ class _TeacherStudentManagementScreenState
                       padding: const EdgeInsets.only(bottom: 8),
                       child: _LearnerRow(
                         learner: learner,
-                        attendance: _attendance(learner),
-                        progress: _progress(learner),
+                        attendance: _attendance(learner, operations),
+                        progress: _progress(learner, operations),
                         onTap: () => setState(() => _selectedId = learner.id),
                       ),
                     ),
@@ -275,8 +288,8 @@ class _TeacherStudentManagementScreenState
                   const SizedBox(height: 8),
                   _StudentProfile(
                     learner: selected,
-                    attendance: _attendance(selected),
-                    progress: _progress(selected),
+                    attendance: _attendance(selected, operations),
+                    progress: _progress(selected, operations),
                     onClose: () => setState(() => _selectedId = null),
                     onAttendance: () => widget.onNavigate('attendance'),
                     onProgress: () => widget.onNavigate('my-courses'),

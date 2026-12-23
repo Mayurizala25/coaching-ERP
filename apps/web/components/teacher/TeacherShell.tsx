@@ -73,13 +73,6 @@ export default function TeacherShell({ children }: { children: ReactNode }) {
           router.replace(getPortalPath(session.role));
           return;
         }
-        if (session.authSource === "supabase") {
-          setIdentityError(
-            "Supabase sign-in is verified, but shared Teacher records are not connected. Local demo data is unavailable to this account.",
-          );
-          setIdentityReady(true);
-          return;
-        }
         const identity = listTeacherDemoIdentities().find(
           (item) => item.id === session.teacherId,
         );

@@ -15,11 +15,7 @@ import styles from "./admin.module.css";
 
 const THEME_STORAGE_KEY = "coaching-erp-admin-theme";
 
-type SessionState =
-  | "checking"
-  | "authorized"
-  | "shared-data-unavailable"
-  | "unavailable";
+type SessionState = "checking" | "authorized" | "unavailable";
 type AdminTheme = "dark" | "light";
 
 export default function AdminShell({ children }: { children: ReactNode }) {
@@ -54,10 +50,6 @@ export default function AdminShell({ children }: { children: ReactNode }) {
         }
         if (session.role !== "admin") {
           router.replace(getPortalPath(session.role));
-          return;
-        }
-        if (session.authSource === "supabase") {
-          setSessionState("shared-data-unavailable");
           return;
         }
         setSessionState("authorized");
@@ -98,23 +90,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
   if (sessionState === "unavailable") {
     return (
       <main className={styles.sessionMessage} role="alert">
-        Supabase session or role verification failed. Sign in again.
-      </main>
-    );
-  }
-
-  if (sessionState === "shared-data-unavailable") {
-    return (
-      <main className={styles.sessionMessage} role="status">
-        <h1>Account verified</h1>
-        <p>
-          Shared ERP records are not connected yet. This account cannot open
-          the local demo data.
-        </p>
-        {logoutError && <p role="alert">{logoutError}</p>}
-        <button className={styles.primaryButton} onClick={handleLogout} type="button">
-          Sign out
-        </button>
+        Local session or role verification failed. Sign in again.
       </main>
     );
   }

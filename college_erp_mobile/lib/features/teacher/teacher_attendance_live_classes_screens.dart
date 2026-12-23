@@ -5,7 +5,6 @@ import 'package:sqflite/sqflite.dart';
 
 import '../../data/local/models/learning_models.dart';
 import '../../data/local/providers.dart';
-import '../../shared/ui/page_layout.dart';
 import '../../shared/ui/skillora_brand.dart';
 import '../auth/auth_session_provider.dart';
 import '../auth/local_login_service.dart';
@@ -104,193 +103,67 @@ class _TeacherAttendanceScreenState
       breadcrumb: 'Teacher  /  Attendance',
       title: 'Attendance',
       titleKey: const ValueKey('teacher-attendance-title'),
-      subtitle: 'Mark attendance for existing sessions in assigned batches.',
+      subtitle: 'Mark and review attendance quickly',
       activeModule: 'attendance',
       onNavigate: widget.onNavigate,
-      notice:
-          'Assigned-batch sessions only · Present/Absent marks · saved on this device',
+      notice: 'Assigned sessions only • Changes stay on this device',
       children: [
-        _Panel(
-          title: 'My attendance',
-          subtitle: _formatDate(context, today),
-          child: todayMark == null
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const _StatusBadge(
-                          label: 'Not marked',
-                          color: Color(0xFF8A5B10),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Record your attendance for today.',
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: FilledButton.icon(
-                            key: const ValueKey(
-                              'teacher-self-attendance-present',
-                            ),
-                            onPressed: () =>
-                                _saveSelfAttendance(todayKey, 'present'),
-                            icon: const Icon(Icons.check_circle_outline),
-                            label: const Text('Present'),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            key: const ValueKey(
-                              'teacher-self-attendance-absent',
-                            ),
-                            onPressed: () =>
-                                _saveSelfAttendance(todayKey, 'absent'),
-                            icon: const Icon(Icons.cancel_outlined),
-                            label: const Text('Absent'),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                )
-              : Row(
-                  children: [
-                    _StatusBadge(
-                      label: todayMark.status == 'present'
-                          ? 'Present'
-                          : 'Absent',
-                      color: todayMark.status == 'present'
-                          ? const Color(0xFF16845B)
-                          : const Color(0xFFD64B55),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Recorded ${_formatMarkedAt(context, todayMark.markedAt)}',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ),
-                  ],
-                ),
+        _AttendanceSelfCard(
+          today: today,
+          todayMark: todayMark,
+          selfAttendanceCount: selfAttendance.length,
+          onPresent: () => _saveSelfAttendance(todayKey, 'present'),
+          onAbsent: () => _saveSelfAttendance(todayKey, 'absent'),
+          formatDate: (date) => _formatDate(context, date),
+          formatMarkedAt: (markedAt) => _formatMarkedAt(context, markedAt),
         ),
-        const SizedBox(height: 12),
-        _Panel(
-          title: 'My attendance history',
-          subtitle: '${selfAttendance.length} locally recorded days',
-          child: selfAttendance.isEmpty
-              ? const _EmptyState(
-                  title: 'No attendance history',
-                  message: 'Daily Teacher attendance marks will appear here.',
-                  icon: Icons.history,
-                )
-              : ExpansionTile(
-                  tilePadding: EdgeInsets.zero,
-                  childrenPadding: EdgeInsets.zero,
-                  title: const Text('View attendance history'),
-                  subtitle: Text(
-                    'Latest: ${_formatDate(context, DateTime.tryParse('${selfAttendance.first.date}T00:00:00') ?? today)}',
-                  ),
-                  children: [
-                    for (
-                      var index = 0;
-                      index < selfAttendance.length;
-                      index++
-                    ) ...[
-                      if (index > 0) const Divider(height: 1),
-                      _SelfAttendanceHistoryRow(
-                        status: selfAttendance[index].status,
-                        date: _formatDate(
-                          context,
-                          DateTime.tryParse(
-                                '${selfAttendance[index].date}T00:00:00',
-                              ) ??
-                              today,
-                        ),
-                        time: _formatMarkedAt(
-                          context,
-                          selfAttendance[index].markedAt,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-        ),
-        const SizedBox(height: 12),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 2),
+        const SizedBox(height: 10),
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 2),
           child: Text(
             'Learner attendance overview',
-            style: Theme.of(context).textTheme.titleMedium,
+            style: TextStyle(
+              color: skilloraNavy,
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+            ),
           ),
         ),
         const SizedBox(height: 6),
-        Wrap(
-          spacing: 10,
-          runSpacing: 10,
+        Row(
           children: [
-            _SummaryCard(
-              label: 'Present',
-              value: '$presentCount',
-              detail: 'Marked present',
-              icon: Icons.check_circle_rounded,
-              color: const Color(0xFF16845B),
+            Expanded(
+              child: _AttendanceStat(
+                label: 'Present',
+                value: '$presentCount',
+                color: const Color(0xFF16845B),
+                icon: Icons.check_circle_rounded,
+              ),
             ),
-            _SummaryCard(
-              label: 'Absent',
-              value: '$absentCount',
-              detail: 'Marked absent',
-              icon: Icons.cancel_rounded,
-              color: const Color(0xFFD64B55),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _AttendanceStat(
+                label: 'Absent',
+                value: '$absentCount',
+                color: const Color(0xFFD64B55),
+                icon: Icons.cancel_rounded,
+              ),
             ),
-            _SummaryCard(
-              label: 'Total',
-              value: '${presentCount + absentCount}',
-              detail: 'Recorded marks',
-              icon: Icons.fact_check_rounded,
-              color: Theme.of(context).colorScheme.primary,
+            const SizedBox(width: 8),
+            Expanded(
+              child: _AttendanceStat(
+                label: 'Records',
+                value: '${presentCount + absentCount}',
+                color: skilloraBlue,
+                icon: Icons.fact_check_rounded,
+              ),
             ),
           ],
         ),
-        const SizedBox(height: 8),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-          decoration: BoxDecoration(
-            color: Theme.of(
-              context,
-            ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Row(
-            children: [
-              Icon(
-                Icons.groups_2_outlined,
-                size: 17,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  '${data.sessions.length} assigned sessions · ${data.learners.length} assigned learners',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         _Panel(
           title: 'Attendance marking',
-          subtitle: 'Present/Absent for existing assigned-batch sessions',
+          subtitle: 'Choose a session, then mark every learner',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -729,6 +602,39 @@ class _TeacherLiveClassesScreenState
       onNavigate: widget.onNavigate,
       notice: 'Assigned-batch session details · saved locally on this device',
       children: [
+        Row(
+          children: [
+            Expanded(
+              child: _ReferenceSummary(
+                icon: Icons.videocam_rounded,
+                value: '${allClasses.length}',
+                label: 'Sessions',
+                color: const Color(0xFF2563EB),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _ReferenceSummary(
+                icon: Icons.schedule_rounded,
+                value:
+                    '${allClasses.where((item) => !item.date.isBefore(DateUtils.dateOnly(DateTime.now()))).length}',
+                label: 'Upcoming',
+                color: const Color(0xFF10B981),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _ReferenceSummary(
+                icon: Icons.link_rounded,
+                value:
+                    '${allClasses.where((item) => item.joinUrl.trim().isNotEmpty).length}',
+                label: 'Links',
+                color: const Color(0xFF8B5CF6),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
         _Panel(
           title: 'Live Classes',
           subtitle:
@@ -1178,6 +1084,38 @@ class _TeacherAssignmentsScreenState
       notice:
           'PDF assignments stay on this device · Students can submit one PDF per assignment',
       children: [
+        Row(
+          children: [
+            Expanded(
+              child: _ReferenceSummary(
+                icon: Icons.assignment_rounded,
+                value: '${allAssignments.length}',
+                label: 'Active',
+                color: const Color(0xFF2563EB),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _ReferenceSummary(
+                icon: Icons.pending_actions_rounded,
+                value:
+                    '${allAssignments.where((item) => item.dueAt.isAfter(DateTime.now())).length}',
+                label: 'Upcoming',
+                color: const Color(0xFFF59E0B),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _ReferenceSummary(
+                icon: Icons.picture_as_pdf_rounded,
+                value: '${allAssignments.length}',
+                label: 'PDFs',
+                color: const Color(0xFFEF4444),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
         _Panel(
           title: 'Assignments',
           subtitle:
@@ -2048,7 +1986,8 @@ class _TeacherBatchesScreenState extends ConsumerState<TeacherBatchesScreen> {
                       .contains(query);
             }).toList();
             final courseNames = {
-              for (final batch in data.batches) batch.courseId: batch.courseName,
+              for (final batch in data.batches)
+                batch.courseId: batch.courseName,
             };
 
             return SingleChildScrollView(
@@ -2057,7 +1996,7 @@ class _TeacherBatchesScreenState extends ConsumerState<TeacherBatchesScreen> {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 760),
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 18),
+                    padding: const EdgeInsets.fromLTRB(14, 6, 14, 12),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -2096,16 +2035,14 @@ class _TeacherBatchesScreenState extends ConsumerState<TeacherBatchesScreen> {
                               _BatchFilterChip(
                                 label: 'All',
                                 selected: _courseFilter.isEmpty,
-                                onTap: () =>
-                                    setState(() => _courseFilter = ''),
+                                onTap: () => setState(() => _courseFilter = ''),
                               ),
                               ...courseNames.entries.map(
                                 (entry) => _BatchFilterChip(
                                   label: entry.value,
                                   selected: _courseFilter == entry.key,
-                                  onTap: () => setState(
-                                    () => _courseFilter = entry.key,
-                                  ),
+                                  onTap: () =>
+                                      setState(() => _courseFilter = entry.key),
                                 ),
                               ),
                             ],
@@ -2127,12 +2064,10 @@ class _TeacherBatchesScreenState extends ConsumerState<TeacherBatchesScreen> {
                         else
                           ...batches.map((batch) {
                             final learners = data.learners
-                                .where((learner) =>
-                                    learner.batchId == batch.id)
+                                .where((learner) => learner.batchId == batch.id)
                                 .length;
                             final sessions = data.sessions
-                                .where((session) =>
-                                    session.batchId == batch.id)
+                                .where((session) => session.batchId == batch.id)
                                 .length;
                             return Padding(
                               padding: const EdgeInsets.only(bottom: 10),
@@ -2233,38 +2168,58 @@ class _BatchCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(12),
-            decoration: const BoxDecoration(
-              color: skilloraNavy,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  batch.name,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                Text(
-                  '${batch.courseName} · ${batch.code}',
-                  style: const TextStyle(
-                    color: Color(0xFFCBD5E1),
-                    fontSize: 11,
-                  ),
-                ),
-              ],
-            ),
-          ),
           Padding(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
             child: Column(
               children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            batch.name,
+                            style: const TextStyle(
+                              color: skilloraNavy,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${batch.courseName} · ${batch.code}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Color(0xFF64748B),
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEAF1FF),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Text(
+                        'Assigned',
+                        style: TextStyle(
+                          color: skilloraNavy,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
                 Row(
                   children: [
                     Expanded(
@@ -2283,25 +2238,28 @@ class _BatchCard extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                const SizedBox(height: 8),
+                Row(
                   children: [
-                    OutlinedButton.icon(
-                      onPressed: onStudents,
-                      icon: const Icon(Icons.people_outline),
-                      label: const Text('Students'),
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: onStudents,
+                        child: const Text('Students'),
+                      ),
                     ),
-                    OutlinedButton.icon(
-                      onPressed: onTimetable,
-                      icon: const Icon(Icons.calendar_month_outlined),
-                      label: const Text('Timetable'),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: onTimetable,
+                        child: const Text('Timetable'),
+                      ),
                     ),
-                    FilledButton.icon(
-                      onPressed: onAttendance,
-                      icon: const Icon(Icons.fact_check_outlined),
-                      label: const Text('Attendance'),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: onAttendance,
+                        child: const Text('Attendance'),
+                      ),
                     ),
                   ],
                 ),
@@ -2344,10 +2302,7 @@ class _BatchMetric extends StatelessWidget {
             ),
             Text(
               label,
-              style: const TextStyle(
-                color: Color(0xFF64748B),
-                fontSize: 10,
-              ),
+              style: const TextStyle(color: Color(0xFF64748B), fontSize: 10),
             ),
           ],
         ),
@@ -2388,10 +2343,11 @@ class _TeacherTimetableScreenState
         : DateUtils.dateOnly(_selectedDate!);
     final weekStart = selected.subtract(Duration(days: selected.weekday - 1));
     final weekDates = List.generate(7, (i) => weekStart.add(Duration(days: i)));
-    final sessions = data.sessions
-        .where((session) => DateUtils.isSameDay(session.date, selected))
-        .toList()
-      ..sort((a, b) => a.startTime.compareTo(b.startTime));
+    final sessions =
+        data.sessions
+            .where((session) => DateUtils.isSameDay(session.date, selected))
+            .toList()
+          ..sort((a, b) => a.startTime.compareTo(b.startTime));
 
     return SingleChildScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -2401,46 +2357,25 @@ class _TeacherTimetableScreenState
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Container(
-                margin: const EdgeInsets.fromLTRB(14, 10, 14, 8),
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: const Color(0xFFE1E7F0)),
-                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
                 child: Row(
                   children: [
-                    const Icon(
-                      Icons.calendar_month_rounded,
-                      color: skilloraBlue,
-                      size: 34,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'My Timetable',
-                            key: ValueKey('teacher-my-timetable-title'),
-                            style: TextStyle(
-                              color: skilloraNavy,
-                              fontSize: 20,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          Text(
-                            'Your classes schedule for this week',
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        ],
+                    const Expanded(
+                      child: Text(
+                        'My Timetable',
+                        key: ValueKey('teacher-my-timetable-title'),
+                        style: TextStyle(
+                          color: skilloraNavy,
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 8,
-                        vertical: 6,
+                        vertical: 5,
                       ),
                       decoration: BoxDecoration(
                         color: const Color(0xFFEAF1FF),
@@ -2459,7 +2394,7 @@ class _TeacherTimetableScreenState
                 ),
               ),
               SizedBox(
-                height: 66,
+                height: 58,
                 child: ListView.separated(
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   scrollDirection: Axis.horizontal,
@@ -2469,8 +2404,7 @@ class _TeacherTimetableScreenState
                     final date = weekDates[index];
                     final selectedDay = DateUtils.isSameDay(date, selected);
                     return InkWell(
-                      onTap: () =>
-                          setState(() => _selectedDate = date),
+                      onTap: () => setState(() => _selectedDate = date),
                       borderRadius: BorderRadius.circular(13),
                       child: Container(
                         width: 72,
@@ -2557,8 +2491,7 @@ class _TeacherTimetableScreenState
                               padding: const EdgeInsets.only(bottom: 8),
                               child: _TimetableClassCard(
                                 session: session,
-                                onJoin: () =>
-                                    widget.onNavigate('live-classes'),
+                                onJoin: () => widget.onNavigate('live-classes'),
                                 onDetails: () =>
                                     widget.onNavigate('attendance'),
                               ),
@@ -2584,21 +2517,20 @@ class _TeacherTimetableScreenState
   String _weekday(int weekday) =>
       const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][weekday - 1];
 
-  String _month(int month) =>
-      const [
-        'Jan',
-        'Feb',
-        'Mar',
-        'Apr',
-        'May',
-        'Jun',
-        'Jul',
-        'Aug',
-        'Sep',
-        'Oct',
-        'Nov',
-        'Dec',
-      ][month - 1];
+  String _month(int month) => const [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ][month - 1];
 
   String _formatSelectedDate(DateTime date) =>
       '${_weekday(date.weekday)}, ${date.day} ${_month(date.month)} ${date.year}';
@@ -2687,33 +2619,34 @@ class _TimetableClassCard extends StatelessWidget {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      status,
-                      style: TextStyle(
-                        color: status == 'Ongoing'
-                            ? const Color(0xFF16A34A)
-                            : status == 'Completed'
-                            ? const Color(0xFF64748B)
-                            : const Color(0xFFD97706),
-                        fontWeight: FontWeight.w800,
-                        fontSize: 11,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: OutlinedButton(
-                        onPressed:
-                            status == 'Ongoing' ? onJoin : onDetails,
-                        child: Text(
-                          status == 'Ongoing'
-                              ? 'Join Class'
-                              : status == 'Completed'
-                              ? 'View Details'
-                              : 'Set Reminder',
+                    const SizedBox(height: 7),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            status,
+                            style: TextStyle(
+                              color: status == 'Ongoing'
+                                  ? const Color(0xFF16A34A)
+                                  : status == 'Completed'
+                                  ? const Color(0xFF64748B)
+                                  : const Color(0xFFD97706),
+                              fontWeight: FontWeight.w800,
+                              fontSize: 11,
+                            ),
+                          ),
                         ),
-                      ),
+                        OutlinedButton(
+                          onPressed: status == 'Ongoing' ? onJoin : onDetails,
+                          child: Text(
+                            status == 'Ongoing'
+                                ? 'Join Class'
+                                : status == 'Completed'
+                                ? 'View Details'
+                                : 'Set Reminder',
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -2741,11 +2674,7 @@ class _TimetableEmpty extends StatelessWidget {
       ),
       child: const Column(
         children: [
-          Icon(
-            Icons.calendar_month_rounded,
-            color: skilloraBlue,
-            size: 48,
-          ),
+          Icon(Icons.calendar_month_rounded, color: skilloraBlue, size: 48),
           SizedBox(height: 8),
           Text(
             'No Classes Scheduled',
@@ -3175,6 +3104,53 @@ class _MetadataDetail extends StatelessWidget {
 String _monthKey(DateTime date) =>
     '${date.year}-${date.month.toString().padLeft(2, '0')}';
 
+class _ReferenceSummary extends StatelessWidget {
+  const _ReferenceSummary({
+    required this.icon,
+    required this.value,
+    required this.label,
+    required this.color,
+  });
+
+  final IconData icon;
+  final String value;
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 74,
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: const Color(0xFFE1E9F7)),
+    ),
+    child: Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(icon, color: color, size: 23),
+        Text(
+          value,
+          style: const TextStyle(
+            color: skilloraNavy,
+            fontSize: 17,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+        Text(
+          label,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: skilloraNavy,
+            fontSize: 9,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
 class _TeacherPage extends StatelessWidget {
   const _TeacherPage({
     required this.breadcrumb,
@@ -3200,7 +3176,7 @@ class _TeacherPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return SingleChildScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: responsivePagePadding(context),
+      padding: const EdgeInsets.fromLTRB(14, 6, 14, 12),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1050),
@@ -3271,138 +3247,177 @@ class _NoticeBanner extends StatelessWidget {
   }
 }
 
-class _SummaryCard extends StatelessWidget {
-  const _SummaryCard({
+class _AttendanceStat extends StatelessWidget {
+  const _AttendanceStat({
     required this.label,
     required this.value,
-    required this.detail,
-    required this.icon,
     required this.color,
+    required this.icon,
   });
 
   final String label;
   final String value;
-  final String detail;
-  final IconData icon;
   final Color color;
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final columns = constraints.maxWidth < 360 ? 2 : 3;
-        final width = ((constraints.maxWidth - 10 * (columns - 1)) / columns)
-            .clamp(0.0, 240.0)
-            .toDouble();
-        return SizedBox(
-          width: width,
-          child: Card(
-            color: color.withValues(alpha: 0.08),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: BorderSide(color: color.withValues(alpha: 0.24)),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(9),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(icon, color: color, size: 20),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.labelLarge
-                              ?.copyWith(
-                                color: color,
-                                fontWeight: FontWeight.w700,
-                              ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    value,
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      color: color,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 22,
-                      height: 1,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    detail,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
-              ),
+    return Container(
+      height: 74,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: color.withValues(alpha: .18)),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, color: color, size: 19),
+          const SizedBox(height: 3),
+          Text(
+            value,
+            style: TextStyle(
+              color: color,
+              fontSize: 17,
+              height: 1,
+              fontWeight: FontWeight.w900,
             ),
           ),
-        );
-      },
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: skilloraNavy,
+              fontSize: 9,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
 
-class _StatusBadge extends StatelessWidget {
-  const _StatusBadge({required this.label, required this.color});
-
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-    decoration: BoxDecoration(
-      color: color.withValues(alpha: .1),
-      borderRadius: BorderRadius.circular(20),
-    ),
-    child: Text(
-      label,
-      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-        color: color,
-        fontWeight: FontWeight.w700,
-      ),
-    ),
-  );
-}
-
-class _SelfAttendanceHistoryRow extends StatelessWidget {
-  const _SelfAttendanceHistoryRow({
-    required this.status,
-    required this.date,
-    required this.time,
+class _AttendanceSelfCard extends StatelessWidget {
+  const _AttendanceSelfCard({
+    required this.today,
+    required this.todayMark,
+    required this.selfAttendanceCount,
+    required this.onPresent,
+    required this.onAbsent,
+    required this.formatDate,
+    required this.formatMarkedAt,
   });
 
-  final String status;
-  final String date;
-  final String time;
+  final DateTime today;
+  final LocalTeacherSelfAttendance? todayMark;
+  final int selfAttendanceCount;
+  final VoidCallback onPresent;
+  final VoidCallback onAbsent;
+  final String Function(DateTime) formatDate;
+  final String Function(String) formatMarkedAt;
 
   @override
   Widget build(BuildContext context) {
-    final present = status == 'present';
-    final color = present ? const Color(0xFF16845B) : const Color(0xFFD64B55);
-    return ListTile(
-      dense: true,
-      contentPadding: EdgeInsets.zero,
-      leading: Icon(
-        present ? Icons.check_circle_rounded : Icons.cancel_rounded,
-        color: color,
-        size: 20,
+    final marked = todayMark != null;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE1E9F7)),
       ),
-      title: Text(date, style: Theme.of(context).textTheme.labelLarge),
-      subtitle: Text(time, style: Theme.of(context).textTheme.bodySmall),
-      trailing: _StatusBadge(
-        label: present ? 'Present' : 'Absent',
-        color: color,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.person_pin_circle_outlined, color: skilloraBlue),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'My attendance',
+                      style: TextStyle(
+                        color: skilloraNavy,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      formatDate(today),
+                      style: const TextStyle(
+                        color: Color(0xFF64748B),
+                        fontSize: 11,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Text(
+                '$selfAttendanceCount days',
+                style: const TextStyle(
+                  color: Color(0xFF64748B),
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (!marked)
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    key: const ValueKey('teacher-self-attendance-present'),
+                    onPressed: onPresent,
+                    icon: const Icon(Icons.check_circle_outline, size: 18),
+                    label: const Text('Present'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    key: const ValueKey('teacher-self-attendance-absent'),
+                    onPressed: onAbsent,
+                    icon: const Icon(Icons.cancel_outlined, size: 18),
+                    label: const Text('Absent'),
+                  ),
+                ),
+              ],
+            )
+          else
+            Builder(
+              builder: (context) {
+                final mark = todayMark!;
+                return Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: mark.status == 'present'
+                        ? const Color(0xFF16845B).withValues(alpha: .08)
+                        : const Color(0xFFD64B55).withValues(alpha: .08),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    '${mark.status == 'present' ? 'Present' : 'Absent'} • Recorded ${formatMarkedAt(mark.markedAt)}',
+                    style: const TextStyle(
+                      color: skilloraNavy,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                );
+              },
+            ),
+        ],
       ),
     );
   }

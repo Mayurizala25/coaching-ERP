@@ -90,26 +90,30 @@ class SkilloraBrandLockup extends StatelessWidget {
           const SizedBox(width: 10),
         ] else
           SizedBox(width: markSize * .22),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SkilloraWordmark(size: wordmarkSize, light: light),
-            if (subtitle.isNotEmpty) ...[
-              const SizedBox(height: 3),
-              Text(
-                subtitle,
-                style: TextStyle(
-                  color: light
-                      ? Colors.white.withValues(alpha: .84)
-                      : const Color(0xFF53627F),
-                  fontSize: wordmarkSize * .5,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: .1,
+        Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SkilloraWordmark(size: wordmarkSize, light: light),
+              if (subtitle.isNotEmpty) ...[
+                const SizedBox(height: 3),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: light
+                        ? Colors.white.withValues(alpha: .84)
+                        : const Color(0xFF53627F),
+                    fontSize: wordmarkSize * .5,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: .1,
+                  ),
                 ),
-              ),
+              ],
             ],
-          ],
+          ),
         ),
       ],
     );

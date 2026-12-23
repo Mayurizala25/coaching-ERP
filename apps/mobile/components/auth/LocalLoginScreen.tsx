@@ -15,7 +15,7 @@ import {
   validateLocalEmail,
 } from "@coaching-erp/shared";
 import {
-  getMobileDemoAccountEmails,
+  getMobileDemoAccountCredentials,
   type MobilePortalRole,
 } from "../../lib/portal-auth";
 
@@ -34,7 +34,6 @@ export default function LocalLoginScreen({
   const [formError, setFormError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submissionLock = useRef(false);
-  const demoAccountEmails = getMobileDemoAccountEmails();
 
   async function submitCredentials(userId: string, submittedPassword: string) {
     if (submissionLock.current) return;
@@ -70,8 +69,9 @@ export default function LocalLoginScreen({
   }
 
   function fillDemoCredentials(role: MobilePortalRole) {
-    setEmail(demoAccountEmails[role]);
-    setPassword("");
+    const credentials = getMobileDemoAccountCredentials(role);
+    setEmail(credentials.email);
+    setPassword(credentials.password);
     setShowPassword(false);
     setFormError("");
     onClearError?.();

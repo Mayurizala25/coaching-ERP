@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { DEMO_ACCOUNT_EMAILS, validateLocalEmail } from "@coaching-erp/shared";
+import { validateLocalEmail } from "@coaching-erp/shared";
 import styles from "../../app/login/login.module.css";
 import {
   getCurrentPortalSession,
+  getLocalDemoAccountCredentials,
   getPortalPath,
   signInPortalUser,
 } from "../../lib/portal-auth";
@@ -53,19 +54,10 @@ export default function LocalLoginForm() {
     };
   }, []);
 
-  function fillDemoCredentials(role: keyof typeof DEMO_ACCOUNT_EMAILS) {
-    setEmail(DEMO_ACCOUNT_EMAILS[role]);
-    const password =
-      role === "admin"
-        ? process.env.NEXT_PUBLIC_DEMO_ADMIN_PASSWORD
-        : role === "student"
-          ? process.env.NEXT_PUBLIC_DEMO_STUDENT_PASSWORD
-          : process.env.NEXT_PUBLIC_DEMO_TEACHER_PASSWORD;
-    if (password?.trim()) {
-      setPassword(password.trim());
-    } else {
-      setPassword("");
-    }
+  function fillDemoCredentials(role: "admin" | "teacher" | "student") {
+    const credentials = getLocalDemoAccountCredentials(role);
+    setEmail(credentials.email);
+    setPassword(credentials.password);
     setShowPassword(false);
     setErrors({});
   }
@@ -97,7 +89,7 @@ export default function LocalLoginForm() {
   }
 
   if (mode === "checking") {
-    return <p className={styles.formError} role="status">Checking Supabase sign-in…</p>;
+    return <p className={styles.formError} role="status">Checking local session…</p>;
   }
 
   return (

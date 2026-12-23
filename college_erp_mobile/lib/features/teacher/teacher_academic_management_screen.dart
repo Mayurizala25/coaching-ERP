@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/local/models/learning_models.dart';
 import '../../data/local/providers.dart';
-import '../../shared/ui/page_layout.dart';
+import '../../shared/ui/skillora_brand.dart';
 import '../../shared/services/local_pdf_service.dart';
 
 class TeacherAcademicManagementScreen extends ConsumerStatefulWidget {
@@ -78,7 +78,7 @@ class _TeacherAcademicManagementScreenState
     };
     return SingleChildScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: responsivePagePadding(context),
+      padding: const EdgeInsets.fromLTRB(14, 6, 14, 12),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1000),
@@ -102,6 +102,31 @@ class _TeacherAcademicManagementScreenState
               ),
               const SizedBox(height: 7),
               const _ReadOnlyNotice(),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(child: _AcademicSummary(
+                    icon: Icons.menu_book_rounded,
+                    value: '${data.courses.length}',
+                    label: 'Courses',
+                    color: const Color(0xFF2563EB),
+                  )),
+                  const SizedBox(width: 8),
+                  Expanded(child: _AcademicSummary(
+                    icon: Icons.library_books_rounded,
+                    value: '${data.modules.length}',
+                    label: 'Content',
+                    color: const Color(0xFF8B5CF6),
+                  )),
+                  const SizedBox(width: 8),
+                  Expanded(child: _AcademicSummary(
+                    icon: Icons.folder_rounded,
+                    value: '${data.materials.length}',
+                    label: 'Materials',
+                    color: const Color(0xFF10B981),
+                  )),
+                ],
+              ),
               const SizedBox(height: 8),
               _buildTabs(context),
               const SizedBox(height: 12),
@@ -543,6 +568,48 @@ class _TeacherAcademicManagementScreenState
       const {'courses', 'content', 'materials'}.contains(value)
       ? value
       : 'courses';
+}
+
+class _AcademicSummary extends StatelessWidget {
+  const _AcademicSummary({
+    required this.icon,
+    required this.value,
+    required this.label,
+    required this.color,
+  });
+
+  final IconData icon;
+  final String value;
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 72,
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: const Color(0xFFE1E9F7)),
+    ),
+    child: Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(icon, color: color, size: 22),
+        Text(value,
+            style: const TextStyle(
+              color: skilloraNavy,
+              fontSize: 17,
+              fontWeight: FontWeight.w900,
+            )),
+        Text(label,
+            style: const TextStyle(
+              color: skilloraNavy,
+              fontSize: 9,
+              fontWeight: FontWeight.w700,
+            )),
+      ],
+    ),
+  );
 }
 
 class _ReadOnlyNotice extends StatelessWidget {

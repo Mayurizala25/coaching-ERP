@@ -19,7 +19,6 @@ import '../teacher/teacher_student_management_screen.dart';
 import 'role_account_screens.dart';
 
 enum _StudentAccountAction { profile, signOut }
-enum _TeacherAccountAction { profile, notifications, signOut }
 
 class PortalShell extends ConsumerStatefulWidget {
   const PortalShell({
@@ -80,14 +79,6 @@ class _PortalShellState extends ConsumerState<PortalShell> {
     final teacherAccount = isStudent
         ? null
         : ref.watch(roleAccountProvider('teacher')).asData?.value;
-    final teacherName = teacherAccount?.teacher?.name.trim();
-    final teacherInitials = teacherName == null || teacherName.isEmpty
-        ? 'TR'
-        : teacherName
-              .split(RegExp(r'\s+'))
-              .take(2)
-              .map((part) => part.isEmpty ? '' : part[0].toUpperCase())
-              .join();
     final allModules =
         (isStudent
               ? studentModules
@@ -179,17 +170,28 @@ class _PortalShellState extends ConsumerState<PortalShell> {
                   subtitle: 'DEMO STUDENT DATA',
                   showDivider: true,
                 )
-              : const SkilloraBrandLockup(
+              : selected.id == 'dashboard'
+              ? const SkilloraBrandLockup(
                   light: true,
                   markSize: 28,
                   wordmarkSize: 16,
-                  subtitle: '',
+                  subtitle: 'Academic ERP',
                   showDivider: false,
+                )
+              : Text(
+                  selected.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
           centerTitle: false,
           surfaceTintColor: Colors.transparent,
           actions: [
-            if (isStudent)
+            if (isStudent) ...[
               IconButton(
                 tooltip: 'Notifications',
                 onPressed: () => navigateToModule('notifications'),
@@ -201,7 +203,6 @@ class _PortalShellState extends ConsumerState<PortalShell> {
                   child: const Icon(Icons.notifications_none_rounded),
                 ),
               ),
-            if (isStudent)
               PopupMenuButton<_StudentAccountAction>(
                 key: const ValueKey('student-profile-avatar'),
                 tooltip: 'Account options',
@@ -247,8 +248,9 @@ class _PortalShellState extends ConsumerState<PortalShell> {
                   ),
                 ),
               ),
-            if (!isStudent)
+            ] else ...[
               IconButton(
+                key: const ValueKey('teacher-notifications-bell'),
                 tooltip: 'Notifications',
                 onPressed: () => navigateToModule('notifications'),
                 icon: Badge(
@@ -259,62 +261,18 @@ class _PortalShellState extends ConsumerState<PortalShell> {
                   child: const Icon(Icons.notifications_none_rounded),
                 ),
               ),
-            if (!isStudent)
-              PopupMenuButton<_TeacherAccountAction>(
-                key: const ValueKey('teacher-profile-avatar'),
-                tooltip: 'Account options',
-                onSelected: (action) {
-                  switch (action) {
-                    case _TeacherAccountAction.profile:
-                      navigateToModule('my-profile');
-                    case _TeacherAccountAction.notifications:
-                      navigateToModule('notifications');
-                    case _TeacherAccountAction.signOut:
-                      confirmAndSignOut(context, ref);
-                  }
-                },
-                itemBuilder: (context) => const [
-                  PopupMenuItem(
-                    value: _TeacherAccountAction.profile,
-                    child: ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(Icons.person_outline_rounded),
-                      title: Text('My profile'),
-                    ),
-                  ),
-                  PopupMenuItem(
-                    value: _TeacherAccountAction.notifications,
-                    child: ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(Icons.notifications_none_rounded),
-                      title: Text('Notifications'),
-                    ),
-                  ),
-                  PopupMenuItem(
-                    value: _TeacherAccountAction.signOut,
-                    child: ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(Icons.logout_rounded),
-                      title: Text('Log out'),
-                    ),
-                  ),
-                ],
-                child: Padding(
-                  padding: const EdgeInsets.only(right: 12, left: 1),
-                  child: CircleAvatar(
-                    radius: 17,
-                    backgroundColor: Colors.white,
-                    foregroundColor: skilloraNavy,
-                    child: Text(
-                      teacherInitials,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
+              IconButton(
+                key: const ValueKey('teacher-profile-shortcut'),
+                tooltip: 'My profile',
+                onPressed: () => navigateToModule('my-profile'),
+                icon: const CircleAvatar(
+                  radius: 14,
+                  backgroundColor: Colors.white,
+                  foregroundColor: skilloraNavy,
+                  child: Icon(Icons.person_outline_rounded, size: 18),
                 ),
               ),
+            ],
           ],
         ),
         body: RefreshIndicator(
@@ -340,136 +298,144 @@ class _PortalShellState extends ConsumerState<PortalShell> {
               ),
               child: KeyedSubtree(
                 key: ValueKey('$_selectedModule-$_selectedAcademicTab'),
-                child: selected.id == 'more'
-                    ? _MorePage(role: widget.role, onNavigate: navigateToModule)
-                    : selected.id == 'dashboard' && isStudent
-                    ? StudentDashboardScreen(onNavigate: navigateToModule)
-                    : selected.id == 'dashboard'
-                    ? RoleDashboardScreen(
-                        role: widget.role,
-                        email: widget.email,
-                        onNavigate: navigateToModule,
-                      )
-                    : isStudent &&
-                          const {
-                            'my-courses',
-                            'my-batches',
-                            'my-timetable',
-                          }.contains(selected.id)
-                    ? StudentAcademicScreen(
-                        moduleId: selected.id,
-                        onNavigate: navigateToModule,
-                      )
-                    : isStudent &&
-                          const {
-                            'assignments',
-                            'study-materials',
-                          }.contains(selected.id)
-                    ? StudentReadOnlyScreen(
-                        moduleId: selected.id,
-                        onNavigate: navigateToModule,
-                      )
-                    : isStudent && selected.id == 'my-attendance'
-                    ? StudentAttendanceScreen(onNavigate: navigateToModule)
-                    : isStudent && selected.id == 'fees'
-                    ? StudentFeesScreen(onNavigate: navigateToModule)
-                    : isStudent && selected.id == 'live-classes'
-                    ? const StudentLiveClassesScreen()
-                    : isStudent &&
-                          const {
-                            'notifications',
-                            'my-profile',
-                          }.contains(selected.id)
-                    ? RoleAccountScreen(
-                        role: widget.role,
-                        email: widget.email,
-                        moduleId: selected.id,
-                      )
-                    : !isStudent && selected.id == 'my-students'
-                    ? TeacherStudentManagementScreen(
-                        onNavigate: navigateToModule,
-                      )
-                    : !isStudent && selected.id == 'my-batches'
-                    ? TeacherBatchesScreen(onNavigate: navigateToModule)
-                    : !isStudent && selected.id == 'my-timetable'
-                    ? TeacherTimetableScreen(onNavigate: navigateToModule)
-                    : !isStudent && selected.id == 'my-courses'
-                    ? TeacherAcademicManagementScreen(
-                        key: ValueKey(_selectedAcademicTab),
-                        initialTab: _selectedAcademicTab,
-                      )
-                    : !isStudent && selected.id == 'attendance'
-                    ? TeacherAttendanceScreen(onNavigate: navigateToModule)
-                    : !isStudent && selected.id == 'live-classes'
-                    ? TeacherLiveClassesScreen(onNavigate: navigateToModule)
-                    : !isStudent && selected.id == 'assignments'
-                    ? TeacherAssignmentsScreen(onNavigate: navigateToModule)
-                    : !isStudent &&
-                          const {
-                            'notifications',
-                            'my-profile',
-                          }.contains(selected.id)
-                    ? RoleAccountScreen(
-                        role: widget.role,
-                        email: widget.email,
-                        moduleId: selected.id,
-                      )
-                    : Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 620),
-                          child: SingleChildScrollView(
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            padding: const EdgeInsets.all(24),
-                            child: Card(
-                              child: Padding(
-                                padding: const EdgeInsets.all(20),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      selected.icon,
-                                      size: 36,
-                                      color: Theme.of(
-                                        context,
-                                      ).colorScheme.primary,
-                                    ),
-                                    const SizedBox(height: 12),
-                                    Text(
-                                      selected.label,
-                                      key: const ValueKey('module-title'),
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.titleLarge,
-                                    ),
-                                    const SizedBox(height: 6),
-                                    Text(
-                                      'Local workspace',
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.bodyMedium,
-                                    ),
-                                    const SizedBox(height: 12),
-                                    Text(
-                                      'This module is not available in this mobile portal.',
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.bodyLarge,
-                                    ),
-                                    const SizedBox(height: 12),
-                                    Text(
-                                      widget.email,
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.bodySmall,
-                                    ),
-                                  ],
+                child: _TeacherReferencePage(
+                  role: widget.role,
+                  moduleId: selected.id,
+                  child: selected.id == 'more'
+                      ? _MorePage(
+                          role: widget.role,
+                          onNavigate: navigateToModule,
+                        )
+                      : selected.id == 'dashboard' && isStudent
+                      ? StudentDashboardScreen(onNavigate: navigateToModule)
+                      : selected.id == 'dashboard'
+                      ? RoleDashboardScreen(
+                          role: widget.role,
+                          email: widget.email,
+                          onNavigate: navigateToModule,
+                        )
+                      : isStudent &&
+                            const {
+                              'my-courses',
+                              'my-batches',
+                              'my-timetable',
+                            }.contains(selected.id)
+                      ? StudentAcademicScreen(
+                          moduleId: selected.id,
+                          onNavigate: navigateToModule,
+                        )
+                      : isStudent &&
+                            const {
+                              'assignments',
+                              'study-materials',
+                            }.contains(selected.id)
+                      ? StudentReadOnlyScreen(
+                          moduleId: selected.id,
+                          onNavigate: navigateToModule,
+                        )
+                      : isStudent && selected.id == 'my-attendance'
+                      ? StudentAttendanceScreen(onNavigate: navigateToModule)
+                      : isStudent && selected.id == 'fees'
+                      ? StudentFeesScreen(onNavigate: navigateToModule)
+                      : isStudent && selected.id == 'live-classes'
+                      ? const StudentLiveClassesScreen()
+                      : isStudent &&
+                            const {
+                              'notifications',
+                              'my-profile',
+                            }.contains(selected.id)
+                      ? RoleAccountScreen(
+                          role: widget.role,
+                          email: widget.email,
+                          moduleId: selected.id,
+                        )
+                      : !isStudent && selected.id == 'my-students'
+                      ? TeacherStudentManagementScreen(
+                          onNavigate: navigateToModule,
+                        )
+                      : !isStudent && selected.id == 'my-batches'
+                      ? TeacherBatchesScreen(onNavigate: navigateToModule)
+                      : !isStudent && selected.id == 'my-timetable'
+                      ? TeacherTimetableScreen(onNavigate: navigateToModule)
+                      : !isStudent && selected.id == 'my-courses'
+                      ? TeacherAcademicManagementScreen(
+                          key: ValueKey(_selectedAcademicTab),
+                          initialTab: _selectedAcademicTab,
+                        )
+                      : !isStudent && selected.id == 'attendance'
+                      ? TeacherAttendanceScreen(onNavigate: navigateToModule)
+                      : !isStudent && selected.id == 'live-classes'
+                      ? TeacherLiveClassesScreen(onNavigate: navigateToModule)
+                      : !isStudent && selected.id == 'assignments'
+                      ? TeacherAssignmentsScreen(onNavigate: navigateToModule)
+                      : !isStudent &&
+                            const {
+                              'notifications',
+                              'my-profile',
+                            }.contains(selected.id)
+                      ? RoleAccountScreen(
+                          role: widget.role,
+                          email: widget.email,
+                          moduleId: selected.id,
+                        )
+                      : Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 620),
+                            child: SingleChildScrollView(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              padding: const EdgeInsets.all(24),
+                              child: Card(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(20),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        selected.icon,
+                                        size: 36,
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.primary,
+                                      ),
+                                      const SizedBox(height: 12),
+                                      Text(
+                                        selected.label,
+                                        key: const ValueKey('module-title'),
+                                        style: Theme.of(
+                                          context,
+                                        ).textTheme.titleLarge,
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        'Local workspace',
+                                        style: Theme.of(
+                                          context,
+                                        ).textTheme.bodyMedium,
+                                      ),
+                                      const SizedBox(height: 12),
+                                      Text(
+                                        'This module is not available in this mobile portal.',
+                                        style: Theme.of(
+                                          context,
+                                        ).textTheme.bodyLarge,
+                                      ),
+                                      const SizedBox(height: 12),
+                                      Text(
+                                        widget.email,
+                                        style: Theme.of(
+                                          context,
+                                        ).textTheme.bodySmall,
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
                           ),
                         ),
-                      ),
+                ),
               ),
             ),
           ),
@@ -485,100 +451,121 @@ class _PortalShellState extends ConsumerState<PortalShell> {
                 ),
               ),
             ),
-            child: NavigationBar(
-              height: 64,
-              elevation: 0,
-              backgroundColor: Theme.of(context).colorScheme.surface,
-              indicatorColor: Theme.of(context).colorScheme.primaryContainer,
-              indicatorShape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
+            child: NavigationBarTheme(
+              data: isStudent
+                  ? const NavigationBarThemeData()
+                  : NavigationBarThemeData(
+                      height: 68,
+                      labelTextStyle: WidgetStateProperty.resolveWith(
+                        (states) => const TextStyle(
+                          fontSize: 11,
+                          height: 1,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+              child: NavigationBar(
+                height: isStudent ? 64 : 68,
+                elevation: 0,
+                backgroundColor: Theme.of(context).colorScheme.surface,
+                indicatorColor: Theme.of(context).colorScheme.primaryContainer,
+                indicatorShape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+                selectedIndex: isStudent
+                    ? switch (selected.id) {
+                        'dashboard' => 0,
+                        'my-courses' => 1,
+                        'my-timetable' => 2,
+                        'notifications' => 3,
+                        'my-profile' => 4,
+                        _ => 0,
+                      }
+                    : switch (selected.id) {
+                        'dashboard' => 0,
+                        'my-timetable' => 1,
+                        'attendance' => 2,
+                        'assignments' => 3,
+                        _ => 4,
+                      },
+                onDestinationSelected: (index) {
+                  if (isStudent) {
+                    const ids = [
+                      'dashboard',
+                      'my-courses',
+                      'my-timetable',
+                      'notifications',
+                      'my-profile',
+                    ];
+                    navigateToModule(ids[index]);
+                  } else {
+                    const ids = [
+                      'dashboard',
+                      'my-timetable',
+                      'attendance',
+                      'assignments',
+                      'more',
+                    ];
+                    navigateToModule(ids[index]);
+                  }
+                },
+                destinations: isStudent
+                    ? const [
+                        NavigationDestination(
+                          icon: Icon(Icons.dashboard_outlined),
+                          selectedIcon: Icon(Icons.dashboard),
+                          label: 'Home',
+                        ),
+                        NavigationDestination(
+                          icon: Icon(Icons.menu_book_outlined),
+                          selectedIcon: Icon(Icons.menu_book),
+                          label: 'Courses',
+                        ),
+                        NavigationDestination(
+                          icon: Icon(Icons.calendar_month_outlined),
+                          selectedIcon: Icon(Icons.calendar_month),
+                          label: 'Timetable',
+                        ),
+                        NavigationDestination(
+                          icon: Icon(Icons.notifications_none_outlined),
+                          selectedIcon: Icon(Icons.notifications),
+                          label: 'Updates',
+                        ),
+                        NavigationDestination(
+                          icon: Icon(Icons.person_outline),
+                          selectedIcon: Icon(Icons.person),
+                          label: 'Profile',
+                        ),
+                      ]
+                    : const [
+                        NavigationDestination(
+                          icon: Icon(Icons.dashboard_outlined),
+                          selectedIcon: Icon(Icons.dashboard),
+                          label: 'Home',
+                        ),
+                        NavigationDestination(
+                          icon: Icon(Icons.calendar_month_outlined),
+                          selectedIcon: Icon(Icons.calendar_month),
+                          label: 'Timetable',
+                        ),
+                        NavigationDestination(
+                          icon: Icon(Icons.fact_check_outlined),
+                          selectedIcon: Icon(Icons.fact_check),
+                          label: 'Attendance',
+                        ),
+                        NavigationDestination(
+                          icon: Icon(Icons.assignment_outlined),
+                          selectedIcon: Icon(Icons.assignment),
+                          label: 'Assignments',
+                        ),
+                        NavigationDestination(
+                          icon: Icon(Icons.more_horiz),
+                          selectedIcon: Icon(Icons.more_horiz),
+                          label: 'More',
+                        ),
+                      ],
               ),
-              labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-              selectedIndex: isStudent
-                  ? switch (selected.id) {
-                      'dashboard' => 0,
-                      'my-courses' => 1,
-                      'my-timetable' => 2,
-                      'notifications' => 3,
-                      'my-profile' => 4,
-                      _ => 0,
-                    }
-                  : switch (selected.id) {
-                      'dashboard' => 0,
-                      'my-timetable' => 1,
-                      'my-batches' => 2,
-                      _ => 3,
-                    },
-              onDestinationSelected: (index) {
-                if (isStudent) {
-                  const ids = [
-                    'dashboard',
-                    'my-courses',
-                    'my-timetable',
-                    'notifications',
-                    'my-profile',
-                  ];
-                  navigateToModule(ids[index]);
-                } else {
-                  const ids = [
-                    'dashboard',
-                    'my-timetable',
-                    'my-batches',
-                    'more',
-                  ];
-                  navigateToModule(ids[index]);
-                }
-              },
-              destinations: isStudent
-                  ? const [
-                      NavigationDestination(
-                        icon: Icon(Icons.dashboard_outlined),
-                        selectedIcon: Icon(Icons.dashboard),
-                        label: 'Home',
-                      ),
-                      NavigationDestination(
-                        icon: Icon(Icons.menu_book_outlined),
-                        selectedIcon: Icon(Icons.menu_book),
-                        label: 'Courses',
-                      ),
-                      NavigationDestination(
-                        icon: Icon(Icons.calendar_month_outlined),
-                        selectedIcon: Icon(Icons.calendar_month),
-                        label: 'Timetable',
-                      ),
-                      NavigationDestination(
-                        icon: Icon(Icons.notifications_none_outlined),
-                        selectedIcon: Icon(Icons.notifications),
-                        label: 'Updates',
-                      ),
-                      NavigationDestination(
-                        icon: Icon(Icons.person_outline),
-                        selectedIcon: Icon(Icons.person),
-                        label: 'Profile',
-                      ),
-                    ]
-                  : const [
-                      NavigationDestination(
-                        icon: Icon(Icons.dashboard_outlined),
-                        selectedIcon: Icon(Icons.dashboard),
-                        label: 'Home',
-                      ),
-                      NavigationDestination(
-                        icon: Icon(Icons.calendar_month_outlined),
-                        selectedIcon: Icon(Icons.calendar_month),
-                        label: 'Timetable',
-                      ),
-                      NavigationDestination(
-                        icon: Icon(Icons.groups_2_outlined),
-                        selectedIcon: Icon(Icons.groups_2),
-                        label: 'Batches',
-                      ),
-                      NavigationDestination(
-                        icon: Icon(Icons.more_horiz),
-                        selectedIcon: Icon(Icons.more_horiz),
-                        label: 'More',
-                      ),
-                    ],
             ),
           ),
         ),
@@ -704,42 +691,65 @@ ThemeData _studentTheme(ThemeData base) => base.copyWith(
 
 ThemeData _teacherTheme(ThemeData base) => base.copyWith(
   colorScheme: base.colorScheme.copyWith(
-    secondary: const Color(0xFF327A91),
-    tertiary: const Color(0xFF327A91),
+    primary: const Color(0xFF0A4DA6),
+    onPrimary: Colors.white,
+    primaryContainer: const Color(0xFFEAF1FF),
+    onPrimaryContainer: skilloraNavy,
+    secondary: skilloraGold,
+    tertiary: const Color(0xFF15803D),
+    surface: Colors.white,
   ),
-  scaffoldBackgroundColor: base.brightness == Brightness.dark
-      ? const Color(0xFF101827)
-      : const Color(0xFFF4F6FB),
+  scaffoldBackgroundColor: const Color(0xFFF4F7FD),
   cardTheme: base.cardTheme.copyWith(
+    color: Colors.white,
     elevation: 0,
     margin: EdgeInsets.zero,
     shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(14),
-      side: BorderSide(
-        color: base.colorScheme.outlineVariant.withValues(alpha: 0.72),
-      ),
+      borderRadius: BorderRadius.circular(18),
+      side: const BorderSide(color: Color(0xFFE1E9F7)),
     ),
   ),
   inputDecorationTheme: base.inputDecorationTheme.copyWith(
-    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+    filled: true,
+    fillColor: Colors.white,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: Color(0xFFD6E2F5)),
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: Color(0xFFD6E2F5)),
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: Color(0xFF0A4DA6), width: 1.5),
+    ),
   ),
   chipTheme: base.chipTheme.copyWith(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    shape: const StadiumBorder(side: BorderSide(color: Color(0xFFD6E2F5))),
   ),
   filledButtonTheme: FilledButtonThemeData(
     style: base.filledButtonTheme.style?.copyWith(
+      backgroundColor: const WidgetStatePropertyAll(Color(0xFF0A4DA6)),
+      foregroundColor: const WidgetStatePropertyAll(Colors.white),
       minimumSize: const WidgetStatePropertyAll(Size(0, 40)),
       padding: const WidgetStatePropertyAll(
-        EdgeInsets.symmetric(horizontal: 14),
+        EdgeInsets.symmetric(horizontal: 16),
       ),
+      shape: const WidgetStatePropertyAll(StadiumBorder()),
     ),
   ),
   outlinedButtonTheme: OutlinedButtonThemeData(
     style: base.outlinedButtonTheme.style?.copyWith(
+      foregroundColor: const WidgetStatePropertyAll(skilloraNavy),
+      side: const WidgetStatePropertyAll(BorderSide(color: Color(0xFFD6E2F5))),
       minimumSize: const WidgetStatePropertyAll(Size(0, 40)),
       padding: const WidgetStatePropertyAll(
-        EdgeInsets.symmetric(horizontal: 14),
+        EdgeInsets.symmetric(horizontal: 16),
       ),
+      shape: const WidgetStatePropertyAll(StadiumBorder()),
     ),
   ),
   textButtonTheme: TextButtonThemeData(
@@ -757,6 +767,61 @@ ThemeData _teacherTheme(ThemeData base) => base.copyWith(
     ),
   ),
 );
+
+class _TeacherReferencePage extends StatelessWidget {
+  const _TeacherReferencePage({
+    required this.role,
+    required this.moduleId,
+    required this.child,
+  });
+
+  final LocalUserRole role;
+  final String moduleId;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (role != LocalUserRole.teacher || moduleId == 'dashboard') return child;
+
+    return ColoredBox(
+      color: const Color(0xFFF4F7FD),
+      child: Column(
+        children: [
+          Container(
+            height: 8,
+            width: double.infinity,
+            color: const Color(0xFFF4F7FD),
+            child: const DecoratedBox(
+              decoration: BoxDecoration(
+                color: skilloraNavy,
+                borderRadius: BorderRadius.vertical(
+                  bottom: Radius.circular(18),
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 780),
+                child: DecoratedBox(
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFF4F7FD),
+                    border: Border(
+                      left: BorderSide(color: Color(0xFFE1E9F7)),
+                      right: BorderSide(color: Color(0xFFE1E9F7)),
+                    ),
+                  ),
+                  child: child,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class _MenuItem {
   const _MenuItem({

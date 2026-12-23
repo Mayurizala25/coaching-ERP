@@ -1,159 +1,202 @@
 import {
+  DEMO_ACCOUNT_DEFAULT_PASSWORD,
   DEMO_ACCOUNT_EMAILS,
   DEMO_STUDENT_ADMISSION_NUMBER,
   ensureDemoStudentData,
-  getCurrentVerifiedPortalUser,
-  signInWithVerifiedPortalRole,
   type PortalRole,
   type VerifiedPortalUser,
 } from "@coaching-erp/shared";
 import { createBrowserAdminDataService } from "./admin-data";
-import { getSupabaseClient } from "./supabase";
 
 export interface WebPortalSession extends VerifiedPortalUser {
-  authSource: "local-demo" | "supabase";
+  authSource: "local-demo";
   teacherId?: string;
   studentId?: string;
 }
 
-const LOCAL_ADMIN_DEMO_SESSION_KEY = "coaching-erp-local-admin-demo-session";
-const LOCAL_TEACHER_DEMO_SESSION_KEY = "coaching-erp-local-teacher-demo-session";
-const LOCAL_STUDENT_DEMO_SESSION_KEY = "coaching-erp-local-student-demo-session";
+type StoredLocalSession = {
+  version: 1;
+  role: PortalRole;
+  email: string;
+};
 
-function getLocalAdminDemoConfig():
-  | { email: string; password: string }
-  | null {
-  if (process.env.NODE_ENV !== "development") return null;
+type DemoCredentials = {
+  email: string;
+  password: string;
+};
 
-  const email = process.env.NEXT_PUBLIC_DEMO_ADMIN_EMAIL?.trim();
-  const password = process.env.NEXT_PUBLIC_DEMO_ADMIN_PASSWORD?.trim();
-  if (!email || !password) return null;
+const LOCAL_SESSION_STORAGE_KEY = "coaching-erp-local-session-v1";
+const LEGACY_SESSION_KEYS = [
+  "coaching-erp-local-admin-demo-session",
+  "coaching-erp-local-teacher-demo-session",
+  "coaching-erp-local-student-demo-session",
+] as const;
 
-  return { email, password };
+function isPortalRole(value: unknown): value is PortalRole {
+  return value === "admin" || value === "teacher" || value === "student";
 }
 
-function getLocalAdminDemoSession(): WebPortalSession | null {
+function getDemoCredentialsMap(): Record<PortalRole, DemoCredentials> {
+  return {
+    admin: {
+      email:
+        process.env.NEXT_PUBLIC_DEMO_ADMIN_EMAIL?.trim() ||
+        DEMO_ACCOUNT_EMAILS.admin,
+      password:
+        process.env.NEXT_PUBLIC_DEMO_ADMIN_PASSWORD?.trim() ||
+        DEMO_ACCOUNT_DEFAULT_PASSWORD,
+    },
+    teacher: {
+      email:
+        process.env.NEXT_PUBLIC_DEMO_TEACHER_EMAIL?.trim() ||
+        DEMO_ACCOUNT_EMAILS.teacher,
+      password:
+        process.env.NEXT_PUBLIC_DEMO_TEACHER_PASSWORD?.trim() ||
+        DEMO_ACCOUNT_DEFAULT_PASSWORD,
+    },
+    student: {
+      email:
+        process.env.NEXT_PUBLIC_DEMO_STUDENT_EMAIL?.trim() ||
+        DEMO_ACCOUNT_EMAILS.student,
+      password:
+        process.env.NEXT_PUBLIC_DEMO_STUDENT_PASSWORD?.trim() ||
+        DEMO_ACCOUNT_DEFAULT_PASSWORD,
+    },
+  };
+}
+
+export function getLocalDemoAccountCredentials(role: PortalRole): DemoCredentials {
+  return getDemoCredentialsMap()[role];
+}
+
+function clearLegacySessionStorage(): void {
+  if (typeof window === "undefined") return;
+  try {
+    for (const key of LEGACY_SESSION_KEYS) {
+      window.sessionStorage.removeItem(key);
+    }
+  } catch {
+    // Ignore storage access errors when clearing legacy keys.
+  }
+}
+
+function clearStoredSession(): void {
+  if (typeof window === "undefined") return;
+  clearLegacySessionStorage();
+  try {
+    window.localStorage.removeItem(LOCAL_SESSION_STORAGE_KEY);
+  } catch {
+    // Ignore storage access errors during sign-out cleanup.
+  }
+}
+
+function writeStoredSession(session: StoredLocalSession): void {
+  if (typeof window === "undefined") return;
+  clearLegacySessionStorage();
+  window.localStorage.setItem(
+    LOCAL_SESSION_STORAGE_KEY,
+    JSON.stringify(session),
+  );
+}
+
+function readStoredSession(): StoredLocalSession | null {
   if (typeof window === "undefined") return null;
-  if (!getLocalAdminDemoConfig()) return null;
-  if (window.sessionStorage.getItem(LOCAL_ADMIN_DEMO_SESSION_KEY) !== "active") {
+
+  let raw: string | null = null;
+  try {
+    raw = window.localStorage.getItem(LOCAL_SESSION_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+
+  if (!raw) return null;
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    clearStoredSession();
+    return null;
+  }
+
+  if (
+    typeof parsed !== "object" ||
+    parsed === null ||
+    !("version" in parsed) ||
+    parsed.version !== 1 ||
+    !("role" in parsed) ||
+    !isPortalRole(parsed.role) ||
+    !("email" in parsed) ||
+    typeof parsed.email !== "string"
+  ) {
+    clearStoredSession();
+    return null;
+  }
+
+  const expected = getDemoCredentialsMap()[parsed.role];
+  if (parsed.email.trim().toLowerCase() !== expected.email.toLowerCase()) {
+    clearStoredSession();
     return null;
   }
 
   return {
-    id: "local-admin-demo",
-    email: getLocalAdminDemoConfig()?.email ?? "admin.test@gmail.com",
-    role: "admin",
-    authSource: "local-demo",
+    version: 1,
+    role: parsed.role,
+    email: expected.email,
   };
 }
 
-function getLocalStudentDemoConfig():
-  | { email: string; password: string }
-  | null {
-  if (process.env.NODE_ENV !== "development") return null;
+function resolveLocalIdentity(
+  role: PortalRole,
+  email: string,
+): WebPortalSession {
+  if (role === "admin") {
+    return {
+      id: "local-admin-demo",
+      email,
+      role: "admin",
+      authSource: "local-demo",
+    };
+  }
 
-  const email = process.env.NEXT_PUBLIC_DEMO_STUDENT_EMAIL?.trim();
-  const password = process.env.NEXT_PUBLIC_DEMO_STUDENT_PASSWORD?.trim();
-  if (!email || !password) return null;
-
-  return { email, password };
-}
-
-function getLocalTeacherDemoConfig(): { email: string; password: string } | null {
-  if (process.env.NODE_ENV !== "development") return null;
-  const email = process.env.NEXT_PUBLIC_DEMO_TEACHER_EMAIL?.trim();
-  const password = process.env.NEXT_PUBLIC_DEMO_TEACHER_PASSWORD?.trim();
-  if (!email || !password) return null;
-  return { email, password };
-}
-
-function resolveLocalTeacherIdentity(email: string): WebPortalSession {
   const service = createBrowserAdminDataService();
-  const matches = service.teachers.list().filter((teacher) =>
-    teacher.id === "22222222-2222-4222-8222-222222222221" ||
-    teacher.displayName.trim() === "Riya Teacher",
-  );
+  ensureDemoStudentData(service);
+
+  if (role === "teacher") {
+    const matches = service.teachers
+      .list()
+      .filter(
+        (teacher) =>
+          teacher.id === "22222222-2222-4222-8222-222222222221" ||
+          teacher.displayName.trim() === "Riya Teacher",
+      );
+    if (matches.length !== 1 || matches[0]?.accountState !== "active") {
+      throw new Error("The local demo Teacher profile is unavailable or inactive.");
+    }
+    return {
+      id: matches[0].id,
+      email,
+      role: "teacher",
+      authSource: "local-demo",
+      teacherId: matches[0].id,
+    };
+  }
+
+  const matches = service.students
+    .list()
+    .filter(
+      ({ admissionNumber }) =>
+        admissionNumber === DEMO_STUDENT_ADMISSION_NUMBER,
+    );
   if (matches.length !== 1 || matches[0]?.accountState !== "active") {
-    throw new Error("The local demo Teacher profile is unavailable or inactive.");
+    throw new Error("The local Student demo identity is unavailable or inactive.");
   }
   return {
     id: matches[0].id,
     email,
-    role: "teacher",
-    authSource: "local-demo",
-    teacherId: matches[0].id,
-  };
-}
-
-function getLocalTeacherDemoSession(): WebPortalSession | null {
-  if (typeof window === "undefined" || !getLocalTeacherDemoConfig()) return null;
-  if (window.sessionStorage.getItem(LOCAL_TEACHER_DEMO_SESSION_KEY) !== "active") return null;
-  const config = getLocalTeacherDemoConfig();
-  return config ? resolveLocalTeacherIdentity(config.email) : null;
-}
-
-async function getLocalStudentDemoSession(): Promise<WebPortalSession | null> {
-  if (typeof window === "undefined") return null;
-  if (!getLocalStudentDemoConfig()) return null;
-  if (window.sessionStorage.getItem(LOCAL_STUDENT_DEMO_SESSION_KEY) !== "active") {
-    return null;
-  }
-
-  const email = getLocalStudentDemoConfig()?.email;
-  if (!email) return null;
-
-  return resolveLocalIdentity({
-    id: "local-student-demo",
-    email,
     role: "student",
-  });
-}
-
-async function signInLocalStudentDemo(
-  email: string,
-  password: string,
-): Promise<WebPortalSession | null> {
-  const config = getLocalStudentDemoConfig();
-  if (!config) return null;
-  if (email.trim().toLowerCase() !== config.email.toLowerCase()) return null;
-  if (password !== config.password) {
-    throw new Error("Invalid local Student demo credentials.");
-  }
-
-  window.sessionStorage.setItem(LOCAL_STUDENT_DEMO_SESSION_KEY, "active");
-  return resolveLocalIdentity({
-    id: "local-student-demo",
-    email: config.email,
-    role: "student",
-  });
-}
-
-async function signInLocalTeacherDemo(email: string, password: string): Promise<WebPortalSession | null> {
-  const config = getLocalTeacherDemoConfig();
-  if (!config || email.trim().toLowerCase() !== config.email.toLowerCase()) return null;
-  if (password !== config.password) throw new Error("Invalid local Teacher demo credentials.");
-  const session = resolveLocalTeacherIdentity(config.email);
-  window.sessionStorage.setItem(LOCAL_TEACHER_DEMO_SESSION_KEY, "active");
-  return session;
-}
-
-async function signInLocalAdminDemo(
-  email: string,
-  password: string,
-): Promise<WebPortalSession | null> {
-  const config = getLocalAdminDemoConfig();
-  if (!config) return null;
-  if (email.trim().toLowerCase() !== config.email.toLowerCase()) return null;
-  if (password !== config.password) {
-    throw new Error("Invalid local Admin demo credentials.");
-  }
-
-  window.sessionStorage.setItem(LOCAL_ADMIN_DEMO_SESSION_KEY, "active");
-  return {
-    id: "local-admin-demo",
-    email: config.email,
-    role: "admin",
     authSource: "local-demo",
+    studentId: matches[0].id,
   };
 }
 
@@ -168,112 +211,50 @@ export function getPortalPath(role: PortalRole): string {
   }
 }
 
-async function mapLocalIdentity(
-  user: VerifiedPortalUser,
-): Promise<WebPortalSession> {
-  if (user.role === "admin") return { ...user, authSource: "local-demo" };
+export async function getCurrentPortalSession(): Promise<WebPortalSession | null> {
+  const stored = readStoredSession();
+  if (!stored) return null;
 
-  const service = createBrowserAdminDataService();
-  if (process.env.NODE_ENV === "development") ensureDemoStudentData(service);
-
-  if (user.role === "teacher") {
-    if (user.email.toLowerCase() !== DEMO_ACCOUNT_EMAILS.teacher.toLowerCase()) {
-      throw new Error("This Teacher account is not configured for the local demo portal.");
-    }
-    const matches = service.teachers
-      .list()
-      .filter((teacher) => teacher.displayName.trim() === "Riya Teacher");
-    if (matches.length !== 1 || matches[0]?.accountState !== "active") {
-      throw new Error("The signed-in Teacher has no active local portal identity.");
-    }
-    return {
-      ...user,
-      authSource: "local-demo",
-      teacherId: matches[0].id,
-    };
-  }
-
-  if (user.email.toLowerCase() !== DEMO_ACCOUNT_EMAILS.student.toLowerCase()) {
-    throw new Error("This Student account is not configured for the local demo portal.");
-  }
-  const matches = service.students
-    .list()
-    .filter(({ admissionNumber }) => admissionNumber === DEMO_STUDENT_ADMISSION_NUMBER);
-  if (matches.length !== 1 || matches[0]?.accountState !== "active") {
-    throw new Error("The local Student demo identity is unavailable or inactive.");
-  }
-  return {
-    ...user,
-    authSource: "local-demo",
-    studentId: matches[0].id,
-  };
-}
-
-async function resolveLocalIdentity(
-  user: VerifiedPortalUser,
-): Promise<WebPortalSession> {
   try {
-    return await mapLocalIdentity(user);
+    return resolveLocalIdentity(stored.role, stored.email);
   } catch (error) {
-    const { error: signOutError } = await getSupabaseClient().auth.signOut();
-    if (signOutError) {
-      throw new Error(
-        "The portal identity could not be verified and the session could not be cleared.",
-        { cause: error },
-      );
-    }
+    clearStoredSession();
     throw error;
   }
-}
-
-export async function getCurrentPortalSession(): Promise<WebPortalSession | null> {
-  const localDemoSession = getLocalAdminDemoSession();
-  if (localDemoSession) return localDemoSession;
-  const localTeacherDemoSession = getLocalTeacherDemoSession();
-  if (localTeacherDemoSession) return localTeacherDemoSession;
-  const localStudentDemoSession = await getLocalStudentDemoSession();
-  if (localStudentDemoSession) return localStudentDemoSession;
-
-  const user = await getCurrentVerifiedPortalUser(getSupabaseClient());
-  return user ? { ...user, authSource: "supabase" } : null;
 }
 
 export async function signInPortalUser(
   email: string,
   password: string,
 ): Promise<WebPortalSession> {
-  const localDemoSession = await signInLocalAdminDemo(email, password);
-  if (localDemoSession) return localDemoSession;
-  const localTeacherDemoSession = await signInLocalTeacherDemo(email, password);
-  if (localTeacherDemoSession) return localTeacherDemoSession;
-  const localStudentDemoSession = await signInLocalStudentDemo(email, password);
-  if (localStudentDemoSession) return localStudentDemoSession;
-
-  const user = await signInWithVerifiedPortalRole(
-    getSupabaseClient(),
-    email,
-    password,
+  const normalizedEmail = email.trim().toLowerCase();
+  const credentials = getDemoCredentialsMap();
+  const matchingRoles = (Object.keys(credentials) as PortalRole[]).filter(
+    (role) => credentials[role].email.toLowerCase() === normalizedEmail,
   );
-  return { ...user, authSource: "supabase" };
+
+  if (matchingRoles.length === 0) {
+    throw new Error("Invalid email or password.");
+  }
+  if (matchingRoles.length > 1) {
+    throw new Error("The local demo account configuration is ambiguous.");
+  }
+
+  const role = matchingRoles[0];
+  const account = credentials[role];
+  if (password !== account.password) {
+    throw new Error("Invalid email or password.");
+  }
+
+  const session = resolveLocalIdentity(role, account.email);
+  writeStoredSession({
+    version: 1,
+    role,
+    email: account.email,
+  });
+  return session;
 }
 
 export async function signOutPortalUser(): Promise<void> {
-  if (typeof window !== "undefined") {
-    const isLocalAdminDemo = window.sessionStorage.getItem(
-      LOCAL_ADMIN_DEMO_SESSION_KEY,
-    ) === "active";
-    const isLocalStudentDemo = window.sessionStorage.getItem(
-      LOCAL_STUDENT_DEMO_SESSION_KEY,
-    ) === "active";
-    const isLocalTeacherDemo = window.sessionStorage.getItem(
-      LOCAL_TEACHER_DEMO_SESSION_KEY,
-    ) === "active";
-    window.sessionStorage.removeItem(LOCAL_ADMIN_DEMO_SESSION_KEY);
-    window.sessionStorage.removeItem(LOCAL_TEACHER_DEMO_SESSION_KEY);
-    window.sessionStorage.removeItem(LOCAL_STUDENT_DEMO_SESSION_KEY);
-    if (isLocalAdminDemo || isLocalTeacherDemo || isLocalStudentDemo) return;
-  }
-
-  const { error } = await getSupabaseClient().auth.signOut();
-  if (error) throw new Error("Unable to sign out. Please try again.");
+  clearStoredSession();
 }

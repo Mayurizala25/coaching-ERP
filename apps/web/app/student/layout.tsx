@@ -8,11 +8,7 @@ import {
   signOutPortalUser,
 } from "../../lib/portal-auth";
 
-type StudentDataAccess =
-  | "checking"
-  | "local-demo"
-  | "shared-data-unavailable"
-  | "error";
+type StudentDataAccess = "checking" | "local-demo" | "error";
 
 export default function StudentLayout({
   children,
@@ -34,11 +30,12 @@ export default function StudentLayout({
           router.replace(getPortalPath(session.role));
           return;
         }
-        setAccess(
-          session.authSource === "supabase"
-            ? "shared-data-unavailable"
-            : "local-demo",
-        );
+        if (!session.studentId) {
+          setError("The local Student demo identity is unavailable.");
+          setAccess("error");
+          return;
+        }
+        setAccess("local-demo");
       })
       .catch((caught: unknown) => {
         if (!active) return;
@@ -83,20 +80,13 @@ export default function StudentLayout({
     >
       {access === "checking" ? (
         <p>Checking Student session…</p>
-      ) : access === "shared-data-unavailable" ? (
+      ) : (
         <>
-          <h1>Account verified</h1>
-          <p>
-            Shared Student records are not connected yet. This account cannot
-            open the local demo data.
-          </p>
-          {error && <p role="alert">{error}</p>}
+          <p>{error}</p>
           <button onClick={() => void signOut()} type="button">
             Sign out
           </button>
         </>
-      ) : (
-        <p>{error}</p>
       )}
     </main>
   );

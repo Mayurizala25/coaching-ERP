@@ -68,14 +68,6 @@ async function initializeAuth(): Promise<AuthInitialization> {
   try {
     const session = await getCurrentPortalSession();
     if (session) {
-      if (session.authSource === "supabase") {
-        return {
-          session,
-          error: "",
-          theme: "dark",
-        };
-      }
-
       const { mobileData } = await loadPortalRuntime();
       let theme: AdminTheme | null = null;
       let error = "";
@@ -200,9 +192,7 @@ export default function HomeScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      {session?.authSource === "supabase" ? (
-        <SupabasePortalPending onSignOut={signOut} />
-      ) : session?.role === "admin" ? (
+      {session?.role === "admin" ? (
         <Suspense fallback={<PortalLoading />}>
           <AdminPortal
             onReady={onDashboardReady}

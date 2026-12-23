@@ -1384,8 +1384,10 @@ Widget _testApp({bool withStudentDashboardRecords = false}) => ProviderScope(
 );
 
 double _contrastRatio(Color foreground, Color background) {
-  final luminances = [foreground.computeLuminance(), background.computeLuminance()]
-    ..sort((a, b) => b.compareTo(a));
+  final luminances = [
+    foreground.computeLuminance(),
+    background.computeLuminance(),
+  ]..sort((a, b) => b.compareTo(a));
   return (luminances.first + 0.05) / (luminances.last + 0.05);
 }
 

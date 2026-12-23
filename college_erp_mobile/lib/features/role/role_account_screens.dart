@@ -7,6 +7,511 @@ import '../../shared/ui/skillora_brand.dart';
 import '../auth/local_login_service.dart';
 import '../auth/logout_confirmation.dart';
 
+class _TeacherAccountView extends StatelessWidget {
+  const _TeacherAccountView({
+    required this.moduleId,
+    required this.email,
+    required this.data,
+    required this.ref,
+  });
+
+  final String moduleId;
+  final String email;
+  final RoleAccountData data;
+  final WidgetRef ref;
+
+  bool get _notifications => moduleId == 'notifications';
+
+  @override
+  Widget build(BuildContext context) {
+    if (_notifications) return _TeacherNotificationsView(items: data.notifications);
+    return _buildProfile(context);
+  }
+
+  Widget _buildProfile(BuildContext context) {
+    final teacher = data.teacher;
+    final assignedBatches = teacher?.assignedBatchIds ?? const <String>[];
+    final batchLabel = assignedBatches.isEmpty
+        ? 'No batches assigned'
+        : assignedBatches.join(', ');
+    final displayName =
+        (teacher?.name.trim().isNotEmpty ?? false) ? teacher!.name.trim() : 'Teacher';
+    final roleSubtitle =
+        (teacher?.employmentType?.trim().isNotEmpty ?? false)
+            ? teacher!.employmentType!.trim()
+            : 'Academic Faculty';
+    final initials = displayName
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .take(2)
+        .map((p) => p[0].toUpperCase())
+        .join();
+
+    return SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: EdgeInsets.fromLTRB(
+        14,
+        10,
+        14,
+        24 + MediaQuery.paddingOf(context).bottom,
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 780),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'My Profile',
+                key: ValueKey('teacher-profile-title'),
+                style: TextStyle(
+                  color: skilloraNavy,
+                  fontSize: 21,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: const Color(0xFFE1E9F7)),
+                ),
+                child: Column(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: skilloraGold, width: 2.5),
+                      ),
+                      child: CircleAvatar(
+                        radius: 34,
+                        backgroundColor: skilloraNavy,
+                        child: Text(
+                          initials.isEmpty ? 'T' : initials,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      displayName,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: skilloraNavy,
+                        fontSize: 19,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      roleSubtitle,
+                      style: const TextStyle(
+                        color: Color(0xFF64748B),
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (teacher?.employeeId?.isNotEmpty == true) ...[
+                      const SizedBox(height: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEAF1FF),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          teacher!.employeeId!,
+                          style: const TextStyle(
+                            color: Color(0xFF0A4DA6),
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: const Color(0xFFE1E9F7)),
+                ),
+                child: Column(
+                  children: [
+                    _profileIconRow(
+                      Icons.mail_outline_rounded,
+                      'Email',
+                      teacher?.email ?? email,
+                    ),
+                    _profileDivider(),
+                    _profileIconRow(
+                      Icons.phone_outlined,
+                      'Phone',
+                      teacher?.phone ?? 'Unavailable',
+                    ),
+                    _profileDivider(),
+                    _profileIconRow(
+                      Icons.menu_book_rounded,
+                      'Department / Specialization',
+                      teacher?.specialization ?? 'Unavailable',
+                    ),
+                    _profileDivider(),
+                    _profileIconRow(
+                      Icons.groups_rounded,
+                      'Assigned Batches',
+                      batchLabel,
+                    ),
+                    _profileDivider(),
+                    _profileIconRow(
+                      Icons.calendar_today_outlined,
+                      'Joining Date',
+                      teacher?.joiningDate ?? 'Unavailable',
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 44,
+                child: FilledButton.icon(
+                  onPressed: null,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF0A4DA6),
+                    disabledBackgroundColor: const Color(0xFFEAF1FF),
+                    disabledForegroundColor: const Color(0xFF64748B),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  icon: const Icon(Icons.lock_outline_rounded, size: 17),
+                  label: const Text(
+                    'Edit Profile',
+                    style: TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: const Color(0xFFE1E9F7)),
+                ),
+                child: Column(
+                  children: [
+                    ListTile(
+                      dense: true,
+                      leading: const Icon(
+                        Icons.settings_outlined,
+                        color: skilloraNavy,
+                        size: 20,
+                      ),
+                      title: const Text(
+                        'Settings',
+                        style: TextStyle(
+                          color: skilloraNavy,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13.5,
+                        ),
+                      ),
+                      trailing: const Text(
+                        'Local mode',
+                        style: TextStyle(
+                          color: Color(0xFF64748B),
+                          fontSize: 11.5,
+                        ),
+                      ),
+                    ),
+                    _profileDivider(),
+                    ListTile(
+                      key: const ValueKey('profile-logout-button'),
+                      dense: true,
+                      leading: const Icon(
+                        Icons.logout_rounded,
+                        color: Color(0xFFB91C1C),
+                        size: 20,
+                      ),
+                      title: const Text(
+                        'Logout',
+                        style: TextStyle(
+                          color: Color(0xFFB91C1C),
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13.5,
+                        ),
+                      ),
+                      trailing: const Icon(
+                        Icons.chevron_right_rounded,
+                        color: Color(0xFFB91C1C),
+                        size: 20,
+                      ),
+                      onTap: () => confirmAndSignOut(context, ref),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _profileDivider() => const Divider(
+        height: 1,
+        thickness: 1,
+        color: Color(0xFFEEF2FA),
+      );
+
+  Widget _profileIconRow(IconData icon, String label, String value) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 9),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                color: const Color(0xFFEAF1FF),
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: Icon(icon, size: 17, color: const Color(0xFF0A4DA6)),
+            ),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      color: Color(0xFF64748B),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 1),
+                  Text(
+                    value,
+                    style: const TextStyle(
+                      color: skilloraNavy,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
+class _TeacherNotificationsView extends StatefulWidget {
+  const _TeacherNotificationsView({required this.items});
+
+  final List<LocalNotification> items;
+
+  @override
+  State<_TeacherNotificationsView> createState() =>
+      _TeacherNotificationsViewState();
+}
+
+class _TeacherNotificationsViewState extends State<_TeacherNotificationsView> {
+  final Set<String> _readIds = {};
+
+  (IconData, Color, Color) _iconForTitle(String title) {
+    final lower = title.toLowerCase();
+    if (lower.contains('assign')) {
+      return (
+        Icons.assignment_rounded,
+        const Color(0xFF0A4DA6),
+        const Color(0xFFEAF1FF),
+      );
+    }
+    if (lower.contains('class') || lower.contains('schedule')) {
+      return (
+        Icons.calendar_month_rounded,
+        const Color(0xFFB45309),
+        const Color(0xFFFEF3C7),
+      );
+    }
+    if (lower.contains('material') || lower.contains('note')) {
+      return (
+        Icons.menu_book_rounded,
+        const Color(0xFF15803D),
+        const Color(0xFFDCFCE7),
+      );
+    }
+    if (lower.contains('attend')) {
+      return (
+        Icons.fact_check_rounded,
+        const Color(0xFF7C3AED),
+        const Color(0xFFF3E8FF),
+      );
+    }
+    return (
+      Icons.notifications_rounded,
+      const Color(0xFF0A4DA6),
+      const Color(0xFFEAF1FF),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = widget.items;
+    final unreadCount = items.where((n) => !_readIds.contains(n.id)).length;
+
+    return SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: EdgeInsets.fromLTRB(
+        14,
+        10,
+        14,
+        24 + MediaQuery.paddingOf(context).bottom,
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 780),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Notifications',
+                      key: ValueKey('teacher-notifications-title'),
+                      style: TextStyle(
+                        color: skilloraNavy,
+                        fontSize: 21,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                  if (items.isNotEmpty && unreadCount > 0)
+                    TextButton(
+                      onPressed: () => setState(() {
+                        _readIds.addAll(items.map((e) => e.id));
+                      }),
+                      child: const Text(
+                        'Mark All Read',
+                        style: TextStyle(
+                          color: Color(0xFF0A4DA6),
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const Text(
+                'Updates for your account and assigned academic work.',
+                style: TextStyle(color: Color(0xFF64748B), fontSize: 12.5),
+              ),
+              const SizedBox(height: 12),
+              if (items.isEmpty)
+                const _EmptyAccountState(
+                  icon: Icons.notifications_none_rounded,
+                  title: 'No authorized notification envelope available',
+                  detail:
+                      "No notification records are available. Other users' data is never shown.",
+                )
+              else
+                for (final item in items) ...[
+                  Builder(
+                    builder: (_) {
+                      final isRead = _readIds.contains(item.id);
+                      final (icon, fg, bg) = _iconForTitle(item.title);
+                      return Card(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        color: isRead ? Colors.white : const Color(0xFFF6F9FF),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(18),
+                          onTap: () => setState(() => _readIds.add(item.id)),
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Container(
+                                  width: 38,
+                                  height: 38,
+                                  decoration: BoxDecoration(
+                                    color: bg,
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Icon(icon, color: fg, size: 20),
+                                ),
+                                const SizedBox(width: 11),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        item.title,
+                                        style: TextStyle(
+                                          color: skilloraNavy,
+                                          fontSize: 13.5,
+                                          fontWeight: isRead
+                                              ? FontWeight.w700
+                                              : FontWeight.w900,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        item.message,
+                                        style: const TextStyle(
+                                          color: Color(0xFF475569),
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                if (!isRead)
+                                  Container(
+                                    width: 8,
+                                    height: 8,
+                                    margin: const EdgeInsets.only(
+                                      left: 6,
+                                      top: 5,
+                                    ),
+                                    decoration: const BoxDecoration(
+                                      color: Color(0xFF0A4DA6),
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class RoleAccountScreen extends ConsumerWidget {
   const RoleAccountScreen({
     super.key,
@@ -25,7 +530,6 @@ class RoleAccountScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final title = _isNotifications ? 'Notifications' : 'My Profile';
-    final roleLabel = _isStudent ? 'Student' : 'Teacher';
     final account = ref.watch(
       roleAccountProvider(_isStudent ? 'student' : 'teacher'),
     );
@@ -76,265 +580,17 @@ class RoleAccountScreen extends ConsumerWidget {
       );
     }
 
-    return SingleChildScrollView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: responsivePagePadding(context),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 920),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '$roleLabel  /  $title',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                title,
-                key: ValueKey(
-                  '${_isStudent ? 'student' : 'teacher'}-${moduleId == 'my-profile' ? 'profile' : moduleId}-title',
-                ),
-                style: Theme.of(
-                  context,
-                ).textTheme.titleLarge?.copyWith(fontSize: 22, height: 1.15),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                _isNotifications
-                    ? 'Updates for your account only.'
-                    : 'Profile information for your signed-in account.',
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-              const SizedBox(height: 8),
-              account.when(
-                loading: () => _AccountPanel(
-                  isStudent: _isStudent,
-                  title: title,
-                  subtitle: _isNotifications
-                      ? 'Loading your local notifications…'
-                      : 'Loading your profile…',
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 12),
-                    child: Row(
-                      children: [
-                        Icon(Icons.hourglass_empty_outlined),
-                        SizedBox(width: 10),
-                        Text('Loading…'),
-                      ],
-                    ),
-                  ),
-                ),
-                error: (_, _) => _AccountPanel(
-                  isStudent: _isStudent,
-                  title: title,
-                  subtitle: _isNotifications
-                      ? 'Local notifications could not be loaded.'
-                      : 'Local profile details could not be loaded.',
-                  child: OutlinedButton.icon(
-                    key: const ValueKey('role-account-retry'),
-                    onPressed: () => ref.invalidate(
-                      roleAccountProvider(_isStudent ? 'student' : 'teacher'),
-                    ),
-                    icon: const Icon(Icons.refresh),
-                    label: const Text('Retry'),
-                  ),
-                ),
-                data: (data) => _isNotifications
-                    ? _notificationsPanel(context, data.notifications)
-                    : _profilePanel(context, ref, data),
-              ),
-              const SizedBox(height: 12),
-            ],
-          ),
-        ),
+    return account.when(
+      loading: () => const Center(child: CircularProgressIndicator.adaptive()),
+      error: (error, _) => Center(
+        child: Text('Unable to load local Teacher $title: $error'),
       ),
-    );
-  }
-
-  Widget _notificationsPanel(
-    BuildContext context,
-    List<LocalNotification> notifications,
-  ) {
-    if (notifications.isNotEmpty) {
-      return _AccountPanel(
-        isStudent: _isStudent,
-        title: 'Notifications',
-        subtitle: _isStudent
-            ? 'Local notification records for your account.'
-            : 'Only your own safe notification envelope may be shown.',
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final notification in notifications)
-              _AccountDetail(
-                label: notification.title,
-                value: notification.message,
-              ),
-          ],
-        ),
-      );
-    }
-    final title = _isStudent
-        ? 'No notifications are available.'
-        : 'No authorized notification envelope available';
-    final detail = _isStudent
-        ? 'Notifications will appear here only when an approved event and recipient rule are available. No delivery provider is connected.'
-        : "No notification records are available. Other users' data is never shown.";
-    return _AccountPanel(
-      isStudent: _isStudent,
-      title: 'Notifications',
-      subtitle: _isStudent
-          ? 'No notification records are available.'
-          : 'Only your own safe notification envelope may be shown.',
-      child: _EmptyAccountState(
-        icon: Icons.notifications_none_outlined,
-        title: title,
-        detail: detail,
+      data: (data) => _TeacherAccountView(
+        moduleId: moduleId,
+        email: email,
+        data: data,
+        ref: ref,
       ),
-    );
-  }
-
-  Widget _profilePanel(
-    BuildContext context,
-    WidgetRef ref,
-    RoleAccountData? data,
-  ) {
-    final details = _isStudent
-        ? <(String, String)>[
-            ('Full name', data?.student?.name ?? 'Unavailable'),
-            ('Admission number', data?.student?.id ?? 'Unavailable'),
-            ('Email address', data?.student?.email ?? email),
-            (
-              'Enrolled course',
-              data == null || data.courseNames.isEmpty
-                  ? 'Unavailable'
-                  : data.courseNames.join(', '),
-            ),
-            (
-              'Enrolled batch',
-              data == null || data.batchNames.isEmpty
-                  ? 'Unavailable'
-                  : data.batchNames.join(', '),
-            ),
-            ('Account status', data?.student?.status ?? 'Unavailable'),
-            ('Phone', data?.student?.phone ?? 'Unavailable'),
-            ('Date of birth', data?.student?.dateOfBirth ?? 'Unavailable'),
-            ('Guardian', data?.student?.guardianName ?? 'Unavailable'),
-            ('Address', data?.student?.address ?? 'Unavailable'),
-          ]
-        : <(String, String)>[
-            ('Display name', data?.teacher?.name ?? 'Unavailable'),
-            ('Email address', data?.teacher?.email ?? email),
-            ('Phone', data?.teacher?.phone ?? 'Unavailable'),
-            ('Employee ID', data?.teacher?.employeeId ?? 'Unavailable'),
-            ('Employment type', data?.teacher?.employmentType ?? 'Unavailable'),
-            ('Joining date', data?.teacher?.joiningDate ?? 'Unavailable'),
-            ('Specialization', data?.teacher?.specialization ?? 'Unavailable'),
-            ('Biography', data?.teacher?.biography ?? 'Unavailable'),
-            (
-              'Assigned batch IDs',
-              data?.teacher?.assignedBatchIds.isNotEmpty == true
-                  ? data!.teacher!.assignedBatchIds.join(', ')
-                  : 'Unavailable',
-            ),
-            ('Account status', data?.teacher?.status ?? 'Unavailable'),
-          ];
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (_isStudent) ...[
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  CircleAvatar(
-                    radius: 28,
-                    backgroundColor: Theme.of(
-                      context,
-                    ).colorScheme.primaryContainer,
-                    child: Icon(
-                      Icons.person_rounded,
-                      size: 30,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          data?.student?.name ?? 'Student profile',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          data?.courseNames.isNotEmpty == true
-                              ? data!.courseNames.join(' · ')
-                              : 'Academic account details',
-                          style: Theme.of(context).textTheme.bodySmall,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-        ],
-        _AccountPanel(
-          isStudent: _isStudent,
-          title: _isStudent ? 'Student profile' : 'Basic profile',
-          subtitle: _isStudent
-              ? 'Admission and enrollment information available for your account.'
-              : 'Your own basic identity details.',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (final (label, value) in details)
-                _AccountDetail(label: label, value: value),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: [
-                  OutlinedButton.icon(
-                    key: ValueKey(
-                      '${_isStudent ? 'student' : 'teacher'}-profile-edit',
-                    ),
-                    onPressed: null,
-                    icon: const Icon(Icons.lock_outline),
-                    label: const Text('Edit profile'),
-                  ),
-                  FilledButton.tonalIcon(
-                    key: const ValueKey('profile-logout-button'),
-                    onPressed: () => confirmAndSignOut(context, ref),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFFFEE2E2),
-                      foregroundColor: const Color(0xFFB91C1C),
-                    ),
-                    icon: const Icon(Icons.logout_rounded),
-                    label: const Text('Log out'),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        _AccountNotice(
-          icon: Icons.info_outline,
-          text: _isStudent
-              ? 'Guardian and contact phone details are not stored on this device.'
-              : 'Only your own locally stored profile details are shown.',
-        ),
-      ],
     );
   }
 }
@@ -1388,59 +1644,6 @@ class _NotificationsWavePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _NotificationsWavePainter oldDelegate) => false;
-}
-
-class _AccountDetail extends StatelessWidget {
-  const _AccountDetail({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerHighest.withValues(alpha: 0.45),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final stacked = constraints.maxWidth < 420;
-          final labelWidget = Text(
-            label,
-            style: Theme.of(context).textTheme.bodySmall,
-          );
-          final valueWidget = Text(
-            value,
-            textAlign: stacked ? TextAlign.start : TextAlign.end,
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
-          );
-          return stacked
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    labelWidget,
-                    const SizedBox(height: 3),
-                    valueWidget,
-                  ],
-                )
-              : Row(
-                  children: [
-                    Expanded(child: labelWidget),
-                    const SizedBox(width: 12),
-                    Flexible(child: valueWidget),
-                  ],
-                );
-        },
-      ),
-    );
-  }
 }
 
 class _AccountNotice extends StatelessWidget {
