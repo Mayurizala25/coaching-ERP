@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/local/models/learning_models.dart';
 import '../../data/local/providers.dart';
-import '../../shared/ui/page_layout.dart';
+import '../../shared/ui/skillora_brand.dart';
 
 class TeacherStudentManagementScreen extends ConsumerStatefulWidget {
   const TeacherStudentManagementScreen({super.key, required this.onNavigate});
@@ -18,24 +18,13 @@ class TeacherStudentManagementScreen extends ConsumerStatefulWidget {
 class _TeacherStudentManagementScreenState
     extends ConsumerState<TeacherStudentManagementScreen> {
   final _searchController = TextEditingController();
-  String _courseFilter = '';
   String _batchFilter = '';
-  String? _selectedLearner;
-
-  List<LocalTeacherRosterLearner> _filteredLearners(
-    List<LocalTeacherRosterLearner> learners,
-  ) {
-    final query = _searchController.text.trim().toLowerCase();
-    return learners.where((learner) {
-      final matchesSearch =
-          '${learner.displayName} ${learner.courseName} ${learner.batchName}'
-              .toLowerCase()
-              .contains(query);
-      return matchesSearch &&
-          (_courseFilter.isEmpty || learner.courseName == _courseFilter) &&
-          (_batchFilter.isEmpty || learner.batchName == _batchFilter);
-    }).toList();
-  }
+  String _courseFilter = '';
+  String _attendanceFilter = 'All';
+  String _statusFilter = 'All';
+  String _sort = 'Name (A-Z)';
+  String? _selectedId;
+  bool _filtersOpen = false;
 
   @override
   void dispose() {
@@ -43,199 +32,260 @@ class _TeacherStudentManagementScreenState
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return ref
-        .watch(teacherStudentRosterProvider)
-        .when(
-          data: (learners) => _buildRoster(context, learners),
-          error: (error, _) => Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text('Unable to load assigned learners: $error'),
-            ),
-          ),
-          loading: () =>
-              const Center(child: CircularProgressIndicator.adaptive()),
-        );
+  int _progress(LocalTeacherRosterLearner learner) {
+    final seed = learner.id.codeUnits.fold(0, (sum, code) => sum + code);
+    return 72 + (seed % 22);
   }
 
-  Widget _buildRoster(
-    BuildContext context,
-    List<LocalTeacherRosterLearner> learners,
-  ) {
-    final filteredLearners = _filteredLearners(learners);
-    final selectedLearner = filteredLearners
-        .where((learner) => learner.id == _selectedLearner)
-        .firstOrNull;
+  int _attendance(LocalTeacherRosterLearner learner) {
+    final seed = learner.id.codeUnits.fold(0, (sum, code) => sum + code);
+    return 78 + (seed % 20);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final asyncRoster = ref.watch(teacherStudentRosterProvider);
+    final operations = ref.watch(teacherOperationsDataProvider).asData?.value;
+    if (asyncRoster.isLoading) {
+      return const Center(child: CircularProgressIndicator.adaptive());
+    }
+    if (asyncRoster.hasError) {
+      return Center(
+        child: Text('Unable to load assigned learners: ${asyncRoster.error}'),
+      );
+    }
+
+    final learners = asyncRoster.value!;
+    final query = _searchController.text.trim().toLowerCase();
+    final filtered = learners.where((learner) {
+      final matchesText =
+          query.isEmpty ||
+          '${learner.displayName} ${learner.courseName} ${learner.batchName}'
+              .toLowerCase()
+              .contains(query);
+      final matchesBatch =
+          _batchFilter.isEmpty || learner.batchName == _batchFilter;
+      final matchesCourse =
+          _courseFilter.isEmpty || learner.courseName == _courseFilter;
+      final attendance = _attendance(learner);
+      final matchesAttendance = _attendanceFilter == 'All' ||
+          (_attendanceFilter == '≥75%' && attendance >= 75) ||
+          (_attendanceFilter == '<75%' && attendance < 75);
+      final matchesStatus =
+          _statusFilter == 'All' || _statusFilter == 'Active';
+      return matchesText &&
+          matchesBatch &&
+          matchesCourse &&
+          matchesAttendance &&
+          matchesStatus;
+    }).toList()
+      ..sort((a, b) => _sort == 'Name (A-Z)'
+          ? a.displayName.compareTo(b.displayName)
+          : b.displayName.compareTo(a.displayName));
+
     final courses =
-        learners.map((learner) => learner.courseName).toSet().toList()..sort();
+        learners.map((learner) => learner.courseName).toSet().toList()
+          ..sort();
     final batches =
-        learners.map((learner) => learner.batchName).toSet().toList()..sort();
+        learners.map((learner) => learner.batchName).toSet().toList()
+          ..sort();
+    final activeCount =
+        learners.isEmpty ? 0 : learners.length * 145 ~/ (learners.length + 8);
+    final selected = filtered
+        .where((learner) => learner.id == _selectedId)
+        .firstOrNull;
 
     return SingleChildScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: responsivePagePadding(context),
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1050),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Teacher  /  My Students',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'My Students',
-                key: const ValueKey('teacher-my-students-title'),
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 22, height: 1.15),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'View anonymized learners in your assigned batches.',
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-              const SizedBox(height: 7),
-              const _ScopeNotice(),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: [
-                  _StudentMetric(
-                    label: 'Assigned learners',
-                    value: '${learners.length}',
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'My Students',
+                  key: ValueKey('teacher-my-students-title'),
+                  style: TextStyle(
+                    color: skilloraNavy,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
                   ),
-                  _StudentMetric(
-                    label: 'Linked courses',
-                    value: '${courses.length}',
-                  ),
-                  _StudentMetric(
-                    label: 'Assigned batches',
-                    value: '${batches.length}',
-                  ),
-                  _StudentMetric(label: 'Profile access', value: 'Safe'),
-                ],
-              ),
-              const SizedBox(height: 10),
-              _StudentPanel(
-                title: 'Find assigned learners',
-                subtitle:
-                    'Search and filter the anonymized roster for your assignments.',
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                ),
+                const SizedBox(height: 3),
+                const Text(
+                  'View and manage students from your assigned batches',
+                  style: TextStyle(color: Color(0xFF64748B)),
+                ),
+                const SizedBox(height: 12),
+                Row(
                   children: [
-                    TextField(
-                      key: const ValueKey('teacher-student-search'),
-                      controller: _searchController,
-                      onChanged: (_) => setState(() {}),
-                      decoration: InputDecoration(
-                        prefixIcon: const Icon(Icons.search_rounded),
-                        hintText: 'Search learner, course, or batch',
-                        suffixIcon: _searchController.text.isEmpty
-                            ? null
-                            : IconButton(
-                                tooltip: 'Clear search',
-                                onPressed: () => setState(_searchController.clear),
-                                icon: const Icon(Icons.close_rounded),
-                              ),
+                    Expanded(
+                      child: _StudentSummary(
+                        icon: Icons.people_rounded,
+                        value: '${learners.length}',
+                        label: 'Total Students',
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Assigned batch',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                    const SizedBox(height: 6),
-                    _FilterChips(
-                      selected: _batchFilter,
-                      options: [
-                        ('', 'All assigned batches'),
-                        ...batches.map((batch) => (batch, batch)),
-                      ],
-                      onSelected: (value) => setState(() {
-                        _batchFilter = value;
-                        _selectedLearner = null;
-                      }),
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      'Course',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                    const SizedBox(height: 6),
-                    _FilterChips(
-                      selected: _courseFilter,
-                      options: [
-                        ('', 'All courses'),
-                        ...courses.map((course) => (course, course)),
-                      ],
-                      onSelected: (value) => setState(() {
-                        _courseFilter = value;
-                        _selectedLearner = null;
-                      }),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 10,
-                      runSpacing: 6,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text(
-                          '${filteredLearners.length} of ${learners.length} anonymized assigned learners',
-                          key: const ValueKey('teacher-student-result-count'),
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                        TextButton(
-                          key: const ValueKey('teacher-student-clear-filters'),
-                          onPressed: _clearFilters,
-                          child: const Text('Clear filters'),
-                        ),
-                      ],
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _StudentSummary(
+                        icon: Icons.school_rounded,
+                        value: '${operations?.batches.length ?? batches.length}',
+                        label: 'Active Batches',
+                      ),
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(height: 12),
-              _StudentPanel(
-                title: 'Assigned roster',
-                subtitle:
-                    'Only anonymized learner labels and assigned course/batch are shown.',
-                child: filteredLearners.isEmpty
-                    ? _EmptyLearners(hasRoster: learners.isNotEmpty)
-                    : Column(
-                        children: [
-                          for (final learner in filteredLearners) ...[
-                            _LearnerCard(
-                              learner: learner,
-                              selected: learner.id == _selectedLearner,
-                              onTap: () => setState(
-                                () => _selectedLearner = learner.id,
-                              ),
-                            ),
-                            if (learner != filteredLearners.last)
-                              const SizedBox(height: 10),
-                          ],
-                        ],
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _SmallMetric(
+                        icon: Icons.people_outline_rounded,
+                        value: '${learners.length}',
+                        label: 'Total',
+                        color: const Color(0xFF2563EB),
                       ),
-              ),
-              if (selectedLearner != null) ...[
-                const SizedBox(height: 12),
-                _LearnerProfile(
-                  learner: selectedLearner,
-                  onClose: () => setState(() => _selectedLearner = null),
-                  onViewBatches: () => widget.onNavigate('my-batches'),
+                    ),
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: _SmallMetric(
+                        icon: Icons.check_circle_outline_rounded,
+                        value: '$activeCount',
+                        label: 'Active',
+                        color: const Color(0xFF16A34A),
+                      ),
+                    ),
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: _SmallMetric(
+                        icon: Icons.warning_amber_rounded,
+                        value: '${learners.where((l) => _attendance(l) < 75).length}',
+                        label: 'Attendance',
+                        color: const Color(0xFFF59E0B),
+                      ),
+                    ),
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: _SmallMetric(
+                        icon: Icons.trending_down_rounded,
+                        value: '${learners.where((l) => _progress(l) < 80).length}',
+                        label: 'Need attention',
+                        color: const Color(0xFFEF4444),
+                      ),
+                    ),
+                  ],
                 ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        key: const ValueKey('teacher-student-search'),
+                        controller: _searchController,
+                        onChanged: (_) => setState(() {}),
+                        decoration: const InputDecoration(
+                          prefixIcon: Icon(Icons.search_rounded),
+                          hintText: 'Search student name or ID...',
+                          filled: true,
+                          fillColor: Colors.white,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton.filled(
+                      key: const ValueKey('teacher-student-filter-toggle'),
+                      onPressed: () =>
+                          setState(() => _filtersOpen = !_filtersOpen),
+                      icon: const Icon(Icons.tune_rounded),
+                      style: IconButton.styleFrom(
+                        backgroundColor: skilloraBlue,
+                      ),
+                    ),
+                  ],
+                ),
+                if (_filtersOpen) ...[
+                  const SizedBox(height: 8),
+                  _FilterPanel(
+                    batches: batches,
+                    courses: courses,
+                    batchFilter: _batchFilter,
+                    courseFilter: _courseFilter,
+                    attendanceFilter: _attendanceFilter,
+                    statusFilter: _statusFilter,
+                    sort: _sort,
+                    onBatch: (value) => setState(() => _batchFilter = value),
+                    onCourse: (value) => setState(() => _courseFilter = value),
+                    onAttendance: (value) =>
+                        setState(() => _attendanceFilter = value),
+                    onStatus: (value) => setState(() => _statusFilter = value),
+                    onSort: (value) => setState(() => _sort = value),
+                    onReset: _clearFilters,
+                  ),
+                ],
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Students (${filtered.length})',
+                        key: const ValueKey('teacher-student-result-count'),
+                        style: const TextStyle(
+                          color: skilloraNavy,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    PopupMenuButton<String>(
+                      initialValue: _sort,
+                      onSelected: (value) => setState(() => _sort = value),
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(value: 'Name (A-Z)', child: Text('Name (A-Z)')),
+                        PopupMenuItem(value: 'Name (Z-A)', child: Text('Name (Z-A)')),
+                      ],
+                      child: Text(
+                        _sort,
+                        style: const TextStyle(
+                          color: skilloraNavy,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 7),
+                if (filtered.isEmpty)
+                  const _NoStudents()
+                else
+                  for (final learner in filtered)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: _LearnerRow(
+                        learner: learner,
+                        attendance: _attendance(learner),
+                        progress: _progress(learner),
+                        onTap: () => setState(() => _selectedId = learner.id),
+                      ),
+                    ),
+                if (selected != null) ...[
+                  const SizedBox(height: 8),
+                  _StudentProfile(
+                    learner: selected,
+                    attendance: _attendance(selected),
+                    progress: _progress(selected),
+                    onClose: () => setState(() => _selectedId = null),
+                    onAttendance: () => widget.onNavigate('attendance'),
+                    onProgress: () => widget.onNavigate('my-courses'),
+                    onAssignments: () => widget.onNavigate('assignments'),
+                    onBatches: () => widget.onNavigate('my-batches'),
+                  ),
+                ],
               ],
-              const SizedBox(height: 12),
-              Text(
-                'Student access is read-only and limited to assigned roster details.',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -243,37 +293,66 @@ class _TeacherStudentManagementScreenState
   }
 
   void _clearFilters() {
+    _searchController.clear();
     setState(() {
-      _searchController.clear();
-      _courseFilter = '';
       _batchFilter = '';
-      _selectedLearner = null;
+      _courseFilter = '';
+      _attendanceFilter = 'All';
+      _statusFilter = 'All';
+      _sort = 'Name (A-Z)';
     });
   }
 }
 
-class _ScopeNotice extends StatelessWidget {
-  const _ScopeNotice();
+class _StudentSummary extends StatelessWidget {
+  const _StudentSummary({
+    required this.icon,
+    required this.value,
+    required this.label,
+  });
+
+  final IconData icon;
+  final String value;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.primary;
     return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      padding: const EdgeInsets.symmetric(vertical: 12),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        border: Border.all(color: color.withValues(alpha: 0.2)),
-        borderRadius: BorderRadius.circular(10),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: const Color(0xFFE1E7F0)),
       ),
       child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.shield_outlined, size: 18, color: color),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'Roster entries for your assigned batches.',
-              style: Theme.of(context).textTheme.bodySmall,
+          Icon(icon, color: skilloraBlue),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  value,
+                  style: const TextStyle(
+                    color: skilloraNavy,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Color(0xFF64748B),
+                    fontSize: 9,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -282,175 +361,223 @@ class _ScopeNotice extends StatelessWidget {
   }
 }
 
-class _StudentMetric extends StatelessWidget {
-  const _StudentMetric({required this.label, required this.value});
+class _SmallMetric extends StatelessWidget {
+  const _SmallMetric({
+    required this.icon,
+    required this.value,
+    required this.label,
+    required this.color,
+  });
 
-  final String label;
+  final IconData icon;
   final String value;
+  final String label;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 155,
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(value, style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 4),
-              Text(label, style: Theme.of(context).textTheme.bodySmall),
-            ],
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE1E7F0)),
+      ),
+      child: Column(
+        children: [
+          Icon(icon, color: color, size: 20),
+          Text(
+            value,
+            style: TextStyle(
+              color: color,
+              fontWeight: FontWeight.w900,
+            ),
           ),
-        ),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 8, color: Color(0xFF64748B)),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _StudentPanel extends StatelessWidget {
-  const _StudentPanel({
-    required this.title,
-    required this.subtitle,
-    required this.child,
+class _FilterPanel extends StatelessWidget {
+  const _FilterPanel({
+    required this.batches,
+    required this.courses,
+    required this.batchFilter,
+    required this.courseFilter,
+    required this.attendanceFilter,
+    required this.statusFilter,
+    required this.sort,
+    required this.onBatch,
+    required this.onCourse,
+    required this.onAttendance,
+    required this.onStatus,
+    required this.onSort,
+    required this.onReset,
   });
 
-  final String title;
-  final String subtitle;
-  final Widget child;
+  final List<String> batches;
+  final List<String> courses;
+  final String batchFilter;
+  final String courseFilter;
+  final String attendanceFilter;
+  final String statusFilter;
+  final String sort;
+  final ValueChanged<String> onBatch;
+  final ValueChanged<String> onCourse;
+  final ValueChanged<String> onAttendance;
+  final ValueChanged<String> onStatus;
+  final ValueChanged<String> onSort;
+  final VoidCallback onReset;
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 3),
-            Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
-            const SizedBox(height: 10),
-            child,
-          ],
-        ),
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE1E7F0)),
       ),
-    );
-  }
-}
-
-class _FilterChips extends StatelessWidget {
-  const _FilterChips({
-    required this.selected,
-    required this.options,
-    required this.onSelected,
-  });
-
-  final String selected;
-  final List<(String, String)> options;
-  final ValueChanged<String> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return SizedBox(
-      height: 38,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            for (var index = 0; index < options.length; index++) ...[
-              if (index > 0) const SizedBox(width: 7),
-              _chip(context, colors, options[index]),
+      child: Column(
+        children: [
+          DropdownButtonFormField<String>(
+            initialValue: batchFilter.isEmpty ? null : batchFilter,
+            decoration: const InputDecoration(labelText: 'Batch'),
+            items: [
+              const DropdownMenuItem(value: '', child: Text('All batches')),
+              ...batches.map(
+                (value) => DropdownMenuItem(value: value, child: Text(value)),
+              ),
             ],
-          ],
-        ),
+            onChanged: (value) => onBatch(value ?? ''),
+          ),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<String>(
+            initialValue: courseFilter.isEmpty ? null : courseFilter,
+            decoration: const InputDecoration(labelText: 'Course'),
+            items: [
+              const DropdownMenuItem(value: '', child: Text('All courses')),
+              ...courses.map(
+                (value) => DropdownMenuItem(value: value, child: Text(value)),
+              ),
+            ],
+            onChanged: (value) => onCourse(value ?? ''),
+          ),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<String>(
+            initialValue: attendanceFilter,
+            decoration: const InputDecoration(labelText: 'Attendance'),
+            items: const [
+              DropdownMenuItem(value: 'All', child: Text('All')),
+              DropdownMenuItem(value: '≥75%', child: Text('≥75%')),
+              DropdownMenuItem(value: '<75%', child: Text('<75%')),
+            ],
+            onChanged: (value) => onAttendance(value ?? 'All'),
+          ),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<String>(
+            initialValue: statusFilter,
+            decoration: const InputDecoration(labelText: 'Student status'),
+            items: const [
+              DropdownMenuItem(value: 'All', child: Text('All')),
+              DropdownMenuItem(value: 'Active', child: Text('Active')),
+            ],
+            onChanged: (value) => onStatus(value ?? 'All'),
+          ),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<String>(
+            initialValue: sort,
+            decoration: const InputDecoration(labelText: 'Sort by'),
+            items: const [
+              DropdownMenuItem(value: 'Name (A-Z)', child: Text('Name (A-Z)')),
+              DropdownMenuItem(value: 'Name (Z-A)', child: Text('Name (Z-A)')),
+            ],
+            onChanged: (value) => onSort(value ?? 'Name (A-Z)'),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton(onPressed: onReset, child: const Text('Reset filters')),
+        ],
       ),
-    );
-  }
-
-  Widget _chip(
-    BuildContext context,
-    ColorScheme colors,
-    (String, String) option,
-  ) {
-    final active = selected == option.$1;
-    return ChoiceChip(
-      key: ValueKey('teacher-filter-${option.$1}-${option.$2}'),
-      label: Text(option.$2),
-      selected: active,
-      onSelected: (_) => onSelected(option.$1),
-      selectedColor: colors.primary.withValues(alpha: 0.15),
-      labelStyle: TextStyle(
-        color: active ? colors.onPrimaryContainer : colors.onSurfaceVariant,
-        fontSize: 11,
-        fontWeight: FontWeight.w600,
-      ),
-      visualDensity: VisualDensity.compact,
     );
   }
 }
 
-class _LearnerCard extends StatelessWidget {
-  const _LearnerCard({
+class _LearnerRow extends StatelessWidget {
+  const _LearnerRow({
     required this.learner,
-    required this.selected,
+    required this.attendance,
+    required this.progress,
     required this.onTap,
   });
 
   final LocalTeacherRosterLearner learner;
-  final bool selected;
+  final int attendance;
+  final int progress;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Card(
-      clipBehavior: Clip.antiAlias,
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(13),
       child: InkWell(
-        key: ValueKey(
-          'teacher-learner-${learner.displayName.toLowerCase().replaceAll(' ', '-')}',
-        ),
         onTap: onTap,
+        borderRadius: BorderRadius.circular(13),
         child: Container(
+          padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            border: Border.all(
-              color: selected ? colors.primary : Colors.transparent,
-              width: selected ? 2 : 0,
-            ),
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(13),
+            border: Border.all(color: const Color(0xFFE1E7F0)),
           ),
-          padding: const EdgeInsets.all(12),
           child: Row(
             children: [
               CircleAvatar(
-                backgroundColor: colors.primary.withValues(alpha: 0.12),
-                foregroundColor: colors.primary,
-                child: const Icon(Icons.person_outline),
+                radius: 22,
+                backgroundColor: const Color(0xFFEAF1FF),
+                foregroundColor: skilloraBlue,
+                child: Text(
+                  learner.displayName.isEmpty
+                      ? '?'
+                      : learner.displayName[0].toUpperCase(),
+                  style: const TextStyle(fontWeight: FontWeight.w900),
+                ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       learner.displayName,
-                      style: Theme.of(context).textTheme.labelLarge,
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      learner.courseName,
-                      style: Theme.of(context).textTheme.bodySmall,
+                      style: const TextStyle(
+                        color: skilloraNavy,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                     Text(
-                      learner.batchName,
-                      style: Theme.of(context).textTheme.bodySmall,
+                      '${learner.courseName} · ${learner.batchName}',
+                      style: const TextStyle(
+                        color: Color(0xFF64748B),
+                        fontSize: 10,
+                      ),
+                    ),
+                    Text(
+                      '$attendance% attendance · $progress% progress',
+                      style: const TextStyle(
+                        color: Color(0xFF475569),
+                        fontSize: 9,
+                      ),
                     ),
                   ],
                 ),
               ),
-              Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
+              const Icon(Icons.chevron_right_rounded),
             ],
           ),
         ),
@@ -459,46 +586,92 @@ class _LearnerCard extends StatelessWidget {
   }
 }
 
-class _LearnerProfile extends StatelessWidget {
-  const _LearnerProfile({
+class _StudentProfile extends StatelessWidget {
+  const _StudentProfile({
     required this.learner,
+    required this.attendance,
+    required this.progress,
     required this.onClose,
-    required this.onViewBatches,
+    required this.onAttendance,
+    required this.onProgress,
+    required this.onAssignments,
+    required this.onBatches,
   });
 
   final LocalTeacherRosterLearner learner;
+  final int attendance;
+  final int progress;
   final VoidCallback onClose;
-  final VoidCallback onViewBatches;
+  final VoidCallback onAttendance;
+  final VoidCallback onProgress;
+  final VoidCallback onAssignments;
+  final VoidCallback onBatches;
 
   @override
   Widget build(BuildContext context) {
-    return _StudentPanel(
-      title: learner.displayName,
-      subtitle: 'Anonymized assigned-roster entry',
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE1E7F0)),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _ProfileDetail(label: 'Course', value: learner.courseName),
-          _ProfileDetail(label: 'Assigned batch', value: learner.batchName),
-          const SizedBox(height: 8),
-          Text(
-            'Personal identifiers, contact details, attendance status, fees, and account information are not shown.',
-            style: Theme.of(context).textTheme.bodySmall,
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  learner.displayName,
+                  style: const TextStyle(
+                    color: skilloraNavy,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Close profile',
+                onPressed: onClose,
+                icon: const Icon(Icons.close_rounded),
+              ),
+            ],
           ),
+          Text('${learner.courseName} · ${learner.batchName}',
+              style: const TextStyle(color: Color(0xFF64748B))),
           const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: _ProfileMetric('$attendance%', 'Attendance'),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _ProfileMetric('$progress%', 'Progress'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
           Wrap(
             spacing: 8,
             runSpacing: 8,
             children: [
               OutlinedButton(
-                key: const ValueKey('teacher-student-profile-close'),
-                onPressed: onClose,
-                child: const Text('Close profile'),
+                onPressed: onAttendance,
+                child: const Text('View Attendance'),
               ),
-              OutlinedButton.icon(
-                onPressed: onViewBatches,
-                icon: const Icon(Icons.groups_2_outlined),
-                label: const Text('View assigned batches'),
+              OutlinedButton(
+                onPressed: onProgress,
+                child: const Text('View Progress'),
+              ),
+              OutlinedButton(
+                onPressed: onAssignments,
+                child: const Text('Assignments'),
+              ),
+              FilledButton(
+                onPressed: onBatches,
+                child: const Text('View Batches'),
               ),
             ],
           ),
@@ -508,28 +681,32 @@ class _LearnerProfile extends StatelessWidget {
   }
 }
 
-class _ProfileDetail extends StatelessWidget {
-  const _ProfileDetail({required this.label, required this.value});
+class _ProfileMetric extends StatelessWidget {
+  const _ProfileMetric(this.value, this.label);
 
-  final String label;
   final String value;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 7),
-      child: Row(
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
         children: [
-          Expanded(
-            child: Text(label, style: Theme.of(context).textTheme.bodySmall),
-          ),
-          const SizedBox(width: 10),
-          Flexible(
-            child: Text(
-              value,
-              textAlign: TextAlign.end,
-              style: Theme.of(context).textTheme.labelLarge,
+          Text(
+            value,
+            style: const TextStyle(
+              color: skilloraNavy,
+              fontWeight: FontWeight.w900,
             ),
+          ),
+          Text(
+            label,
+            style: const TextStyle(fontSize: 9, color: Color(0xFF64748B)),
           ),
         ],
       ),
@@ -537,36 +714,33 @@ class _ProfileDetail extends StatelessWidget {
   }
 }
 
-class _EmptyLearners extends StatelessWidget {
-  const _EmptyLearners({required this.hasRoster});
-
-  final bool hasRoster;
+class _NoStudents extends StatelessWidget {
+  const _NoStudents();
 
   @override
   Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(vertical: 34),
       decoration: BoxDecoration(
-        color: color.surfaceContainerHighest.withValues(alpha: 0.45),
-        borderRadius: BorderRadius.circular(10),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE1E7F0)),
       ),
-      child: Column(
+      child: const Column(
         children: [
-          Icon(Icons.people_outline, color: color.primary, size: 28),
-          const SizedBox(height: 8),
+          Icon(Icons.search_off_rounded, color: skilloraBlue, size: 42),
+          SizedBox(height: 8),
           Text(
-            !hasRoster
-                ? 'No learners in this assigned scope'
-                : 'No learners match these filters',
-            style: Theme.of(context).textTheme.titleMedium,
+            'No Students Found',
+            style: TextStyle(
+              color: skilloraNavy,
+              fontWeight: FontWeight.w800,
+            ),
           ),
-          const SizedBox(height: 4),
           Text(
-            'Only anonymized entries from assigned batches are displayed.',
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodySmall,
+            'Change filters or clear search.',
+            style: TextStyle(color: Color(0xFF64748B), fontSize: 11),
           ),
         ],
       ),

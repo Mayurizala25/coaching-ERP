@@ -155,8 +155,8 @@ void main() {
           'MTH-101',
           'PHY-101',
           'ENG-101',
-          'CSC-101',
-          'HST-101',
+          'CHM-101',
+          'BIO-101',
         }),
       );
       expect((await learning.getStudentBatches('STU-DEMO-001')), hasLength(5));
@@ -166,7 +166,7 @@ void main() {
         (await learning.getStudentLiveClasses(
           'STU-DEMO-001',
         )).map((liveClass) => liveClass.title),
-        contains('Algebra doubt-clearing session'),
+        contains('Mathematics — Calculus workshop (Demo)'),
       );
       expect(await learning.getStudentFees('STU-DEMO-001'), hasLength(5));
       expect(await learning.getTeacherRoster('TCH-DEMO-001'), hasLength(5));
@@ -227,8 +227,8 @@ void main() {
         assignments.map((item) => item.title),
         containsAll([
           'Verified homework',
-          'Linear equations practice set',
-          'Coordinate geometry worksheet',
+          'Physics — Electrostatics problem set',
+          'Chemistry — Hydrocarbon worksheet',
         ]),
       );
       expect(
@@ -239,8 +239,8 @@ void main() {
         materials.map((item) => item.name),
         containsAll([
           'Verified worksheet',
-          'Linear Equations Formula Guide',
-          'Coordinate Geometry Practice Sheet',
+          'Electrostatics Formula Guide',
+          'Hydrocarbon Reaction Worksheet',
         ]),
       );
       expect(materials.any((item) => item.topic == 'Linear equations'), isTrue);
@@ -298,10 +298,10 @@ void main() {
         academic.courses.map((course) => course.name),
         containsAll(<String>{
           'Mathematics',
-          'Applied Sciences',
-          'English Foundations',
-          'Computer Fundamentals',
-          'World History',
+          'Physics',
+          'Chemistry',
+          'Biology',
+          'English Core',
         }),
       );
       expect(

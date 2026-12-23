@@ -1,15 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../data/local/models/learning_models.dart';
 import '../../data/local/providers.dart';
-import '../../shared/ui/page_layout.dart';
+import '../../shared/ui/skillora_brand.dart';
 import '../auth/local_login_service.dart';
-
-TimeOfDay _dashboardTime(String value) {
-  final parts = value.split(':');
-  return TimeOfDay(hour: int.parse(parts[0]), minute: int.parse(parts[1]));
-}
+import '../student/student_dashboard_screen.dart';
 
 class RoleDashboardScreen extends ConsumerWidget {
   const RoleDashboardScreen({
@@ -23,413 +18,289 @@ class RoleDashboardScreen extends ConsumerWidget {
   final String email;
   final ValueChanged<String> onNavigate;
 
-  bool get _isStudent => role == LocalUserRole.student;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (role == LocalUserRole.student) {
+      return StudentDashboardScreen(onNavigate: onNavigate);
+    }
+    return _TeacherDashboard(onNavigate: onNavigate);
+  }
+}
+
+class _TeacherDashboard extends ConsumerWidget {
+  const _TeacherDashboard({required this.onNavigate});
+
+  final ValueChanged<String> onNavigate;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final title = _isStudent ? 'Student Dashboard' : 'Teacher Dashboard';
-    final name = _isStudent ? 'Student account' : 'Teacher account';
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final localizations = MaterialLocalizations.of(context);
+    final operations = ref.watch(teacherOperationsDataProvider);
+    final assignments = ref.watch(teacherAssignmentsProvider);
+    final academic = ref.watch(teacherAcademicDataProvider);
+    final account = ref.watch(roleAccountProvider('teacher'));
+
+    if (operations.isLoading ||
+        assignments.isLoading ||
+        academic.isLoading ||
+        account.isLoading) {
+      return const Center(child: CircularProgressIndicator.adaptive());
+    }
+
+    final error = [
+      operations.error,
+      assignments.error,
+      academic.error,
+      account.error,
+    ].whereType<Object>().firstOrNull;
+    if (error != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text('Unable to load dashboard: $error'),
+        ),
+      );
+    }
+
+    final data = operations.value!;
+    final teacherAssignments = assignments.value!;
+    final teacherAcademic = academic.value!;
+    final teacherAccount = account.value;
+    final teacherName = teacherAccount?.teacher?.name.trim();
+    final displayName =
+        teacherName == null || teacherName.isEmpty ? 'Teacher' : teacherName;
+    final firstName = displayName.split(RegExp(r'\s+')).first;
+    final notifications = teacherAccount?.notifications ?? const [];
     final today = DateUtils.dateOnly(DateTime.now());
-    final studentAttendance = _isStudent
-        ? ref.watch(studentAttendanceProvider).asData?.value ??
-              const <LocalAttendanceRecord>[]
-        : const <LocalAttendanceRecord>[];
-    final studentCourses = _isStudent
-        ? ref.watch(studentCoursesProvider).asData?.value ??
-              const <LocalCourse>[]
-        : const <LocalCourse>[];
-    final studentBatches = _isStudent
-        ? ref.watch(studentBatchesProvider).asData?.value ??
-              const <LocalBatch>[]
-        : const <LocalBatch>[];
-    final studentSessions = _isStudent
-        ? ref.watch(studentSessionsProvider).asData?.value ??
-              const <LocalClassSession>[]
-        : const <LocalClassSession>[];
-    final studentWork = _isStudent
-        ? ref.watch(studentWorkProvider).asData?.value
-        : null;
-    final pendingStudentAssignments = studentWork?.assignments
-        .where((assignment) => assignment.submittedAt == null)
-        .length;
-    final teacherData = _isStudent
-        ? null
-        : ref.watch(teacherOperationsDataProvider).asData?.value;
-    final presentMarks = studentAttendance
-        .where((record) => record.status == 'present')
-        .length;
-    final absentMarks = studentAttendance
-        .where((record) => record.status == 'absent')
-        .length;
-    final upcomingStudentSessions =
-        studentSessions
-            .where((session) => session.endsAt.isAfter(DateTime.now()))
-            .toList()
-          ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
-    final teacherSessions = teacherData?.sessions ?? const [];
-    final teacherLearnerCount = teacherData?.learners.length ?? 0;
-    final teacherMarks =
-        teacherData?.attendance.values
-            .expand((session) => session.values)
-            .toList() ??
-        const <String>[];
-    final teacherPresentCount = teacherMarks
-        .where((status) => status == 'present')
-        .length;
-    final teacherAbsentCount = teacherMarks
-        .where((status) => status == 'absent')
-        .length;
-    final teacherMarkedCount = teacherPresentCount + teacherAbsentCount;
-    final teacherAttendancePercent = teacherMarkedCount == 0
-        ? 0
-        : (teacherPresentCount * 100 / teacherMarkedCount).round();
-    final todayTeacherSessions = teacherSessions
+    final todaySessions = data.sessions
         .where((session) => DateUtils.isSameDay(session.date, today))
-        .toList();
-    final pendingTeacherSessions = teacherSessions.where((session) {
-      final markedCount = teacherData?.attendance[session.id]?.length ?? 0;
-      return !session.date.isAfter(today) && markedCount < teacherLearnerCount;
-    }).toList();
-    final upcomingTeacherSessions =
-        teacherSessions.where((session) => session.date.isAfter(today)).toList()
-          ..sort((a, b) => a.date.compareTo(b.date));
-    final teacherCourseCount =
-        teacherData?.batches.map((batch) => batch.courseId).toSet().length ?? 0;
+        .toList()
+      ..sort((a, b) => a.startTime.compareTo(b.startTime));
+    final upcomingLive = data.liveClasses
+        .where((session) => !session.date.isBefore(today))
+        .toList()
+      ..sort((a, b) => a.date.compareTo(b.date));
+
+    final pendingToday = todaySessions.where((session) {
+      final marked = data.attendance[session.id]?.length ?? 0;
+      return marked < data.learners
+          .where((learner) => learner.batchId == session.batchId)
+          .length;
+    }).length;
+    final completedToday = todaySessions.length - pendingToday;
+    final subjectCount =
+        teacherAcademic.courses.map((course) => course.id).toSet().length;
 
     return SingleChildScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: responsivePagePadding(context),
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1120),
+          constraints: const BoxConstraints(maxWidth: 760),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                '${_isStudent ? 'Student' : 'Teacher'}  /  Dashboard',
-                style: theme.textTheme.bodySmall,
+              _TeacherGreeting(
+                firstName: firstName,
+                notificationCount: notifications.length,
+                onNotifications: () => onNavigate('notifications'),
               ),
-              const SizedBox(height: 6),
-              Text(
-                title,
-                key: const ValueKey('dashboard-title'),
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontSize: 23,
-                  letterSpacing: -0.5,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                _isStudent
-                    ? 'Your courses, progress, and upcoming learning activity.'
-                    : 'Your assigned classes, attendance, and teaching activity.',
-                style: theme.textTheme.bodyMedium,
-              ),
-              const SizedBox(height: 10),
-              _FigmaDashboardHero(
-                role: _isStudent ? 'Learning workspace' : 'Faculty workspace',
-                name: name,
-                isStudent: _isStudent,
-              ),
-              const SizedBox(height: 10),
-              if (_isStudent) ...[
-                _ResponsiveGrid(
-                  minItemWidth: 172,
-                  children: [
-                    _MetricCard(
-                      label: 'Total attendance',
-                      value: '${studentAttendance.length}',
-                      detail: studentAttendance.isEmpty
-                          ? 'No recorded marks'
-                          : '$presentMarks present · $absentMarks absent',
-                      icon: Icons.fact_check_outlined,
-                      tone: _MetricTone.purple,
-                      onTap: () => onNavigate('my-attendance'),
-                    ),
-                    _MetricCard(
-                      label: 'Enrolled courses',
-                      value: '${studentCourses.length}',
-                      detail:
-                          '${studentBatches.length} enrolled ${studentBatches.length == 1 ? 'batch' : 'batches'}',
-                      icon: Icons.menu_book_outlined,
-                      tone: _MetricTone.blue,
-                      onTap: () => onNavigate('my-courses'),
-                    ),
-                    _MetricCard(
-                      label: 'Upcoming classes',
-                      value: '${upcomingStudentSessions.length}',
-                      detail: 'Scheduled sessions',
-                      icon: Icons.calendar_month_outlined,
-                      tone: _MetricTone.green,
-                      onTap: () => onNavigate('my-timetable'),
-                    ),
-                    _MetricCard(
-                      label: 'Pending assignments',
-                      value: pendingStudentAssignments?.toString() ?? '—',
-                      detail: pendingStudentAssignments == null
-                          ? 'Loading assignment status'
-                          : pendingStudentAssignments == 0
-                          ? 'You’re all caught up'
-                          : 'Awaiting your submission',
-                      icon: Icons.assignment_outlined,
-                      tone: _MetricTone.orange,
-                      onTap: () => onNavigate('assignments'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                _StudentAcademicOverview(
-                  sessions: upcomingStudentSessions,
-                  pendingAssignments: pendingStudentAssignments,
-                  attendancePercentage: studentAttendance.isEmpty
-                      ? null
-                      : (presentMarks * 100 / studentAttendance.length).round(),
-                  presentCount: presentMarks,
-                  absentCount: absentMarks,
-                  onNavigate: onNavigate,
-                  localizations: localizations,
-                ),
-                const SizedBox(height: 12),
-                _QuickActions(
-                  title: 'Quick actions',
-                  actions: const [
-                    _QuickActionData(
-                      'My batches',
-                      'my-batches',
-                      Icons.groups_2_outlined,
-                    ),
-                    _QuickActionData(
-                      'Live classes',
-                      'live-classes',
-                      Icons.videocam_outlined,
-                    ),
-                    _QuickActionData(
-                      'Notes',
-                      'study-materials',
-                      Icons.download_outlined,
-                    ),
-                    _QuickActionData(
-                      'Fees',
-                      'fees',
-                      Icons.receipt_long_outlined,
-                    ),
-                  ],
-                  onNavigate: onNavigate,
-                ),
-              ] else ...[
-                _TeacherWelcome(name: name, email: email),
-                const SizedBox(height: 12),
-                _ResponsiveGrid(
-                  minItemWidth: 155,
-                  children: [
-                    _MetricCard(
-                      label: 'Assigned courses',
-                      value: '$teacherCourseCount',
-                      detail: 'Linked to assigned batches',
-                      icon: Icons.menu_book_outlined,
-                      tone: _MetricTone.purple,
-                    ),
-                    _MetricCard(
-                      label: 'Assigned learners',
-                      value: '$teacherLearnerCount',
-                      detail: 'Anonymized roster count',
-                      icon: Icons.people_outline,
-                      tone: _MetricTone.blue,
-                    ),
-                    _MetricCard(
-                      label: "Today's classes",
-                      value: '${todayTeacherSessions.length}',
-                      detail: todayTeacherSessions.isEmpty
-                          ? 'No sessions today'
-                          : 'Scheduled for today',
-                      icon: Icons.calendar_month_outlined,
-                      tone: _MetricTone.green,
-                    ),
-                    _MetricCard(
-                      label: 'Pending attendance',
-                      value: '${pendingTeacherSessions.length}',
-                      detail: 'Existing sessions only',
-                      icon: Icons.fact_check_outlined,
-                      tone: _MetricTone.orange,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                _ResponsiveGrid(
-                  minItemWidth: 360,
-                  children: [
-                    _DashboardPanel(
-                      title: 'Attendance overview',
-                      subtitle: 'Assigned-batch marks only',
-                      child: _AttendanceSummary(
-                        percentage: teacherAttendancePercent,
-                        present: teacherPresentCount,
-                        absent: teacherAbsentCount,
-                        note:
-                            'Aggregate local records for your assigned batches.',
-                      ),
-                    ),
-                    _DashboardPanel(
-                      title: "Today's schedule",
-                      subtitle: localizations.formatFullDate(today),
-                      child: todayTeacherSessions.isEmpty
-                          ? const _ActivityRow(
-                              title: 'No classes scheduled',
-                              detail: 'No assigned sessions today.',
-                              meta: 'Today',
-                              icon: Icons.event_available_outlined,
-                            )
-                          : Column(
-                              children: todayTeacherSessions.map((session) {
-                                return _ActivityRow(
-                                  title: session.topic,
-                                  detail:
-                                      '${session.courseName} · ${session.batchName}',
-                                  meta:
-                                      'Today · ${localizations.formatTimeOfDay(_dashboardTime(session.startTime))} – ${localizations.formatTimeOfDay(_dashboardTime(session.endTime))}',
-                                  icon: Icons.functions,
-                                );
-                              }).toList(),
+              Transform.translate(
+                offset: const Offset(0, -12),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _MetricTile(
+                              title: 'Students',
+                              value: '${data.learners.length}',
+                              icon: Icons.people_rounded,
+                              onTap: () => _navigate(context, 'my-students'),
                             ),
-                    ),
-                    _DashboardPanel(
-                      title: 'Pending tasks',
-                      subtitle: 'Attendance for existing sessions',
-                      child: pendingTeacherSessions.isEmpty
-                          ? const _ActivityRow(
-                              title: 'Attendance up to date',
-                              detail: 'No past or current sessions need marks.',
-                              meta: 'Assigned sessions',
-                              icon: Icons.task_alt_outlined,
-                            )
-                          : _ActivityRow(
-                              title: 'Review session attendance',
-                              detail:
-                                  '${teacherData?.attendance[pendingTeacherSessions.first.id]?.length ?? 0} of $teacherLearnerCount assigned learners marked',
-                              meta:
-                                  '${pendingTeacherSessions.first.courseName} · ${pendingTeacherSessions.first.batchName}',
-                              icon: Icons.pending_actions_outlined,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _MetricTile(
+                              title: 'Batches',
+                              value: '${data.batches.length}',
+                              icon: Icons.groups_rounded,
+                              onTap: () => _navigate(context, 'my-batches'),
                             ),
-                    ),
-                    _DashboardPanel(
-                      title: 'Upcoming sessions',
-                      subtitle: 'Schedule metadata for assigned batches',
-                      child: upcomingTeacherSessions.isEmpty
-                          ? const _ActivityRow(
-                              title: 'No upcoming sessions',
-                              detail:
-                                  'No future assigned sessions are recorded.',
-                              meta: 'Assigned schedule',
-                              icon: Icons.calendar_today_outlined,
-                            )
-                          : _ActivityRow(
-                              title: upcomingTeacherSessions.first.topic,
-                              detail:
-                                  '${upcomingTeacherSessions.first.courseName} · ${upcomingTeacherSessions.first.batchName}',
-                              meta:
-                                  '${localizations.formatMediumDate(upcomingTeacherSessions.first.date)} · ${localizations.formatTimeOfDay(_dashboardTime(upcomingTeacherSessions.first.startTime))} – ${localizations.formatTimeOfDay(_dashboardTime(upcomingTeacherSessions.first.endTime))}',
-                              icon: Icons.calendar_today_outlined,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _MetricTile(
+                              title: 'Subjects',
+                              value: '$subjectCount',
+                              icon: Icons.menu_book_rounded,
+                              onTap: () => _navigate(context, 'my-courses'),
                             ),
-                    ),
-                    _DashboardPanel(
-                      title: 'Notifications',
-                      subtitle: 'Reminders for your account',
-                      child: _ActivityRow(
-                        title: pendingTeacherSessions.isEmpty
-                            ? 'You are all caught up'
-                            : 'Attendance needs review',
-                        detail: pendingTeacherSessions.isEmpty
-                            ? 'No pending attendance in assigned sessions.'
-                            : '${pendingTeacherSessions.length} assigned session${pendingTeacherSessions.length == 1 ? '' : 's'} need attendance marks.',
-                        meta: 'Local records',
-                        icon: Icons.notifications_none_outlined,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _MetricTile(
+                              title: 'Today',
+                              value: '${todaySessions.length}',
+                              icon: Icons.schedule_rounded,
+                              onTap: () => _navigate(context, 'my-timetable'),
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                    _DashboardPanel(
-                      title: 'Teaching insights',
-                      subtitle: 'Summaries from your schedule and attendance',
-                      child: _ActivityRow(
-                        title: 'Attendance summary',
-                        detail:
-                            '$teacherPresentCount of $teacherMarkedCount recorded marks are present.',
-                        meta: 'Generated from assigned local records',
-                        icon: Icons.insights_outlined,
+                      const SizedBox(height: 14),
+                      _SectionHeading(
+                        title: "Today's Timetable",
+                        action: 'View all',
+                        onTap: () => _navigate(context, 'my-timetable'),
                       ),
-                    ),
-                    _QuickActions(
-                      title: 'Quick actions',
-                      actions: const [
-                        _QuickActionData(
-                          'My Students',
-                          'my-students',
-                          Icons.people_outline,
-                        ),
-                        _QuickActionData(
-                          'My Batches',
-                          'my-batches',
-                          Icons.groups_2_outlined,
-                        ),
-                        _QuickActionData(
-                          'Mark attendance',
-                          'attendance',
-                          Icons.fact_check_outlined,
-                        ),
-                        _QuickActionData(
-                          'My Timetable',
-                          'my-timetable',
-                          Icons.calendar_month_outlined,
-                        ),
-                        _QuickActionData(
-                          'Live Classes',
-                          'live-classes',
-                          Icons.videocam_outlined,
-                        ),
-                        _QuickActionData(
-                          'Assignments',
-                          'assignments',
-                          Icons.assignment_outlined,
-                        ),
-                        _QuickActionData(
-                          'Course Content',
-                          'course-content',
-                          Icons.library_books_outlined,
-                        ),
-                        _QuickActionData(
-                          'My Courses',
-                          'my-courses',
-                          Icons.menu_book_outlined,
-                        ),
-                        _QuickActionData(
-                          'Study Materials',
-                          'study-materials',
-                          Icons.folder_outlined,
-                        ),
-                        _QuickActionData(
-                          'Notifications',
-                          'notifications',
-                          Icons.notifications_none_outlined,
-                        ),
-                        _QuickActionData(
-                          'My Profile',
-                          'my-profile',
-                          Icons.person_outline,
-                        ),
-                      ],
-                      onNavigate: onNavigate,
-                    ),
-                  ],
-                ),
-              ],
-              const SizedBox(height: 12),
-              Center(
-                child: Text(
-                  'Skillora Institute ERP',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: colors.onSurfaceVariant,
+                      const SizedBox(height: 7),
+                      if (todaySessions.isEmpty)
+                        const _EmptyCard(
+                          icon: Icons.event_available_rounded,
+                          title: 'No classes scheduled',
+                          detail: 'You have no timetable entries for today.',
+                        )
+                      else
+                        for (final session in todaySessions.take(4))
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 7),
+                            child: _TimetableTile(
+                              session: session,
+                              onTap: () =>
+                                  _navigate(context, 'my-timetable'),
+                            ),
+                          ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _SummaryCard(
+                              title: 'Attendance',
+                              icon: Icons.fact_check_rounded,
+                              lines: [
+                                '$pendingToday pending',
+                                '$completedToday completed',
+                              ],
+                              action: 'Mark attendance',
+                              onAction: () =>
+                                  _navigate(context, 'attendance'),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _SummaryCard(
+                              title: 'Assignments',
+                              icon: Icons.assignment_rounded,
+                              lines: [
+                                '${teacherAssignments.length} active',
+                                'Review submissions',
+                              ],
+                              action: 'Review',
+                              onAction: () =>
+                                  _navigate(context, 'assignments'),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      _SectionHeading(
+                        title: 'Academic Work',
+                        action: 'Manage',
+                        onTap: () => _navigate(context, 'my-courses'),
+                      ),
+                      const SizedBox(height: 7),
+                      GridView.count(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        crossAxisCount: 3,
+                        mainAxisSpacing: 8,
+                        crossAxisSpacing: 8,
+                        childAspectRatio:
+                            MediaQuery.sizeOf(context).width < 370 ? 1 : 1.12,
+                        children: [
+                          _ActionTile(
+                            label: 'My Students',
+                            icon: Icons.people_rounded,
+                            onTap: () => _navigate(context, 'my-students'),
+                          ),
+                          _ActionTile(
+                            label: 'My Courses',
+                            icon: Icons.menu_book_rounded,
+                            onTap: () => _navigate(context, 'my-courses'),
+                          ),
+                          _ActionTile(
+                            label: 'Study\nMaterials',
+                            icon: Icons.download_rounded,
+                            onTap: () =>
+                                _navigate(context, 'study-materials'),
+                          ),
+                          _ActionTile(
+                            label: 'Assignments',
+                            icon: Icons.assignment_rounded,
+                            onTap: () => _navigate(context, 'assignments'),
+                          ),
+                          _ActionTile(
+                            label: 'Live Classes',
+                            icon: Icons.videocam_rounded,
+                            onTap: () => _navigate(context, 'live-classes'),
+                          ),
+                          _ActionTile(
+                            label: 'Profile',
+                            icon: Icons.person_rounded,
+                            onTap: () => _navigate(context, 'my-profile'),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      _SectionHeading(
+                        title: 'Upcoming Live Classes',
+                        action: 'View all',
+                        onTap: () => _navigate(context, 'live-classes'),
+                      ),
+                      const SizedBox(height: 7),
+                      if (upcomingLive.isEmpty)
+                        const _EmptyCard(
+                          icon: Icons.videocam_off_rounded,
+                          title: 'No upcoming live classes',
+                          detail: 'Scheduled live classes will appear here.',
+                        )
+                      else
+                        for (final live in upcomingLive.take(3))
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 7),
+                            child: _LiveTile(
+                              live: live,
+                              onTap: () =>
+                                  _navigate(context, 'live-classes'),
+                            ),
+                          ),
+                      const SizedBox(height: 14),
+                      _SectionHeading(
+                        title: 'Academic Announcements',
+                        action: 'View all',
+                        onTap: () => _navigate(context, 'notifications'),
+                      ),
+                      const SizedBox(height: 7),
+                      if (notifications.isEmpty)
+                        const _EmptyCard(
+                          icon: Icons.campaign_rounded,
+                          title: 'No announcements',
+                          detail: 'New academic updates will appear here.',
+                        )
+                      else
+                        for (final notification in notifications.take(3))
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 7),
+                            child: _UpdateTile(
+                              title: notification.title,
+                              detail: notification.message,
+                              onTap: () =>
+                                  _navigate(context, 'notifications'),
+                            ),
+                          ),
+                    ],
                   ),
                 ),
               ),
@@ -439,97 +310,34 @@ class RoleDashboardScreen extends ConsumerWidget {
       ),
     );
   }
+
+  void _navigate(BuildContext context, String route) => onNavigate(route);
 }
 
-class _TeacherWelcome extends StatelessWidget {
-  const _TeacherWelcome({required this.name, required this.email});
-
-  final String name;
-  final String email;
-
-  @override
-  Widget build(BuildContext context) {
-    return _DashboardPanel(
-      title: 'Teaching overview',
-      subtitle: email,
-      child: Row(
-        children: [
-          const _ProfileAvatar(initials: 'TD'),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Text(name, style: Theme.of(context).textTheme.titleMedium),
-          ),
-          Icon(
-            Icons.school_outlined,
-            color: Theme.of(context).colorScheme.primary,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ProfileAvatar extends StatelessWidget {
-  const _ProfileAvatar({required this.initials});
-
-  final String initials;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.primary;
-    return Container(
-      width: 48,
-      height: 48,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(colors: [color.withValues(alpha: 0.7), color]),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Text(
-        initials,
-        style: const TextStyle(
-          color: Colors.white,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
-  }
-}
-
-class _FigmaDashboardHero extends StatelessWidget {
-  const _FigmaDashboardHero({
-    required this.role,
-    required this.name,
-    required this.isStudent,
+class _TeacherGreeting extends StatelessWidget {
+  const _TeacherGreeting({
+    required this.firstName,
+    required this.notificationCount,
+    required this.onNotifications,
   });
 
-  final String role;
-  final String name;
-  final bool isStudent;
+  final String firstName;
+  final int notificationCount;
+  final VoidCallback onNotifications;
 
   @override
   Widget build(BuildContext context) {
-    final firstName = name.split(' ').first;
+    final hour = TimeOfDay.now().hour;
+    final greeting =
+        hour < 12 ? 'Good morning,' : hour < 17 ? 'Good afternoon,' : 'Good evening,';
     return Container(
-      width: double.infinity,
-      constraints: BoxConstraints(minHeight: isStudent ? 100 : 112),
-      padding: EdgeInsets.fromLTRB(
-        16,
-        isStudent ? 14 : 18,
-        16,
-        isStudent ? 14 : 18,
-      ),
-      decoration: BoxDecoration(
+      height: 132,
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 28),
+      decoration: const BoxDecoration(
         gradient: LinearGradient(
+          colors: [Color(0xFF0A2A66), skilloraNavy],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: isStudent
-              ? const [Color(0xFF373779), Color(0xFF514EB2)]
-              : const [Color(0xFF17445B), Color(0xFF276A7C)],
-        ),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: isStudent ? const Color(0xFF6764C4) : const Color(0xFF478B9B),
         ),
       ),
       child: Row(
@@ -537,61 +345,47 @@ class _FigmaDashboardHero extends StatelessWidget {
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(
-                  role.toUpperCase(),
+                  greeting,
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: .88),
+                    fontSize: 15,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '$firstName 👋',
+                  key: const ValueKey('dashboard-title'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    color: Color(0xFFEEEBFF),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.1,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Hello, $firstName!',
-                  style: TextStyle(
                     color: Colors.white,
-                    fontSize: isStudent ? 22 : 24,
-                    height: 1.05,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  isStudent
-                      ? 'Here’s what’s ahead on your learning journey.'
-                      : 'Here’s what’s happening in your classes.',
-                  style: TextStyle(
-                    color: Color(0xFFEFEDFF),
-                    fontSize: isStudent ? 12 : 14,
-                    height: 1.3,
+                    fontSize: 26,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -.5,
                   ),
                 ),
               ],
             ),
           ),
-          Container(
-            width: isStudent ? 54 : 72,
-            height: isStudent ? 54 : 72,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color:
-                  (isStudent
-                          ? const Color(0xFF8581EF)
-                          : const Color(0xFF70C5CC))
-                      .withValues(alpha: 0.2),
-              border: Border.all(
-                color: isStudent
-                    ? const Color(0xFFA9A5FA)
-                    : const Color(0xFF8AD7D8),
+          IconButton(
+            onPressed: onNotifications,
+            icon: Badge(
+              isLabelVisible: notificationCount > 0,
+              label: Text('$notificationCount'),
+              child: const Icon(
+                Icons.notifications_none_rounded,
+                color: Colors.white,
               ),
             ),
-            child: Icon(
-              Icons.school_outlined,
-              color: Colors.white,
-              size: isStudent ? 27 : 34,
-            ),
+          ),
+          const SizedBox(width: 4),
+          const CircleAvatar(
+            radius: 21,
+            backgroundColor: skilloraGold,
+            child: Icon(Icons.person_rounded, color: skilloraNavy),
           ),
         ],
       ),
@@ -599,300 +393,224 @@ class _FigmaDashboardHero extends StatelessWidget {
   }
 }
 
-enum _MetricTone { purple, blue, green, orange }
-
-class _MetricCard extends StatelessWidget {
-  const _MetricCard({
-    required this.label,
+class _MetricTile extends StatelessWidget {
+  const _MetricTile({
+    required this.title,
     required this.value,
-    required this.detail,
     required this.icon,
-    required this.tone,
-    this.onTap,
-    this.compact = false,
+    required this.onTap,
   });
 
-  final String label;
+  final String title;
   final String value;
-  final String detail;
   final IconData icon;
-  final _MetricTone tone;
-  final VoidCallback? onTap;
-  final bool compact;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final accent = switch (tone) {
-      _MetricTone.purple => colors.primary,
-      _MetricTone.blue => const Color(0xFF3B82F6),
-      _MetricTone.green => const Color(0xFF16A36A),
-      _MetricTone.orange => const Color(0xFFEA8A20),
-    };
-    final iconBadge = Container(
-      width: compact ? 32 : 38,
-      height: compact ? 32 : 38,
-      decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      alignment: Alignment.center,
-      child: Icon(icon, size: compact ? 17 : 19, color: accent),
-    );
-    final content = compact
-        ? Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          height: 82,
+          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFFE1E7F0)),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              iconBadge,
-              const SizedBox(width: 7),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      label,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        fontSize: 10,
-                        height: 1.05,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      value,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        color: accent,
-                        fontSize: 21,
-                        height: 1.05,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    Text(
-                      detail,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        fontSize: 9.5,
-                        height: 1.05,
-                      ),
-                    ),
-                  ],
+              Icon(icon, color: skilloraBlue, size: 20),
+              const SizedBox(height: 3),
+              Text(
+                value,
+                style: const TextStyle(
+                  color: skilloraNavy,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Color(0xFF475569),
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ],
-          )
-        : Row(
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SectionHeading extends StatelessWidget {
+  const _SectionHeading({
+    required this.title,
+    required this.action,
+    required this.onTap,
+  });
+
+  final String title;
+  final String action;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            title,
+            style: const TextStyle(
+              color: skilloraNavy,
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+        TextButton(onPressed: onTap, child: Text('$action →')),
+      ],
+    );
+  }
+}
+
+class _TimetableTile extends StatelessWidget {
+  const _TimetableTile({required this.session, required this.onTap});
+
+  final dynamic session;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(13),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(13),
+        child: Container(
+          padding: const EdgeInsets.all(11),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(13),
+            border: Border.all(color: const Color(0xFFE1E7F0)),
+          ),
+          child: Row(
             children: [
-              iconBadge,
+              Container(
+                width: 5,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: skilloraBlue,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      label,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      value,
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        color: accent,
-                        fontSize: 23,
-                        height: 1.1,
+                      session.topic as String,
+                      style: const TextStyle(
+                        color: skilloraNavy,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                     Text(
-                      detail,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall,
+                      '${session.courseName} · ${session.batchName}',
+                      style: const TextStyle(
+                        color: Color(0xFF64748B),
+                        fontSize: 11.5,
+                      ),
                     ),
                   ],
                 ),
               ),
+              Text(
+                '${session.startTime}\n${session.endTime}',
+                textAlign: TextAlign.right,
+                style: const TextStyle(
+                  color: skilloraNavy,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ],
-          );
-    final card = Card(
-      clipBehavior: Clip.antiAlias,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: compact ? 82 : 76),
-        child: Padding(
-          padding: EdgeInsets.all(compact ? 11 : 12),
-          child: content,
+          ),
         ),
       ),
     );
-    return onTap == null
-        ? card
-        : InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(18),
-            child: card,
-          );
   }
 }
 
-class _StudentAcademicOverview extends StatelessWidget {
-  const _StudentAcademicOverview({
-    required this.sessions,
-    required this.pendingAssignments,
-    required this.attendancePercentage,
-    required this.presentCount,
-    required this.absentCount,
-    required this.onNavigate,
-    required this.localizations,
+class _SummaryCard extends StatelessWidget {
+  const _SummaryCard({
+    required this.title,
+    required this.icon,
+    required this.lines,
+    required this.action,
+    required this.onAction,
   });
 
-  final List<LocalClassSession> sessions;
-  final int? pendingAssignments;
-  final int? attendancePercentage;
-  final int presentCount;
-  final int absentCount;
-  final ValueChanged<String> onNavigate;
-  final MaterialLocalizations localizations;
+  final String title;
+  final IconData icon;
+  final List<String> lines;
+  final String action;
+  final VoidCallback onAction;
 
   @override
   Widget build(BuildContext context) {
-    final nextSession = sessions.isEmpty ? null : sessions.first;
-    return Card(
-      clipBehavior: Clip.antiAlias,
+    return Container(
+      height: 160,
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE1E7F0)),
+      ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          InkWell(
-            onTap: () => onNavigate('my-timetable'),
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Row(
-                children: [
-                  _AcademicIcon(
-                    icon: Icons.calendar_month_outlined,
-                    color: Theme.of(context).colorScheme.primary,
+          Row(
+            children: [
+              Icon(icon, color: skilloraBlue, size: 20),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  title,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: skilloraNavy,
+                    fontWeight: FontWeight.w800,
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Next class',
-                          style: Theme.of(context).textTheme.labelLarge,
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          nextSession == null
-                              ? 'No upcoming class'
-                              : '${nextSession.subject} · ${DateUtils.isSameDay(nextSession.startsAt, DateTime.now()) ? 'Today' : localizations.formatShortDate(nextSession.startsAt)} · ${localizations.formatTimeOfDay(TimeOfDay.fromDateTime(nextSession.startsAt))}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Icon(Icons.chevron_right),
-                ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 7),
+          for (final line in lines)
+            Text(
+              line,
+              style: const TextStyle(
+                color: Color(0xFF475569),
+                fontSize: 11,
               ),
             ),
-          ),
-          const Divider(height: 1),
-          InkWell(
-            onTap: () => onNavigate('assignments'),
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Row(
-                children: [
-                  const _AcademicIcon(
-                    icon: Icons.assignment_outlined,
-                    color: Color(0xFFEA8A20),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Assignments',
-                          style: Theme.of(context).textTheme.labelLarge,
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          pendingAssignments == null
-                              ? 'Checking assignment status…'
-                              : pendingAssignments == 0
-                              ? 'No outstanding submissions'
-                              : '$pendingAssignments awaiting submission',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Icon(Icons.chevron_right),
-                ],
-              ),
-            ),
-          ),
-          const Divider(height: 1),
-          InkWell(
-            onTap: () => onNavigate('my-attendance'),
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Row(
-                children: [
-                  const _AcademicIcon(
-                    icon: Icons.fact_check_outlined,
-                    color: Color(0xFF16A36A),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Attendance',
-                          style: Theme.of(context).textTheme.labelLarge,
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          attendancePercentage == null
-                              ? 'No recorded marks'
-                              : '$attendancePercentage% attendance',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                        if (attendancePercentage != null) ...[
-                          const SizedBox(height: 7),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 5,
-                            children: [
-                              _AttendanceCountBadge(
-                                label: 'Present',
-                                count: presentCount,
-                                color: Theme.of(context).colorScheme.tertiary,
-                              ),
-                              _AttendanceCountBadge(
-                                label: 'Absent',
-                                count: absentCount,
-                                color: Theme.of(context).colorScheme.error,
-                              ),
-                            ],
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  const Icon(Icons.chevron_right),
-                ],
-              ),
+          const Spacer(),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              onPressed: onAction,
+              child: Text(action, maxLines: 1),
             ),
           ),
         ],
@@ -901,265 +619,196 @@ class _StudentAcademicOverview extends StatelessWidget {
   }
 }
 
-class _AcademicIcon extends StatelessWidget {
-  const _AcademicIcon({required this.icon, required this.color});
-  final IconData icon;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 38,
-    height: 38,
-    decoration: BoxDecoration(
-      color: color.withValues(alpha: 0.12),
-      borderRadius: BorderRadius.circular(12),
-    ),
-    alignment: Alignment.center,
-    child: Icon(icon, color: color, size: 20),
-  );
-}
-
-class _AttendanceCountBadge extends StatelessWidget {
-  const _AttendanceCountBadge({
+class _ActionTile extends StatelessWidget {
+  const _ActionTile({
     required this.label,
-    required this.count,
-    required this.color,
+    required this.icon,
+    required this.onTap,
   });
 
   final String label;
-  final int count;
-  final Color color;
+  final IconData icon;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(
-        '$label $count',
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: color,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
-  }
-}
-
-class _DashboardPanel extends StatelessWidget {
-  const _DashboardPanel({
-    required this.title,
-    required this.subtitle,
-    required this.child,
-  });
-
-  final String title;
-  final String subtitle;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 2),
-            Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
-            const SizedBox(height: 10),
-            child,
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ResponsiveGrid extends StatelessWidget {
-  const _ResponsiveGrid({required this.children, required this.minItemWidth});
-
-  final List<Widget> children;
-  final double minItemWidth;
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        const spacing = 8.0;
-        final columns = (constraints.maxWidth / minItemWidth).floor().clamp(
-          1,
-          4,
-        );
-        final itemWidth =
-            (constraints.maxWidth - spacing * (columns - 1)) / columns;
-        return Wrap(
-          spacing: spacing,
-          runSpacing: spacing,
-          children: children
-              .map((child) => SizedBox(width: itemWidth, child: child))
-              .toList(),
-        );
-      },
-    );
-  }
-}
-
-class _AttendanceSummary extends StatelessWidget {
-  const _AttendanceSummary({
-    required this.percentage,
-    required this.present,
-    required this.absent,
-    required this.note,
-  });
-
-  final int percentage;
-  final int present;
-  final int absent;
-  final String note;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Wrap(
-          crossAxisAlignment: WrapCrossAlignment.end,
-          spacing: 10,
-          children: [
-            Text(
-              '$percentage%',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                color: colors.primary,
-                fontSize: 28,
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFFE1E7F0)),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, color: skilloraBlue),
+              const SizedBox(height: 5),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: skilloraNavy,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Text(
-                '$present present · $absent absent',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(8),
-          child: LinearProgressIndicator(
-            value: percentage / 100,
-            minHeight: 8,
-            backgroundColor: colors.primary.withValues(alpha: 0.12),
+            ],
           ),
         ),
-        const SizedBox(height: 9),
-        Text(note, style: Theme.of(context).textTheme.bodySmall),
-      ],
+      ),
     );
   }
 }
 
-class _ActivityRow extends StatelessWidget {
-  const _ActivityRow({
+class _LiveTile extends StatelessWidget {
+  const _LiveTile({required this.live, required this.onTap});
+
+  final dynamic live;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(13),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(13),
+        child: Container(
+          padding: const EdgeInsets.all(11),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(13),
+            border: Border.all(color: const Color(0xFFE1E7F0)),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.videocam_rounded, color: Color(0xFFDC2626)),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      live.title as String,
+                      style: const TextStyle(
+                        color: skilloraNavy,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      '${live.courseName} · ${live.batchName}',
+                      style: const TextStyle(
+                        color: Color(0xFF64748B),
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Text(
+                '${live.startTime}',
+                style: const TextStyle(
+                  color: skilloraNavy,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _UpdateTile extends StatelessWidget {
+  const _UpdateTile({
     required this.title,
     required this.detail,
-    required this.meta,
-    required this.icon,
+    required this.onTap,
   });
 
   final String title;
   final String detail;
-  final String meta;
-  final IconData icon;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(
-            color: colors.outlineVariant.withValues(alpha: 0.6),
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(13),
+      child: ListTile(
+        onTap: onTap,
+        leading: const CircleAvatar(
+          backgroundColor: Color(0xFFEAF1FF),
+          child: Icon(Icons.campaign_rounded, color: skilloraBlue),
+        ),
+        title: Text(
+          title,
+          style: const TextStyle(
+            color: skilloraNavy,
+            fontWeight: FontWeight.w800,
           ),
         ),
+        subtitle: Text(detail),
+        trailing: const Icon(Icons.chevron_right_rounded),
+      ),
+    );
+  }
+}
+
+class _EmptyCard extends StatelessWidget {
+  const _EmptyCard({
+    required this.icon,
+    required this.title,
+    required this.detail,
+  });
+
+  final IconData icon;
+  final String title;
+  final String detail;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: const Color(0xFFE1E7F0)),
       ),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 19, color: colors.primary),
+          Icon(icon, color: skilloraBlue),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: Theme.of(context).textTheme.labelLarge),
-                const SizedBox(height: 2),
-                Text(detail, style: Theme.of(context).textTheme.bodySmall),
-                const SizedBox(height: 2),
                 Text(
-                  meta,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodySmall?.copyWith(color: colors.primary),
+                  title,
+                  style: const TextStyle(
+                    color: skilloraNavy,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                Text(
+                  detail,
+                  style: const TextStyle(
+                    color: Color(0xFF64748B),
+                    fontSize: 11,
+                  ),
                 ),
               ],
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _QuickActionData {
-  const _QuickActionData(this.label, this.route, this.icon);
-
-  final String label;
-  final String route;
-  final IconData icon;
-}
-
-class _QuickActions extends StatelessWidget {
-  const _QuickActions({
-    required this.title,
-    required this.actions,
-    required this.onNavigate,
-  });
-
-  final String title;
-  final List<_QuickActionData> actions;
-  final ValueChanged<String> onNavigate;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return _DashboardPanel(
-      title: title,
-      subtitle: 'Open your portal tools',
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            for (var index = 0; index < actions.length; index++) ...[
-              if (index > 0) const SizedBox(width: 8),
-              OutlinedButton.icon(
-                onPressed: () => onNavigate(actions[index].route),
-                icon: Icon(
-                  actions[index].icon,
-                  size: 17,
-                  color: colors.primary,
-                ),
-                label: Text(actions[index].label),
-              ),
-            ],
-          ],
-        ),
       ),
     );
   }

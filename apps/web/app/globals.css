@@ -17,7 +17,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  main > :first-child {
+  main> :first-child {
     animation: portal-page-enter var(--portal-page-enter-duration, 180ms) ease-out both;
   }
 }

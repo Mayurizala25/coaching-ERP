@@ -6,6 +6,7 @@ import 'package:sqflite/sqflite.dart';
 import '../../data/local/models/learning_models.dart';
 import '../../data/local/providers.dart';
 import '../../shared/ui/page_layout.dart';
+import '../../shared/ui/skillora_brand.dart';
 import '../auth/auth_session_provider.dart';
 import '../auth/local_login_service.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -1389,6 +1390,7 @@ class _TeacherAssignmentsScreenState
       builder: (context) => _TeacherAssignmentFormDialog(batches: batches),
     );
     if (draft == null || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
     try {
       await ref
           .read(learningRepositoryProvider)
@@ -1401,13 +1403,13 @@ class _TeacherAssignmentsScreenState
           );
       ref.invalidate(teacherAssignmentsProvider);
       ref.invalidate(studentWorkProvider);
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger.showSnackBar(
         const SnackBar(
           content: Text('Assignment shared with its enrolled students.'),
         ),
       );
     } catch (error) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger.showSnackBar(
         SnackBar(content: Text('Unable to save the assignment: $error')),
       );
     }
@@ -1540,7 +1542,7 @@ class _TeacherAssignmentFormDialogState
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
-            value: _batchId,
+            initialValue: _batchId,
             decoration: const InputDecoration(labelText: 'Assigned batch'),
             items: widget.batches
                 .map(
@@ -2045,106 +2047,113 @@ class _TeacherBatchesScreenState extends ConsumerState<TeacherBatchesScreen> {
                       .toLowerCase()
                       .contains(query);
             }).toList();
+            final courseNames = {
+              for (final batch in data.batches) batch.courseId: batch.courseName,
+            };
 
-            return _TeacherPage(
-              breadcrumb: 'Teacher  /  My Batches',
-              title: 'My Batches',
-              titleKey: const ValueKey('teacher-my-batches-title'),
-              subtitle: 'Read-only batch details linked to your assignments.',
-              activeModule: 'my-batches',
-              onNavigate: widget.onNavigate,
-              notice:
-                  'Assigned batches only · Anonymized totals · No student identifiers or batch edits',
-              children: [
-                _Panel(
-                  title: 'Find assigned batches',
-                  subtitle:
-                      'Search and filter batches linked to your Teacher account.',
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _FilterGroup(
-                        title: 'Filter by assigned course',
-                        selected: _courseFilter,
-                        options: [
-                          ('', 'All assigned courses'),
-                          ...{
-                            for (final batch in data.batches)
-                              batch.courseId: batch.courseName,
-                          }.entries.map((entry) => (entry.key, entry.value)),
-                        ],
-                        onSelected: (value) =>
-                            setState(() => _courseFilter = value),
-                      ),
-                      const SizedBox(height: 10),
-                      TextField(
-                        key: const ValueKey('teacher-batch-search'),
-                        controller: _searchController,
-                        onChanged: (_) => setState(() {}),
-                        decoration: InputDecoration(
-                          prefixIcon: const Icon(Icons.search_rounded),
-                          hintText: 'Search batch or course',
-                          suffixIcon: _searchController.text.isEmpty
-                              ? null
-                              : IconButton(
-                                  tooltip: 'Clear search',
-                                  onPressed: () =>
-                                      setState(_searchController.clear),
-                                  icon: const Icon(Icons.close_rounded),
-                                ),
+            return SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 760),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 18),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'My Batches',
+                          key: ValueKey('teacher-my-batches-title'),
+                          style: TextStyle(
+                            color: skilloraNavy,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        '${batches.length} of ${data.batches.length} assigned batches',
-                        key: const ValueKey('teacher-batch-result-count'),
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
+                        const SizedBox(height: 3),
+                        Text(
+                          'Manage and review your assigned academic batches',
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                        const SizedBox(height: 12),
+                        TextField(
+                          key: const ValueKey('teacher-batch-search'),
+                          controller: _searchController,
+                          onChanged: (_) => setState(() {}),
+                          decoration: const InputDecoration(
+                            prefixIcon: Icon(Icons.search_rounded),
+                            hintText: 'Search by batch, course or code',
+                            filled: true,
+                            fillColor: Colors.white,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        SizedBox(
+                          height: 38,
+                          child: ListView(
+                            scrollDirection: Axis.horizontal,
+                            children: [
+                              _BatchFilterChip(
+                                label: 'All',
+                                selected: _courseFilter.isEmpty,
+                                onTap: () =>
+                                    setState(() => _courseFilter = ''),
+                              ),
+                              ...courseNames.entries.map(
+                                (entry) => _BatchFilterChip(
+                                  label: entry.value,
+                                  selected: _courseFilter == entry.key,
+                                  onTap: () => setState(
+                                    () => _courseFilter = entry.key,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          '${batches.length} of ${data.batches.length} assigned batches',
+                          key: const ValueKey('teacher-batch-result-count'),
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: 8),
+                        if (batches.isEmpty)
+                          const _EmptyState(
+                            icon: Icons.search_off_outlined,
+                            title: 'No assigned batches match',
+                            message: 'Try another search or course filter.',
+                          )
+                        else
+                          ...batches.map((batch) {
+                            final learners = data.learners
+                                .where((learner) =>
+                                    learner.batchId == batch.id)
+                                .length;
+                            final sessions = data.sessions
+                                .where((session) =>
+                                    session.batchId == batch.id)
+                                .length;
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: _BatchCard(
+                                batch: batch,
+                                learners: learners,
+                                sessions: sessions,
+                                onStudents: () =>
+                                    widget.onNavigate('my-students'),
+                                onTimetable: () =>
+                                    widget.onNavigate('my-timetable'),
+                                onAttendance: () =>
+                                    widget.onNavigate('attendance'),
+                              ),
+                            );
+                          }),
+                      ],
+                    ),
                   ),
                 ),
-                const SizedBox(height: 12),
-                if (batches.isEmpty)
-                  const _EmptyState(
-                    icon: Icons.search_off_outlined,
-                    title: 'No assigned batches match',
-                    message: 'Try another search or course filter.',
-                  )
-                else
-                  ...batches.map((batch) {
-                    final sessions = data.sessions
-                        .where((session) => session.batchId == batch.id)
-                        .length;
-                    final learners = data.learners
-                        .where((learner) => learner.batchId == batch.id)
-                        .length;
-                    return _Panel(
-                      title: batch.name,
-                      subtitle: batch.courseName,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _MetadataDetail(
-                            label: 'Course',
-                            value: batch.courseName,
-                          ),
-                          _MetadataDetail(
-                            label: 'Assigned learners',
-                            value: '$learners',
-                          ),
-                          _MetadataDetail(
-                            label: 'Recorded sessions',
-                            value: '$sessions',
-                          ),
-                          Text(
-                            'Schedule presence is derived from existing session records; no recurrence or batch status is inferred.',
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        ],
-                      ),
-                    );
-                  }),
-              ],
+              ),
             );
           },
           loading: () =>
@@ -2156,6 +2165,194 @@ class _TeacherBatchesScreenState extends ConsumerState<TeacherBatchesScreen> {
             ),
           ),
         );
+  }
+}
+
+class _BatchFilterChip extends StatelessWidget {
+  const _BatchFilterChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 7),
+      child: ChoiceChip(
+        label: Text(label),
+        selected: selected,
+        selectedColor: skilloraNavy,
+        labelStyle: TextStyle(
+          color: selected ? Colors.white : skilloraNavy,
+          fontWeight: FontWeight.w700,
+          fontSize: 11,
+        ),
+        onSelected: (_) => onTap(),
+      ),
+    );
+  }
+}
+
+class _BatchCard extends StatelessWidget {
+  const _BatchCard({
+    required this.batch,
+    required this.learners,
+    required this.sessions,
+    required this.onStudents,
+    required this.onTimetable,
+    required this.onAttendance,
+  });
+
+  final LocalTeacherAssignedBatch batch;
+  final int learners;
+  final int sessions;
+  final VoidCallback onStudents;
+  final VoidCallback onTimetable;
+  final VoidCallback onAttendance;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE1E7F0)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x10061B4A),
+            blurRadius: 8,
+            offset: Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: const BoxDecoration(
+              color: skilloraNavy,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  batch.name,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                Text(
+                  '${batch.courseName} · ${batch.code}',
+                  style: const TextStyle(
+                    color: Color(0xFFCBD5E1),
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: _BatchMetric(
+                        icon: Icons.people_rounded,
+                        value: '$learners',
+                        label: 'Students',
+                      ),
+                    ),
+                    Expanded(
+                      child: _BatchMetric(
+                        icon: Icons.calendar_month_rounded,
+                        value: '$sessions',
+                        label: 'Sessions',
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: onStudents,
+                      icon: const Icon(Icons.people_outline),
+                      label: const Text('Students'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: onTimetable,
+                      icon: const Icon(Icons.calendar_month_outlined),
+                      label: const Text('Timetable'),
+                    ),
+                    FilledButton.icon(
+                      onPressed: onAttendance,
+                      icon: const Icon(Icons.fact_check_outlined),
+                      label: const Text('Attendance'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BatchMetric extends StatelessWidget {
+  const _BatchMetric({
+    required this.icon,
+    required this.value,
+    required this.label,
+  });
+
+  final IconData icon;
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(icon, color: skilloraBlue, size: 20),
+        const SizedBox(width: 6),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              value,
+              style: const TextStyle(
+                color: skilloraNavy,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            Text(
+              label,
+              style: const TextStyle(
+                color: Color(0xFF64748B),
+                fontSize: 10,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
   }
 }
 
@@ -2171,228 +2368,439 @@ class TeacherTimetableScreen extends ConsumerStatefulWidget {
 
 class _TeacherTimetableScreenState
     extends ConsumerState<TeacherTimetableScreen> {
-  final _searchController = TextEditingController();
-  String _courseFilter = '';
-  String _batchFilter = '';
-  String _monthFilter = '';
-  String _selectedSessionId = '';
-
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
-  }
-
-  void _clearFilters() {
-    setState(() {
-      _searchController.clear();
-      _courseFilter = '';
-      _batchFilter = '';
-      _monthFilter = '';
-      _selectedSessionId = '';
-    });
-  }
+  DateTime? _selectedDate;
 
   @override
   Widget build(BuildContext context) {
-    final data = ref.watch(teacherOperationsDataProvider).asData?.value;
-    final assignedBatches =
-        data?.batches ?? const <LocalTeacherAssignedBatch>[];
-    final assignedSessions = data?.sessions ?? const <LocalTeacherSession>[];
-    final assignedBatchIds = assignedBatches.map((batch) => batch.id).toSet();
-    final filteredBatches = assignedBatches
-        .where(
-          (batch) => _courseFilter.isEmpty || batch.courseId == _courseFilter,
-        )
-        .toList();
-    final months =
-        assignedSessions
-            .where((session) => assignedBatchIds.contains(session.batchId))
-            .map((session) => _monthKey(session.date))
-            .toSet()
-            .toList()
-          ..sort((left, right) => right.compareTo(left));
-    final query = _searchController.text.trim().toLowerCase();
-    final sessions = assignedSessions.where((session) {
-      if (!assignedBatchIds.contains(session.batchId)) return false;
-      return (_courseFilter.isEmpty || session.courseId == _courseFilter) &&
-          (_batchFilter.isEmpty || session.batchId == _batchFilter) &&
-          (_monthFilter.isEmpty || _monthKey(session.date) == _monthFilter) &&
-          '${session.topic} ${_dateKey(session.date)} ${session.courseName} ${session.batchName}'
-              .toLowerCase()
-              .contains(query);
-    }).toList()..sort((left, right) => left.date.compareTo(right.date));
-    final selectedSession =
-        sessions
-            .where((session) => session.id == _selectedSessionId)
-            .firstOrNull ??
-        (sessions.isEmpty ? null : sessions.first);
+    final asyncData = ref.watch(teacherOperationsDataProvider);
+    if (asyncData.isLoading) {
+      return const Center(child: CircularProgressIndicator.adaptive());
+    }
+    if (asyncData.hasError) {
+      return Center(
+        child: Text('Unable to load timetable: ${asyncData.error}'),
+      );
+    }
+    final data = asyncData.value!;
+    final now = DateTime.now();
+    final selected = _selectedDate == null
+        ? DateUtils.dateOnly(now)
+        : DateUtils.dateOnly(_selectedDate!);
+    final weekStart = selected.subtract(Duration(days: selected.weekday - 1));
+    final weekDates = List.generate(7, (i) => weekStart.add(Duration(days: i)));
+    final sessions = data.sessions
+        .where((session) => DateUtils.isSameDay(session.date, selected))
+        .toList()
+      ..sort((a, b) => a.startTime.compareTo(b.startTime));
 
-    return _TeacherPage(
-      breadcrumb: 'Teacher  /  My Timetable',
-      title: 'My Timetable',
-      titleKey: const ValueKey('teacher-my-timetable-title'),
-      subtitle: 'Read-only session schedule for assigned batches.',
-      activeModule: 'my-timetable',
-      onNavigate: widget.onNavigate,
-      notice:
-          'Assigned sessions only · Existing dates and times · No recurrence or timezone is inferred',
-      children: [
-        _Panel(
-          title: 'Search & filter',
-          subtitle: 'Narrow your assigned schedule by course, batch, or month.',
+    return SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              TextField(
-                key: const ValueKey('teacher-timetable-search'),
-                controller: _searchController,
-                onChanged: (_) => setState(() => _selectedSessionId = ''),
-                decoration: InputDecoration(
-                  prefixIcon: const Icon(Icons.search_rounded),
-                  hintText: 'Search topic, course, batch, or date',
-                  suffixIcon: _searchController.text.isEmpty
-                      ? null
-                      : IconButton(
-                          tooltip: 'Clear search',
-                          onPressed: () => setState(() {
-                            _searchController.clear();
-                            _selectedSessionId = '';
-                          }),
-                          icon: const Icon(Icons.close_rounded),
+              Container(
+                margin: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: const Color(0xFFE1E7F0)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.calendar_month_rounded,
+                      color: skilloraBlue,
+                      size: 34,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'My Timetable',
+                            key: ValueKey('teacher-my-timetable-title'),
+                            style: TextStyle(
+                              color: skilloraNavy,
+                              fontSize: 20,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          Text(
+                            'Your classes schedule for this week',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEAF1FF),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        'Week ${_weekNumber(selected)}',
+                        style: const TextStyle(
+                          color: skilloraNavy,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 11,
                         ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 10),
-              _FilterGroup(
-                title: 'Filter by assigned course',
-                selected: _courseFilter,
-                options: [
-                  ('', 'All assigned courses'),
-                  ...{
-                    for (final batch in assignedBatches)
-                      batch.courseId: batch.courseName,
-                  }.entries.map((entry) => (entry.key, entry.value)),
-                ],
-                onSelected: (value) => setState(() {
-                  _courseFilter = value;
-                  _batchFilter = '';
-                  _selectedSessionId = '';
-                }),
+              SizedBox(
+                height: 66,
+                child: ListView.separated(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  scrollDirection: Axis.horizontal,
+                  itemCount: weekDates.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 7),
+                  itemBuilder: (context, index) {
+                    final date = weekDates[index];
+                    final selectedDay = DateUtils.isSameDay(date, selected);
+                    return InkWell(
+                      onTap: () =>
+                          setState(() => _selectedDate = date),
+                      borderRadius: BorderRadius.circular(13),
+                      child: Container(
+                        width: 72,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: selectedDay
+                              ? skilloraNavy
+                              : const Color(0xFFF1F5F9),
+                          borderRadius: BorderRadius.circular(13),
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              _weekday(date.weekday),
+                              style: TextStyle(
+                                color: selectedDay
+                                    ? Colors.white
+                                    : skilloraNavy,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            Text(
+                              '${date.day} ${_month(date.month)}',
+                              style: TextStyle(
+                                color: selectedDay
+                                    ? Colors.white70
+                                    : const Color(0xFF475569),
+                                fontSize: 10,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
               ),
-              const SizedBox(height: 6),
-              _FilterGroup(
-                title: 'Filter by assigned batch',
-                selected: _batchFilter,
-                options: [
-                  ('', 'All assigned batches'),
-                  ...filteredBatches.map((batch) => (batch.id, batch.name)),
-                ],
-                onSelected: (value) => setState(() {
-                  _batchFilter = value;
-                  _selectedSessionId = '';
-                }),
-              ),
-              const SizedBox(height: 6),
-              _FilterGroup(
-                title: 'Filter by month',
-                selected: _monthFilter,
-                options: [
-                  ('', 'All months'),
-                  ...months.map(
-                    (month) => (month, _monthLabel(context, month)),
-                  ),
-                ],
-                onSelected: (value) => setState(() {
-                  _monthFilter = value;
-                  _selectedSessionId = '';
-                }),
-              ),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '${sessions.length} assigned session${sessions.length == 1 ? '' : 's'}',
-                      key: const ValueKey('teacher-timetable-result-count'),
-                      style: Theme.of(context).textTheme.bodySmall,
+              const SizedBox(height: 14),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _formatSelectedDate(selected),
+                        style: const TextStyle(
+                          color: skilloraNavy,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                     ),
-                  ),
-                  TextButton.icon(
-                    key: const ValueKey('teacher-timetable-clear-filters'),
-                    onPressed: _clearFilters,
-                    icon: const Icon(Icons.filter_alt_off_outlined, size: 16),
-                    label: const Text('Reset'),
-                  ),
-                ],
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEAF1FF),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        '${sessions.length} Classes',
+                        style: const TextStyle(
+                          color: skilloraNavy,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: sessions.isEmpty
+                    ? const _TimetableEmpty()
+                    : Column(
+                        children: [
+                          for (final session in sessions)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: _TimetableClassCard(
+                                session: session,
+                                onJoin: () =>
+                                    widget.onNavigate('live-classes'),
+                                onDetails: () =>
+                                    widget.onNavigate('attendance'),
+                              ),
+                            ),
+                        ],
+                      ),
+              ),
+              const SizedBox(height: 10),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
+                child: _TimetableSummary(
+                  sessions: sessions,
+                  onFullTimetable: () => setState(() => _selectedDate = null),
+                ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 12),
-        if (sessions.isEmpty)
-          const _EmptyState(
-            icon: Icons.event_busy_outlined,
-            title: 'No sessions match these filters',
-            message: 'Try another search or clear the filters.',
-          )
-        else
-          _Panel(
-            title: 'Assigned sessions',
-            subtitle: 'Tap a class to highlight it in your schedule.',
-            child: Column(
-              children: [
-                for (final session in sessions)
-                  SizedBox(
-                    width: double.infinity,
-                    child: Card(
-                      color: session.id == selectedSession?.id
-                          ? Theme.of(context).colorScheme.primaryContainer
-                          : null,
-                      child: ListTile(
-                        key: ValueKey('teacher-timetable-${session.id}'),
-                        selected: session.id == selectedSession?.id,
-                        dense: true,
-                        visualDensity: VisualDensity.compact,
-                        leading: CircleAvatar(
-                          radius: 19,
-                          backgroundColor: Theme.of(
-                            context,
-                          ).colorScheme.primaryContainer,
-                          foregroundColor: Theme.of(
-                            context,
-                          ).colorScheme.onPrimaryContainer,
-                          child: Text(
-                            '${session.date.day}',
-                            style: Theme.of(context).textTheme.labelLarge,
-                          ),
-                        ),
-                        title: Text(session.topic),
-                        subtitle: Text(
-                          '${session.courseName} · ${session.batchName}\n${_formatDate(context, session.date)}',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        isThreeLine: true,
-                        trailing: SizedBox(
-                          width: 74,
-                          child: Text(
-                            '${_formatTime(context, _parseTime(session.startTime))}–${_formatTime(context, _parseTime(session.endTime))}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.end,
-                            style: Theme.of(context).textTheme.labelSmall
-                                ?.copyWith(fontSize: 10, height: 1.1),
-                          ),
-                        ),
-                        onTap: () =>
-                            setState(() => _selectedSessionId = session.id),
+      ),
+    );
+  }
+
+  String _weekday(int weekday) =>
+      const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][weekday - 1];
+
+  String _month(int month) =>
+      const [
+        'Jan',
+        'Feb',
+        'Mar',
+        'Apr',
+        'May',
+        'Jun',
+        'Jul',
+        'Aug',
+        'Sep',
+        'Oct',
+        'Nov',
+        'Dec',
+      ][month - 1];
+
+  String _formatSelectedDate(DateTime date) =>
+      '${_weekday(date.weekday)}, ${date.day} ${_month(date.month)} ${date.year}';
+
+  int _weekNumber(DateTime date) {
+    final first = DateTime(date.year, 1, 1);
+    final days = date.difference(first).inDays;
+    return ((days + first.weekday + 6) / 7).floor();
+  }
+}
+
+class _TimetableClassCard extends StatelessWidget {
+  const _TimetableClassCard({
+    required this.session,
+    required this.onJoin,
+    required this.onDetails,
+  });
+
+  final LocalTeacherSession session;
+  final VoidCallback onJoin;
+  final VoidCallback onDetails;
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final parts = session.startTime.split(':');
+    final start = DateTime(
+      session.date.year,
+      session.date.month,
+      session.date.day,
+      int.parse(parts[0]),
+      int.parse(parts[1]),
+    );
+    final status = now.isAfter(start.add(const Duration(hours: 1)))
+        ? 'Completed'
+        : now.isAfter(start)
+        ? 'Ongoing'
+        : 'Upcoming';
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE1E7F0)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              width: 5,
+              color: status == 'Ongoing'
+                  ? const Color(0xFF22C55E)
+                  : status == 'Completed'
+                  ? const Color(0xFF94A3B8)
+                  : const Color(0xFFF59E0B),
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(11),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${session.startTime} - ${session.endTime}',
+                      style: const TextStyle(
+                        color: skilloraNavy,
+                        fontWeight: FontWeight.w900,
                       ),
                     ),
-                  ),
-              ],
+                    const SizedBox(height: 6),
+                    Text(
+                      session.topic,
+                      style: const TextStyle(
+                        color: skilloraNavy,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      '${session.courseName} · ${session.batchName}',
+                      style: const TextStyle(
+                        color: skilloraBlue,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      status,
+                      style: TextStyle(
+                        color: status == 'Ongoing'
+                            ? const Color(0xFF16A34A)
+                            : status == 'Completed'
+                            ? const Color(0xFF64748B)
+                            : const Color(0xFFD97706),
+                        fontWeight: FontWeight.w800,
+                        fontSize: 11,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: OutlinedButton(
+                        onPressed:
+                            status == 'Ongoing' ? onJoin : onDetails,
+                        child: Text(
+                          status == 'Ongoing'
+                              ? 'Join Class'
+                              : status == 'Completed'
+                              ? 'View Details'
+                              : 'Set Reminder',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TimetableEmpty extends StatelessWidget {
+  const _TimetableEmpty();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 34),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE1E7F0)),
+      ),
+      child: const Column(
+        children: [
+          Icon(
+            Icons.calendar_month_rounded,
+            color: skilloraBlue,
+            size: 48,
+          ),
+          SizedBox(height: 8),
+          Text(
+            'No Classes Scheduled',
+            style: TextStyle(
+              color: skilloraNavy,
+              fontWeight: FontWeight.w800,
+              fontSize: 16,
             ),
           ),
-      ],
+          Text(
+            'Enjoy your free time!',
+            style: TextStyle(color: Color(0xFF64748B)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TimetableSummary extends StatelessWidget {
+  const _TimetableSummary({
+    required this.sessions,
+    required this.onFullTimetable,
+  });
+
+  final List<LocalTeacherSession> sessions;
+  final VoidCallback onFullTimetable;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE1E7F0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${sessions.length} Classes Today',
+            style: const TextStyle(
+              color: skilloraNavy,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 8),
+          FilledButton.icon(
+            onPressed: onFullTimetable,
+            icon: const Icon(Icons.calendar_month_rounded),
+            label: const Text('View Full Timetable'),
+          ),
+        ],
+      ),
     );
   }
 }

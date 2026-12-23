@@ -135,7 +135,11 @@ class AppDatabase {
     if (oldVersion < 13) {
       await _addColumnIfMissing(db, 'teacher_assignments', 'file_path');
       await _addColumnIfMissing(db, 'student_assignments', 'file_path');
-      await _addColumnIfMissing(db, 'student_assignments', 'teacher_assignment_id');
+      await _addColumnIfMissing(
+        db,
+        'student_assignments',
+        'teacher_assignment_id',
+      );
       await db.execute('''
         CREATE TABLE IF NOT EXISTS student_assignment_submissions (
           assignment_id TEXT NOT NULL,
@@ -438,15 +442,15 @@ class AppDatabase {
     const now = '2026-12-16T00:00:00.000';
     await db.insert('students', {
       'id': 'STU-DEMO-001',
-      'name': 'Student Demo',
+      'name': 'Aarav Sharma',
       'email': 'student@gmail.com',
       'course_id': 'MTH-101',
       'batch_id': 'STU-DEMO-BATCH',
       'status': 'active',
       'phone': '+91 98765 43210',
-      'guardian_name': 'Asha Sharma',
-      'date_of_birth': '2012-08-14',
-      'address': 'Pune, Maharashtra',
+      'guardian_name': 'Neha Sharma',
+      'date_of_birth': '2008-09-18',
+      'address': '18, Green Park, Pune, Maharashtra 411001',
       'created_at': now,
       'updated_at': now,
     }, conflictAlgorithm: ConflictAlgorithm.ignore);
@@ -467,12 +471,15 @@ class AppDatabase {
       'updated_at': now,
     }, conflictAlgorithm: ConflictAlgorithm.ignore);
     await db.rawUpdate(
-      "UPDATE students SET phone = COALESCE(phone, ?), guardian_name = COALESCE(guardian_name, ?), date_of_birth = COALESCE(date_of_birth, ?), address = COALESCE(address, ?) WHERE id = ?",
+      "UPDATE students SET name = ?, phone = ?, guardian_name = ?, date_of_birth = ?, address = ?, course_id = ?, batch_id = ? WHERE id = ?",
       [
+        'Aarav Sharma',
         '+91 98765 43210',
-        'Asha Sharma',
-        '2012-08-14',
-        'Pune, Maharashtra',
+        'Neha Sharma',
+        '2008-09-18',
+        '18, Green Park, Pune, Maharashtra 411001',
+        'MTH-101',
+        'STU-DEMO-BATCH',
         'STU-DEMO-001',
       ],
     );
@@ -494,11 +501,11 @@ class AppDatabase {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     const courses = [
-      ('MTH-101', 'Mathematics', 'Mathematics'),
-      ('PHY-101', 'Applied Sciences', 'Science'),
-      ('ENG-101', 'English Foundations', 'Languages'),
-      ('CSC-101', 'Computer Fundamentals', 'Technology'),
-      ('HST-101', 'World History', 'Social Studies'),
+      ('MTH-101', 'Mathematics', 'CBSE Class 12 Science'),
+      ('PHY-101', 'Physics', 'CBSE Class 12 Science'),
+      ('CHM-101', 'Chemistry', 'CBSE Class 12 Science'),
+      ('BIO-101', 'Biology', 'CBSE Class 12 Science'),
+      ('ENG-101', 'English Core', 'CBSE Class 12 Science'),
     ];
     for (final course in courses) {
       await db.insert('courses', {
@@ -507,6 +514,10 @@ class AppDatabase {
         'code': course.$1,
         'category': course.$3,
       }, conflictAlgorithm: ConflictAlgorithm.ignore);
+      await db.rawUpdate(
+        'UPDATE courses SET name = ?, code = ?, category = ? WHERE id = ?',
+        [course.$2, course.$1, course.$3, course.$1],
+      );
     }
     for (var index = 0; index < courses.length; index++) {
       await db.insert('batches', {
@@ -514,8 +525,10 @@ class AppDatabase {
         'student_id': 'STU-DEMO-001',
         'teacher_id': null,
         'course_id': courses[index].$1,
-        'name': index == 0 ? 'Foundation Batch' : 'Student Batch ${index + 1}',
-        'code': 'FND-DEMO-${(index + 1).toString().padLeft(3, '0')}',
+        'name': index == 0
+            ? 'Science Batch — S12A'
+            : 'Science Subject ${index + 1}',
+        'code': 'CBSE12-S12A-${(index + 1).toString().padLeft(3, '0')}',
       }, conflictAlgorithm: ConflictAlgorithm.ignore);
       await db.insert('batches', {
         'id': index == 0 ? 'math-morning' : 'teacher-batch-${index + 1}',
@@ -525,6 +538,15 @@ class AppDatabase {
         'name': index == 0 ? 'Morning batch' : 'Teacher Batch ${index + 1}',
         'code': 'TCH-DEMO-${(index + 1).toString().padLeft(3, '0')}',
       }, conflictAlgorithm: ConflictAlgorithm.ignore);
+      await db.rawUpdate(
+        'UPDATE batches SET course_id = ?, name = ?, code = ? WHERE id = ?',
+        [
+          courses[index].$1,
+          index == 0 ? 'Science Batch — S12A' : 'Science Subject ${index + 1}',
+          'CBSE12-S12A-${(index + 1).toString().padLeft(3, '0')}',
+          index == 0 ? 'STU-DEMO-BATCH' : 'STU-DEMO-BATCH-${index + 1}',
+        ],
+      );
     }
     for (final (index, subject, day, start) in [
       (1, 'Algebra', 1, '10:00'),
@@ -622,6 +644,55 @@ class AppDatabase {
         'status': status,
       }, conflictAlgorithm: ConflictAlgorithm.ignore);
     }
+    for (final (id, subject, teacher) in [
+      (
+        'student-demo-session-1',
+        'Electrostatics — Gauss’s law',
+        'Dr. Rohan Mehta',
+      ),
+      (
+        'student-demo-session-2',
+        'Organic chemistry — hydrocarbons',
+        'Ms. Kavita Rao',
+      ),
+      (
+        'student-demo-session-3',
+        'Calculus — definite integrals',
+        'Mr. Vikram Singh',
+      ),
+      ('student-demo-session-4', 'Cell biology — genetics', 'Dr. Priya Nair'),
+      (
+        'student-demo-session-5',
+        'English — reading comprehension',
+        'Ms. Anjali Deshmukh',
+      ),
+      (
+        'student-demo-session-6',
+        'Physics numericals — current electricity',
+        'Dr. Rohan Mehta',
+      ),
+      ('student-demo-session-7', 'Chemical bonding', 'Ms. Kavita Rao'),
+      (
+        'student-demo-session-8',
+        'Mathematics — probability',
+        'Mr. Vikram Singh',
+      ),
+      (
+        'student-demo-session-9',
+        'Biology — human reproduction',
+        'Dr. Priya Nair',
+      ),
+      (
+        'student-demo-session-10',
+        'English — writing skills',
+        'Ms. Anjali Deshmukh',
+      ),
+    ]) {
+      await db.rawUpdate(
+        'UPDATE student_sessions SET subject = ?, teacher = ?, batch_id = ? WHERE id = ?',
+        [subject, teacher, 'STU-DEMO-BATCH', id],
+      );
+    }
     await db.insert('fee_records', {
       'id': '1a53b1f8-a31b-4e56-80dc-bd59ed01a6e2',
       'student_id': 'STU-DEMO-001',
@@ -654,6 +725,22 @@ class AppDatabase {
             ? null
             : today.subtract(Duration(days: 18 - index * 2)).toIso8601String(),
       }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    }
+    await db.rawUpdate(
+      "UPDATE fee_records SET description = 'Admission & registration (Demo)', amount = 12000, paid_amount = 12000, paid_at = '2026-04-05T00:00:00.000' WHERE id = '1a53b1f8-a31b-4e56-80dc-bd59ed01a6e2'",
+    );
+    await db.rawUpdate(
+      "UPDATE fee_records SET description = 'Term II tuition (Demo)', amount = 12000, paid_amount = 12000, paid_at = '2026-07-12T00:00:00.000' WHERE id = '7c91d4a0-6568-47d7-bb7f-dfdc37768e82'",
+    );
+    for (final (id, description, paid) in [
+      ('student-fee-demo-3', 'Term III tuition (Demo)', 12000),
+      ('student-fee-demo-4', 'Term IV tuition (Demo)', 12000),
+      ('student-fee-demo-5', 'Final term tuition (Demo)', 0),
+    ]) {
+      await db.rawUpdate(
+        'UPDATE fee_records SET description = ?, amount = 12000, paid_amount = ? WHERE id = ?',
+        [description, paid, id],
+      );
     }
 
     const teacherId = 'TCH-DEMO-001';
@@ -833,54 +920,87 @@ class AppDatabase {
             .toIso8601String(),
       }, conflictAlgorithm: ConflictAlgorithm.ignore);
     }
+    for (final (id, title) in [
+      (
+        'demo-assignment-linear-equations',
+        'Physics — Electrostatics problem set',
+      ),
+      (
+        'demo-assignment-coordinate-geometry',
+        'Chemistry — Hydrocarbon worksheet',
+      ),
+      (
+        'demo-assignment-fractions',
+        'Mathematics — Integral practice set',
+      ),
+      ('demo-assignment-statistics', 'Biology — Genetics data task'),
+      ('demo-assignment-trigonometry', 'English — comprehension quiz'),
+    ]) {
+      await db.rawUpdate(
+        'UPDATE student_assignments SET title = ?, file_path = ? WHERE id = ?',
+        [
+          title,
+          switch (id) {
+            'demo-assignment-linear-equations' =>
+              'assets/resources/algebra-basics-notes.pdf',
+            'demo-assignment-coordinate-geometry' =>
+              'assets/resources/quadratic-equations-dpp.pdf',
+            'demo-assignment-fractions' =>
+              'assets/resources/fractions-decimals-worksheet.pdf',
+            _ => 'assets/resources/algebra-basics-notes.pdf',
+          },
+          id,
+        ],
+      );
+    }
     for (final (id, name, format, subject, chapter, topic, size, daysAgo) in [
       (
         'demo-material-linear-equations',
-        'Linear Equations Formula Guide',
+        'Electrostatics Formula Guide',
         'PDF',
-        'Algebra',
-        'Linear equations',
-        'Formula recap',
+        'Physics',
+        'Electrostatics',
+        'Gauss’s law recap',
         248000,
         2,
       ),
       (
         'demo-material-coordinate-geometry',
-        'Coordinate Geometry Practice Sheet',
+        'Hydrocarbon Reaction Worksheet',
         'Worksheet',
-        'Geometry',
-        'Coordinate geometry',
-        'Distance and midpoint',
+        'Chemistry',
+        'Hydrocarbons',
+        'Substitution reactions',
         176000,
         1,
       ),
       (
         'demo-material-statistics',
-        'Statistics Summary Notes',
+        'Genetics Summary Notes',
         'PDF',
-        'Statistics',
-        'Data handling',
-        'Mean and median',
+        'Biology',
+        'Principles of inheritance',
+        'Mendelian genetics',
         210000,
         3,
       ),
       (
         'demo-material-trigonometry',
-        'Trigonometry Formula Sheet',
+        'Calculus Formula Sheet',
         'PDF',
-        'Trigonometry',
-        'Ratios',
-        'Formula recap',
+        'Mathematics',
+        'Integrals',
+        'Standard integrals',
         195000,
         4,
       ),
       (
         'demo-material-fractions',
-        'Fractions Practice Worksheet',
+        'English Comprehension Worksheet',
         'Worksheet',
-        'Arithmetic',
-        'Fractions',
-        'Operations',
+        'English Core',
+        'Reading comprehension',
+        'Inference practice',
         160000,
         5,
       ),
@@ -899,8 +1019,46 @@ class AppDatabase {
             .subtract(Duration(days: daysAgo))
             .toIso8601String(),
         'is_published': 1,
-      }, conflictAlgorithm: ConflictAlgorithm.ignore);
+        'file_path': switch (id) {
+          'demo-material-linear-equations' =>
+            'assets/resources/algebra-basics-notes.pdf',
+          'demo-material-coordinate-geometry' =>
+            'assets/resources/quadratic-equations-dpp.pdf',
+          'demo-material-fractions' =>
+            'assets/resources/fractions-decimals-worksheet.pdf',
+          _ => null,
+        },
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
     }
+    await db.insert('student_materials', {
+      'id': 'demo-material-prototyping-video',
+      'student_id': 'STU-DEMO-001',
+      'batch_id': 'STU-DEMO-BATCH',
+      'name': 'Figma Advanced Prototyping',
+      'format': 'YouTube',
+      'subject': 'UI/UX Design',
+      'chapter': 'Advanced prototyping',
+      'topic': 'Micro-interactions',
+      'size_bytes': 11800000,
+      'uploaded_at': today.toIso8601String(),
+      'is_published': 1,
+      'file_path':
+          'https://www.youtube.com/watch?v=FTFaQWZBqQ8',
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+    await db.insert('student_materials', {
+      'id': 'demo-material-ncert-physics',
+      'student_id': 'STU-DEMO-001',
+      'batch_id': 'STU-DEMO-BATCH',
+      'name': 'NCERT Physics Class 12 Textbook',
+      'format': 'External Link',
+      'subject': 'Physics',
+      'chapter': 'Current electricity',
+      'topic': 'Official textbook',
+      'size_bytes': null,
+      'uploaded_at': today.subtract(const Duration(days: 1)).toIso8601String(),
+      'is_published': 1,
+      'file_path': 'https://ncert.nic.in/textbook.php?leph1=0-8',
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
     await db.insert('student_live_classes', {
       'id': 'student-live-algebra',
       'student_id': 'STU-DEMO-001',
@@ -912,6 +1070,9 @@ class AppDatabase {
       'end_time': '17:00',
       'join_url': '',
     }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    await db.rawUpdate(
+      "UPDATE student_live_classes SET title = 'Physics — Electrostatics doubt clearing (Demo)', course_id = 'PHY-101' WHERE id = 'student-live-algebra'",
+    );
     for (var index = 2; index <= 5; index++) {
       await db.insert('student_live_classes', {
         'id': 'student-live-demo-$index',
@@ -929,6 +1090,29 @@ class AppDatabase {
         'end_time': '${16 + index}:00',
         'join_url': '',
       }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    }
+    for (final (id, title, course) in [
+      ('student-live-demo-2', 'Chemistry — Organic revision (Demo)', 'CHM-101'),
+      (
+        'student-live-demo-3',
+        'Mathematics — Calculus workshop (Demo)',
+        'MTH-101',
+      ),
+      (
+        'student-live-demo-4',
+        'Biology — Genetics doubt clearing (Demo)',
+        'BIO-101',
+      ),
+      (
+        'student-live-demo-5',
+        'English — Writing skills clinic (Demo)',
+        'ENG-101',
+      ),
+    ]) {
+      await db.rawUpdate(
+        'UPDATE student_live_classes SET title = ?, course_id = ? WHERE id = ?',
+        [title, course, id],
+      );
     }
     await db.insert('teacher_assignments', {
       'id': 'teacher-demo-assignment-linear',

@@ -7,6 +7,7 @@ import 'core/theme/theme_mode_provider.dart';
 import 'features/auth/auth_session_provider.dart';
 import 'features/auth/local_login_service.dart';
 import 'features/auth/login_screen.dart';
+import 'features/auth/welcome_screen.dart';
 import 'features/role/portal_shell.dart';
 import 'features/student/student_modules.dart';
 import 'features/teacher/teacher_modules.dart';
@@ -42,7 +43,7 @@ class _InitialThemeModeController extends ThemeModeController {
   _InitialThemeModeController(this.dark);
   final bool dark;
   @override
-  ThemeMode build() => dark ? ThemeMode.dark : ThemeMode.light;
+  ThemeMode build() => ThemeMode.light;
 }
 
 class _InitialAuthSessionController extends AuthSessionController {
@@ -64,14 +65,12 @@ class MyApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final themeMode = ref.watch(themeModeProvider);
-
     return MaterialApp(
-      title: 'Skillora Institute ERP',
+      title: 'Skillora Academic ERP',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
-      darkTheme: AppTheme.dark,
-      themeMode: themeMode,
+      darkTheme: AppTheme.light,
+      themeMode: ThemeMode.light,
       initialRoute: '/',
       onGenerateRoute: (settings) => _createGuardedRoute(settings, ref),
     );
@@ -80,6 +79,13 @@ class MyApp extends ConsumerWidget {
   Route<dynamic> _createGuardedRoute(RouteSettings settings, WidgetRef ref) {
     final session = ref.read(authSessionProvider);
     final path = settings.name ?? '/login';
+
+    if (path == '/' && session == null) {
+      return MaterialPageRoute(
+        settings: settings,
+        builder: (_) => const WelcomeScreen(),
+      );
+    }
 
     if (path == '/login' || path == '/') {
       if (session == null) {

@@ -19,11 +19,23 @@ class LocalPdfService {
     required String amount,
     required String paidAt,
     required String reference,
+    String? studentName,
+    String? enrollmentId,
+    String? batchName,
+    String? totalAmount,
+    String? balanceDue,
+    String? status,
   }) => _channel.invokeMethod<void>('saveReceipt', {
     'description': description,
     'amount': amount,
     'paidAt': paidAt,
     'reference': reference,
+    'studentName': studentName,
+    'enrollmentId': enrollmentId,
+    'batchName': batchName,
+    'totalAmount': totalAmount,
+    'balanceDue': balanceDue,
+    'status': status,
   });
 
   static Future<void> printReceipt({
@@ -31,10 +43,22 @@ class LocalPdfService {
     required String amount,
     required String paidAt,
     required String reference,
+    String? studentName,
+    String? enrollmentId,
+    String? batchName,
+    String? totalAmount,
+    String? balanceDue,
+    String? status,
   }) => _channel.invokeMethod<void>('printReceipt', {
     'description': description,
     'amount': amount,
     'paidAt': paidAt,
     'reference': reference,
+    'studentName': studentName,
+    'enrollmentId': enrollmentId,
+    'batchName': batchName,
+    'totalAmount': totalAmount,
+    'balanceDue': balanceDue,
+    'status': status,
   });
 }

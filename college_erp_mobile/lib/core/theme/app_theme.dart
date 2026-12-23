@@ -82,29 +82,29 @@ class AppTheme {
   );
 
   static const darkColors = AppThemeColors(
-    background: Color(0xFF111827),
-    surface: Color(0xFF111827),
-    surfaceMuted: Color(0xFF182132),
-    surfaceHover: Color(0xFF202C40),
-    surfaceAccent: Color(0xFF273449),
+    background: Color(0xFF0B1220),
+    surface: Color(0xFF141E2E),
+    surfaceMuted: Color(0xFF1C293B),
+    surfaceHover: Color(0xFF27364A),
+    surfaceAccent: Color(0xFF30345D),
     text: Color(0xFFF8FAFC),
     textStrong: Color(0xFFF1F5F9),
     textSecondary: Color(0xFFD3DAE6),
-    textMuted: Color(0xFFA5B4C8),
-    muted: Color(0xFF9AA7BA),
-    border: Color(0xFF273449),
-    borderSubtle: Color(0xFF334155),
-    primary: Color(0xFF373779),
-    primaryButton: Color(0xFF373779),
+    textMuted: Color(0xFFBBC7D8),
+    muted: Color(0xFFAAB8CA),
+    border: Color(0xFF34445B),
+    borderSubtle: Color(0xFF465771),
+    primary: Color(0xFFB7B4FF),
+    primaryButton: Color(0xFF625FE0),
     onAccent: Color(0xFFFFFFFF),
-    accentBackground: Color(0xFF343775),
+    accentBackground: Color(0xFF343862),
     dangerBackground: Color(0xFF3B202B),
     dangerText: Color(0xFFFDA4AF),
     successBackground: Color(0xFF173C34),
     successText: Color(0xFFA7F3D0),
     warningBackground: Color(0xFF3B321D),
     warningText: Color(0xFFFDE68A),
-    focus: Color(0xFF373779),
+    focus: Color(0xFFAAA7FF),
   );
 
   static final ThemeData light = _buildTheme(
@@ -132,6 +132,36 @@ class AppTheme {
           onSecondary: colors.onAccent,
           surface: colors.surface,
           onSurface: colors.text,
+          surfaceContainerLowest: brightness == Brightness.dark
+              ? colors.background
+              : null,
+          surfaceContainerLow: brightness == Brightness.dark
+              ? colors.surface
+              : null,
+          surfaceContainer: brightness == Brightness.dark
+              ? colors.surfaceMuted
+              : null,
+          surfaceContainerHigh: brightness == Brightness.dark
+              ? colors.surfaceHover
+              : null,
+          surfaceContainerHighest: brightness == Brightness.dark
+              ? colors.surfaceAccent
+              : null,
+          onSurfaceVariant: brightness == Brightness.dark
+              ? colors.textMuted
+              : null,
+          primaryContainer: brightness == Brightness.dark
+              ? colors.accentBackground
+              : null,
+          onPrimaryContainer: brightness == Brightness.dark
+              ? colors.textStrong
+              : null,
+          secondaryContainer: brightness == Brightness.dark
+              ? colors.accentBackground
+              : null,
+          onSecondaryContainer: brightness == Brightness.dark
+              ? colors.textStrong
+              : null,
           error: colors.dangerText,
           onError: colors.onAccent,
           outline: colors.border,
@@ -295,6 +325,28 @@ class AppTheme {
           shape: WidgetStatePropertyAll(controlShape),
         ),
       ),
+      navigationBarTheme: brightness == Brightness.dark
+          ? NavigationBarThemeData(
+        backgroundColor: colors.surface,
+        indicatorColor: colors.accentBackground,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return TextStyle(
+            color: selected ? colors.primary : colors.textMuted,
+            fontSize: 11,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          );
+        }),
+        iconTheme: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return IconThemeData(
+            color: selected ? colors.primary : colors.textMuted,
+          );
+        }),
+      )
+          : const NavigationBarThemeData(),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: colors.surfaceMuted,

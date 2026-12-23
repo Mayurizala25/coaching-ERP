@@ -1289,6 +1289,377 @@
   gap: 12px;
 }
 
+.compactBatchesPage {
+  display: grid;
+  gap: 12px;
+}
+
+.compactBatchSearch {
+  display: grid;
+  gap: 8px;
+}
+
+.compactBatchFilters {
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.compactFilter,
+.compactFilterActive {
+  flex: 0 0 auto;
+  min-height: 34px;
+  padding: 7px 13px;
+  border: 1px solid var(--teacher-border);
+  border-radius: 999px;
+  background: var(--teacher-surface);
+  color: var(--teacher-primary);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.compactFilterActive {
+  border-color: var(--teacher-primary);
+  background: var(--teacher-primary);
+  color: #fff;
+}
+
+.compactBatchCards {
+  display: grid;
+  gap: 9px;
+}
+
+.compactBatchCard,
+.compactBatchCardActive {
+  display: grid;
+  grid-template-columns: 118px minmax(0, 1fr);
+  grid-template-areas:
+    "identity info"
+    "identity action";
+  gap: 0 12px;
+  overflow: hidden;
+  border: 1px solid var(--teacher-border);
+  border-radius: 12px;
+  background: var(--teacher-surface);
+  box-shadow: 0 2px 8px rgb(15 23 42 / 8%);
+}
+
+.compactBatchCardActive {
+  border-color: var(--teacher-primary);
+  box-shadow: 0 0 0 1px var(--teacher-primary), 0 3px 10px rgb(15 23 42 / 10%);
+}
+
+.compactBatchIdentity {
+  grid-area: identity;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 5px;
+  min-height: 150px;
+  padding: 10px 6px;
+  border-right: 1px solid var(--teacher-border);
+  text-align: center;
+}
+
+.compactBatchIdentity strong {
+  color: var(--teacher-primary);
+  font-size: 17px;
+}
+
+.compactBatchIdentity > span {
+  color: var(--teacher-muted);
+  font-size: 9px;
+}
+
+.compactActive {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #15803d;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.compactActive i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #22c55e;
+}
+
+.compactBatchInfo {
+  grid-area: info;
+  min-width: 0;
+  padding: 10px 10px 4px 0;
+}
+
+.compactBatchInfo h3 {
+  margin: 0 0 5px;
+  color: var(--teacher-text);
+  font-size: 15px;
+}
+
+.compactBatchInfo dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px 8px;
+  margin: 0;
+}
+
+.compactBatchInfo dl div {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  min-width: 0;
+}
+
+.compactBatchInfo dt {
+  color: var(--teacher-muted);
+  font-size: 9px;
+}
+
+.compactBatchInfo dd {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--teacher-primary);
+  font-size: 10px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.compactBatchInfo > small {
+  display: block;
+  margin-top: 5px;
+  color: var(--teacher-muted);
+  font-size: 9px;
+}
+
+.compactBatchAction {
+  grid-area: action;
+  height: 34px;
+  margin: 0 10px 10px 0;
+  border: 0;
+  border-radius: 8px;
+  background: var(--teacher-primary);
+  color: #fff;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.compactSelectedBatch,
+.compactOverview,
+.compactProgress,
+.compactLessons {
+  border: 1px solid var(--teacher-border);
+  border-radius: 12px;
+  background: var(--teacher-surface);
+}
+
+.compactSelectedBatch {
+  padding: 10px;
+}
+
+.compactStudentList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+
+.compactBatchFacts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  margin: 8px 0;
+}
+
+.compactBatchFacts span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 7px 8px;
+  border-radius: 8px;
+  background: var(--teacher-surface-secondary);
+}
+
+.compactBatchFacts small {
+  color: var(--teacher-muted);
+  font-size: 8px;
+}
+
+.compactBatchFacts strong {
+  overflow: hidden;
+  color: var(--teacher-primary);
+  font-size: 10px;
+  text-overflow: ellipsis;
+}
+
+.compactStudentList span {
+  padding: 4px 7px;
+  border-radius: 999px;
+  background: var(--teacher-surface-secondary);
+  color: var(--teacher-primary);
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.compactDetailActions {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.compactOverviewTitle,
+.compactCardTitle {
+  padding: 8px 10px;
+  border-radius: 12px 12px 0 0;
+  background: var(--teacher-primary);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.compactOverviewGrid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 8px 0;
+}
+
+.compactOverviewGrid div {
+  display: grid;
+  place-items: center;
+  gap: 2px;
+  border-right: 1px solid var(--teacher-border);
+  text-align: center;
+}
+
+.compactOverviewGrid div:last-child {
+  border-right: 0;
+}
+
+.compactOverviewGrid strong {
+  color: var(--teacher-primary);
+  font-size: 18px;
+}
+
+.compactOverviewGrid span {
+  color: var(--teacher-muted);
+  font-size: 9px;
+}
+
+.compactAcademicGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.compactProgressBody {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+}
+
+.compactProgressRing {
+  display: grid;
+  width: 68px;
+  height: 68px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+}
+
+.compactProgressRing::before {
+  content: "";
+  grid-area: 1 / 1;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--teacher-surface);
+}
+
+.compactProgressRing span {
+  z-index: 1;
+  grid-area: 1 / 1;
+  color: var(--teacher-primary);
+  font-weight: 900;
+}
+
+.compactProgressBody > div:last-child {
+  display: grid;
+  color: var(--teacher-primary);
+  font-size: 11px;
+}
+
+.compactProgressBody > div:last-child span {
+  color: var(--teacher-muted);
+  font-size: 9px;
+}
+
+.compactLessons > a {
+  display: grid;
+  grid-template-columns: 8px 1fr;
+  gap: 7px;
+  padding: 7px 10px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.compactLessons > a i {
+  width: 7px;
+  height: 7px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--teacher-primary);
+}
+
+.compactLessons > a span {
+  display: grid;
+  color: var(--teacher-primary);
+  font-size: 10px;
+}
+
+.compactLessons > a small {
+  color: var(--teacher-muted);
+}
+
+@media (max-width: 640px) {
+  .compactBatchFacts {
+    grid-template-columns: 1fr;
+  }
+
+  .compactBatchCard,
+  .compactBatchCardActive {
+    grid-template-columns: 92px minmax(0, 1fr);
+  }
+
+  .compactBatchInfo dl {
+    grid-template-columns: 1fr;
+  }
+
+  .compactAcademicGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .compactOverviewGrid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .compactOverviewGrid div:nth-child(2) {
+    border-right: 0;
+  }
+
+  .compactOverviewGrid div:nth-child(-n + 2) {
+    padding-bottom: 6px;
+  }
+}
+
 .studentGrid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));

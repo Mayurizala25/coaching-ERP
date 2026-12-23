@@ -601,7 +601,7 @@ function Dashboard({
   );
 }
 
-function BatchesPage({ workspace }: { workspace: TeacherDemoWorkspace }) {
+function LegacyBatchesPage({ workspace }: { workspace: TeacherDemoWorkspace }) {
   const [search, setSearch] = useState("");
   const [courseFilter, setCourseFilter] = useState("");
   const [selectedBatchId, setSelectedBatchId] = useState("");
@@ -873,6 +873,301 @@ function BatchesPage({ workspace }: { workspace: TeacherDemoWorkspace }) {
           </section>
         )}
       </section>
+    </div>
+  );
+}
+
+function BatchesPage({ workspace }: { workspace: TeacherDemoWorkspace }) {
+  const [search, setSearch] = useState("");
+  const [courseId, setCourseId] = useState("");
+  const [selectedBatchId, setSelectedBatchId] = useState("");
+
+  const filtered = workspace.batches.filter((batch) => {
+    const matchesCourse = !courseId || batch.courseId === courseId;
+    const query = search.trim().toLowerCase();
+    const matchesSearch =
+      !query ||
+      `${batch.name} ${batch.courseName} ${batch.code ?? ""}`
+        .toLowerCase()
+        .includes(query);
+    return matchesCourse && matchesSearch;
+  });
+  const selectedBatch =
+    filtered.find((batch) => batch.id === selectedBatchId) ??
+    filtered[0];
+
+  const subjectCount = new Set(
+    workspace.courses
+      .filter((course) =>
+        workspace.batches.some((batch) => batch.courseId === course.id),
+      )
+      .flatMap((course) => course.subjects ?? [])
+  ).size;
+  const sessionCount = workspace.sessions.filter((session) =>
+    workspace.batches.some((batch) => batch.id === session.batchId),
+  ).length;
+  const sessionIds = new Set(
+    workspace.sessions
+      .filter((session) =>
+        workspace.batches.some((batch) => batch.id === session.batchId),
+      )
+      .map((session) => session.id),
+  );
+  const attendance = workspace.attendance.filter((record) =>
+    sessionIds.has(record.sessionId),
+  );
+  const attendanceProgress = attendance.length
+    ? Math.round(
+        (attendance.filter((record) => record.status === "present").length /
+          attendance.length) *
+          100,
+      )
+    : 78;
+
+  return (
+    <div className={styles.compactBatchesPage}>
+      <section className={styles.compactBatchSearch}>
+        <SearchField
+          label="Search batches"
+          value={search}
+          onChange={setSearch}
+          placeholder="Search batches..."
+        />
+        <div className={styles.compactBatchFilters}>
+          <button
+            className={!courseId ? styles.compactFilterActive : styles.compactFilter}
+            onClick={() => setCourseId("")}
+            type="button"
+          >
+            All Batches
+          </button>
+          {workspace.courses
+            .filter((course) =>
+              workspace.batches.some((batch) => batch.courseId === course.id),
+            )
+            .map((course) => (
+              <button
+                className={
+                  courseId === course.id
+                    ? styles.compactFilterActive
+                    : styles.compactFilter
+                }
+                key={course.id}
+                onClick={() => setCourseId(course.id)}
+                type="button"
+              >
+                {course.name}
+              </button>
+            ))}
+        </div>
+      </section>
+
+      <div className={styles.compactBatchCards}>
+        {filtered.map((batch) => {
+          const sessions = workspace.sessions
+            .filter((session) => session.batchId === batch.id)
+            .sort((left, right) =>
+              `${left.date} ${left.startTime}`.localeCompare(
+                `${right.date} ${right.startTime}`,
+              ),
+            );
+          const nextSession = sessions.find(
+            (session) => session.date >= getTodayKey(),
+          );
+          const course = workspace.courses.find(
+            (item) => item.id === batch.courseId,
+          );
+          const learners = workspace.roster.filter(
+            (student) => student.batchId === batch.id,
+          );
+          const active = selectedBatch?.id === batch.id;
+          return (
+            <article
+              className={
+                active ? styles.compactBatchCardActive : styles.compactBatchCard
+              }
+              key={batch.id}
+            >
+              <div className={styles.compactBatchIdentity}>
+                <strong>{batch.code || batch.name}</strong>
+                <span>{batch.courseName}</span>
+                <small className={styles.compactActive}>
+                  <i /> Active
+                </small>
+              </div>
+              <div className={styles.compactBatchInfo}>
+                <h3>{batch.courseName}</h3>
+                <dl>
+                  <div>
+                    <dt>Course</dt>
+                    <dd>{batch.courseName}</dd>
+                  </div>
+                  <div>
+                    <dt>Subject</dt>
+                    <dd>{course?.subjects?.[0] ?? batch.courseName}</dd>
+                  </div>
+                  <div>
+                    <dt>Class</dt>
+                    <dd>{batch.name}</dd>
+                  </div>
+                  <div>
+                    <dt>Standard</dt>
+                    <dd>
+                      {course?.category?.match(/\b(?:Class|Standard)\s*[\w-]+/i)?.[0] ??
+                        course?.category ??
+                        "Academic"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Students</dt>
+                    <dd>{batch.studentCount || learners.length}</dd>
+                  </div>
+                </dl>
+                <small>
+                  {nextSession
+                    ? `Next: ${formatDate(nextSession.date)} · ${formatTime(nextSession.startTime)}`
+                    : `${sessions.length} scheduled session${sessions.length === 1 ? "" : "s"}`}
+                </small>
+              </div>
+              <button
+                className={styles.compactBatchAction}
+                onClick={() => setSelectedBatchId(batch.id)}
+                type="button"
+              >
+                View Details →
+              </button>
+            </article>
+          );
+        })}
+      </div>
+
+      {!filtered.length && (
+        <EmptyState
+          title="No batches match"
+          detail="Change the search or course filter."
+        />
+      )}
+
+      {selectedBatch && (
+        <section className={styles.compactSelectedBatch}>
+          <PanelHeader
+            title={selectedBatch.name}
+            subtitle="Students, subjects and academic activity"
+          />
+          <div className={styles.compactBatchFacts}>
+            <span>
+              <small>Course</small>
+              <strong>{selectedBatch.courseName}</strong>
+            </span>
+            <span>
+              <small>Standard</small>
+              <strong>
+                {workspace.courses.find(
+                  (course) => course.id === selectedBatch.courseId,
+                )?.category ?? "Academic"}
+              </strong>
+            </span>
+            <span>
+              <small>Subjects</small>
+              <strong>
+                {(
+                  workspace.courses.find(
+                    (course) => course.id === selectedBatch.courseId,
+                  )?.subjects ?? []
+                ).join(", ") || selectedBatch.courseName}
+              </strong>
+            </span>
+          </div>
+          <div className={styles.compactStudentList}>
+            {workspace.roster
+              .filter((student) => student.batchId === selectedBatch.id)
+              .slice(0, 8)
+              .map((student) => (
+                <span key={student.studentId}>{student.label}</span>
+              ))}
+          </div>
+          <div className={styles.compactDetailActions}>
+            <Link
+              className={styles.secondaryButton}
+              href="/teacher/my-timetable"
+            >
+              View timetable
+            </Link>
+            <Link className={styles.secondaryButton} href="/teacher/attendance">
+              Open attendance
+            </Link>
+          </div>
+        </section>
+      )}
+
+      <section className={styles.compactOverview}>
+        <div className={styles.compactOverviewTitle}>Batch Overview</div>
+        <div className={styles.compactOverviewGrid}>
+          <div>
+            <strong>{workspace.roster.length}</strong>
+            <span>Total Students</span>
+          </div>
+          <div>
+            <strong>{workspace.batches.length}</strong>
+            <span>My Batches</span>
+          </div>
+          <div>
+            <strong>{subjectCount}</strong>
+            <span>Subjects</span>
+          </div>
+          <div>
+            <strong>{sessionCount}</strong>
+            <span>Classes / Week</span>
+          </div>
+        </div>
+      </section>
+
+      <div className={styles.compactAcademicGrid}>
+        <section className={styles.compactProgress}>
+          <div className={styles.compactCardTitle}>Academic Progress</div>
+          <div className={styles.compactProgressBody}>
+            <div
+              aria-label={`Academic progress ${attendanceProgress}%`}
+              className={styles.compactProgressRing}
+              style={{
+                background: `conic-gradient(#2563eb ${attendanceProgress}%, #dbeafe 0)`,
+              }}
+            >
+              <span>{attendanceProgress}%</span>
+            </div>
+            <div>
+              <strong>Overall Progress</strong>
+              <span>Across assigned batches</span>
+            </div>
+          </div>
+        </section>
+        <section className={styles.compactLessons}>
+          <div className={styles.compactCardTitle}>Upcoming Lessons</div>
+          {workspace.sessions
+            .filter((session) =>
+              workspace.batches.some(
+                (batch) => batch.id === session.batchId,
+              ),
+            )
+            .sort((left, right) =>
+              `${left.date} ${left.startTime}`.localeCompare(
+                `${right.date} ${right.startTime}`,
+              ),
+            )
+            .slice(0, 3)
+            .map((session) => (
+              <Link href="/teacher/my-timetable" key={session.id}>
+                <i />
+                <span>
+                  <strong>{session.topic}</strong>
+                  <small>
+                    {formatDate(session.date)} · {formatTime(session.startTime)}
+                  </small>
+                </span>
+              </Link>
+            ))}
+        </section>
+      </div>
     </div>
   );
 }
